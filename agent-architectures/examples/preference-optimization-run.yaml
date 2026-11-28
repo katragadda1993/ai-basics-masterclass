@@ -1,0 +1,100 @@
+# A30 illustrative preference-optimization run contract.
+# Replace placeholders with immutable, access-controlled artifact revisions.
+run:
+  name: silicon-diagnostics-preference-alignment
+  seed: 24024
+  max_optimizer_steps: 500
+  deadline_minutes: 60
+  retry_policy:
+    max_transient_retries: 2
+    retry_deterministic_data_errors: false
+
+base_policy:
+  sft_model_revision: REQUIRED_IMMUTABLE_SFT_REVISION
+  tokenizer_revision: REQUIRED_IMMUTABLE_TOKENIZER_REVISION
+  chat_template_sha256: REQUIRED_TEMPLATE_HASH
+  trust_remote_code: false
+
+preference_data:
+  manifest: artifacts/preference-manifest.json
+  manifest_sha256: REQUIRED_IMMUTABLE_HASH
+  schema:
+    prompt: required
+    chosen: required
+    rejected: required
+    rubric_version: required
+    source_group_id: required
+    annotator_cohort: access_controlled
+  require_same_prompt_context: true
+  deduplicate_before_split: true
+  split_unit: prompt_or_source_group
+  protected_test_access: evaluator_only
+  retain_ties_and_disagreement: true
+  enforce_license_privacy_consent_and_retention: true
+
+objective:
+  route: dpo # dpo or reward_model_ppo
+  dpo:
+    beta: 0.2
+    loss_type: sigmoid
+    reference_policy: FROZEN_SFT_REVISION
+    precompute_reference_logps: true
+    score_completion_tokens_only: true
+    sequence_logprob_reduction: sum
+    include_declared_end_marker: true
+  reward_model:
+    pairwise_model: bradley_terry
+    ppo_enabled_only_after_reward_model_gate: true
+
+sequence:
+  max_prompt_tokens: 1024
+  max_completion_tokens: 1024
+  truncation: explicit_and_audited
+  require_chosen_rejected_boundary_tests: true
+  tokenizer_template_compatibility_required: true
+
+training:
+  optimizer: AdamW
+  learning_rate: 0.00001
+  gradient_clip_norm: 1.0
+  batch_size: 8
+  gradient_accumulation_steps: 4
+  max_optimizer_steps: 500
+  checkpoint:
+    interval_steps: 50
+    include_optimizer_scheduler_rng_sampler: true
+    atomic_write: true
+
+evaluation:
+  validation_only_for_selection: true
+  protected_test_after_candidate_freeze: true
+  metrics:
+    - pairwise_preference_accuracy
+    - heldout_human_win_rate
+    - chosen_rejected_reward_margin
+    - policy_reference_kl
+    - response_length_shift
+    - factuality_and_domain_correctness
+    - abstention_quality
+    - safety_and_prompt_injection_regression
+    - general_capability_regression
+    - annotator_disagreement
+  require_checkpoint_restore: true
+  require_prompt_group_split_integrity: true
+
+governance:
+  assistant_permissions:
+    inspect_preference_metadata: read_metadata_only
+    inspect_validation_metrics: read
+    edit_preference_labels: deny
+    read_protected_test_labels: deny
+    submit_typed_training_job: allow_with_quota
+    promote_model: deny
+    execute_arbitrary_shell: deny
+  promotion_requires:
+    - immutable_dataset_and_split_manifests
+    - reference_policy_compatibility
+    - independent_evaluation
+    - safety_and_factuality_pass
+    - general_capability_regression_pass
+    - human_approval
