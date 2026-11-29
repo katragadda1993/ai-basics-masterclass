@@ -99,3 +99,6 @@ Do not assume a multi-agent design is more capable. Compare it against a simpler
 
 
 - The [Preference Optimization and Alignment Governance Gate](patterns/preference-optimization-alignment-governance.md) extends A30. It versions pairwise preference data and rubrics, enforces prompt/source-group splits, freezes the reference policy, verifies completion-only log-probabilities, compares DPO with reward-model/PPO routes, tracks policy drift and disagreement, and requires independent safety/factuality evaluation plus human approval. See the [example preference run contract](examples/preference-optimization-run.yaml).
+
+
+- The [Preference Data Quality, Annotation and Judge-Audit Gate](patterns/preference-data-quality-annotation-governance.md) extends A31. It versions rubrics and pair records, preserves raw votes, distinguishes ties from abstentions, audits multi-rater agreement and mirrored-order effects, adjudicates critical disagreements, splits by prompt/source/device groups, and requires independent validation plus human approval. See the [example preference-data audit contract](examples/preference-data-audit.yaml).
