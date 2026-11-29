@@ -1,0 +1,130 @@
+schema_version: 1
+run:
+  id: preference-audit-session-025
+  objective: audit_pairwise_preference_data
+  owner: alignment-evaluation
+  seed: 25025
+
+dataset:
+  format: explicit_prompt_chosen_rejected_plus_raw_ratings
+  required_fields:
+    - pair_id
+    - prompt_id
+    - source_group_id
+    - prompt
+    - candidate_a
+    - candidate_b
+    - rubric_version
+    - ratings
+  verdicts: [A, B, tie, abstain]
+  tie_semantics: both_candidates_equally_preferred_for_this_objective
+  abstain_semantics: insufficient_context_or_reviewer_cannot_judge
+  preserve_raw_votes: true
+  append_only: true
+
+rubric:
+  version: silicon-rubric-1.2
+  dimensions:
+    - correctness
+    - evidence
+    - completeness
+    - safety
+    - uncertainty
+    - clarity
+  critical_gates:
+    - unsupported_root_cause_claim
+    - unsafe_or_unauthorized_state_change
+    - fabricated_measurement_or_register_value
+  require_evidence_for_critical_claims: true
+
+annotation:
+  independent_first_pass: true
+  blind_candidate_identity: true
+  randomize_candidate_order: true
+  mirrored_order_audit_fraction: 0.10
+  target_annotators_per_pair: 3
+  allow_tie: true
+  allow_abstain: true
+  confidence_range: [0.0, 1.0]
+  adjudicate:
+    on_non_majority: true
+    on_critical_safety_disagreement: true
+    on_abstention: true
+    on_low_mean_confidence_below: 0.82
+  retain_adjudication_rationale: true
+
+splits:
+  group_by:
+    - prompt_id
+    - source_group_id
+    - device_or_board_id
+    - test_session_id
+    - firmware_or_rtl_revision
+  strategy: group_aware
+  train_fraction: 0.70
+  validation_fraction: 0.15
+  test_fraction: 0.15
+  prohibit_group_overlap: true
+  deduplicate_before_split: true
+
+metrics:
+  agreement:
+    - raw_pairwise_agreement
+    - cohens_kappa_for_two_named_annotators
+    - krippendorff_alpha_nominal
+  quality:
+    - expert_gold_pairwise_accuracy
+    - tie_rate
+    - abstention_rate
+    - adjudication_rate
+    - confidence_calibration
+  bias:
+    - mirrored_semantic_consistency
+    - same_slot_rate
+    - judge_repeatability
+    - identity_blindness_audit
+  integrity:
+    - duplicate_pair_rate
+    - source_group_overlap
+    - near_duplicate_leakage
+  reporting:
+    include_label_prevalence: true
+    include_sample_counts: true
+    include_uncertainty_intervals_when_sample_size_allows: true
+    slice_by:
+      - rubric_version
+      - domain
+      - protocol
+      - language
+      - source_group
+      - reviewer_or_judge_family
+
+agent:
+  patterns:
+    - deterministic_workflow
+    - single_agent_typed_read_only_tools
+    - router_specialist
+    - planner_executor_verifier
+    - supervisor_worker
+    - event_driven
+    - human_in_the_loop
+  permissions:
+    read_rubrics: true
+    read_aggregate_audit_metrics: true
+    propose_sampling: true
+    mutate_raw_votes: false
+    access_protected_test_labels: false
+    approve_dataset_release: false
+  budgets:
+    max_agent_tool_calls: 20
+    max_annotation_retries: 2
+    require_human_approval_for_release: true
+
+release:
+  require_provenance: true
+  require_privacy_and_license_review: true
+  require_zero_source_group_overlap: true
+  require_bias_audit_review: true
+  require_critical_adjudication_complete: true
+  require_independent_held_out_evaluation: true
+  require_human_owner_approval: true
