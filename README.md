@@ -82,7 +82,7 @@ ai-basics-masterclass/
 ~~~
 
 ## Progress
-See [curriculum/progress.md](curriculum/progress.md). Sessions 001–024 are published; Phase 5 (Transformers and generative AI) is in progress. A lesson is complete when its notes, examples, lab and review questions are committed.
+See [curriculum/progress.md](curriculum/progress.md). Sessions 001–025 are published; Phase 5 (Transformers and generative AI) is in progress. A lesson is complete when its notes, examples, lab and review questions are committed.
 
 ## Licensing
 - Code and software examples: [MIT](LICENSE).
@@ -90,3 +90,7 @@ See [curriculum/progress.md](curriculum/progress.md). Sessions 001–024 are pub
 - Third-party materials remain under their original licenses; retain attribution and follow their terms.
 
 Prefer primary sources, official specifications and original research. Label assumptions, distinguish conceptual examples from production-ready code, cite external material, and never commit API keys, credentials or private datasets.
+
+
+### Latest lesson
+Session 025 — [Preference Data Engineering and Evaluation](daily-lessons/day-025/README.md) adds a reproducible, standard-library Python audit for annotation agreement, mirrored-order bias, adjudication and source-group leakage. The companion A31 architecture governs preference-data collection and release.
