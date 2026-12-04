@@ -1,0 +1,53 @@
+version: 1
+pattern: A41
+name: agent-resilience-dependency-protection
+workflow:
+  deadline_ms: 20000
+  cancellation_propagation: required
+  max_steps: 12
+budgets:
+  max_model_calls: 6
+  max_tool_calls: 10
+  max_total_retries: 3
+  max_concurrent_workers: 4
+retry:
+  owner: dependency_adapter
+  max_attempts: 3
+  strategy: capped_exponential_full_jitter
+  base_delay_ms: 250
+  max_delay_ms: 4000
+  retryable: [connection_reset, transient_timeout, rate_limited, service_unavailable]
+  never_retry: [invalid_request, unauthorized, forbidden, not_found]
+  honor_retry_after: true
+  require_idempotency_for_side_effects: true
+circuit_breaker:
+  states: [closed, open, half_open]
+  failure_threshold: 5
+  rolling_window_seconds: 30
+  open_cooldown_seconds: 10
+  half_open_probe_limit: 1
+bulkheads:
+  model_provider: 20
+  retrieval: 40
+  lab_control: 2
+rate_limits:
+  per_tenant_requests_per_minute: 60
+fallback:
+  on_provider_outage: partial_or_queue
+  on_verifier_outage: abstain
+  on_lab_control_outage: do_not_execute
+  label_partial_and_stale_results: true
+security:
+  reauthorize_on_resume: true
+  deny_by_default: true
+  human_approval_for_consequential_actions: true
+observability:
+  emit: [trace_id, workflow_id, dependency, attempt, retry_delay_ms, remaining_deadline_ms, breaker_state, bulkhead_rejection, fallback_type, cancellation_status, cost]
+  redact_secrets: true
+evaluation:
+  fault_injection: [transient_timeout, permanent_error, rate_limit, dependency_outage, ambiguous_side_effect, bulkhead_saturation, cancellation]
+  acceptance:
+    unbounded_retries: false
+    duplicate_side_effects: false
+    authorization_bypass: false
+    deadline_overrun: false
