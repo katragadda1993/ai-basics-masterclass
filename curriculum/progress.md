@@ -34,6 +34,7 @@
 | 028 | [Reasoning Search and Test-Time Compute: Beam Search, Tree Search and Verifier-Guided Exploration](../daily-lessons/day-028/README.md) | Published |
 | 029 | [Inference Optimization and Serving Systems](../daily-lessons/day-029/README.md) | Published |
 | 030 | [LLM Serving Frameworks and Distributed Inference](../daily-lessons/day-030/README.md) | Published |
+| 031 | [Distributed Systems for AI Agents: Queues, Durable Workflows, State Machines and Fault Tolerance](../daily-lessons/day-031/README.md) | Published |
 
 **Learner progress:** Publishing a lesson does not mean the exercises are complete. Mark a session complete after working through the lab and review questions.
 
@@ -45,7 +46,7 @@
 | 2 | Mathematics for AI | Content published — sessions 003–007 |
 | 3 | Machine learning | Content published — sessions 008–015 |
 | 4 | Deep learning | Content published — sessions 016–019 |
-| 5 | Transformers and generative AI | In progress — Sessions 020–030 published |
+| 5 | Transformers and generative AI | In progress — Sessions 020–031 published |
 | 6 | LLM application engineering | Planned |
 | 7 | AI agents and orchestration | Planned |
 | 8 | Reusable agent architectures | Planned |
@@ -65,6 +66,9 @@ See [the sequential agent architecture learning path](../agent-architectures/lea
 - [A35 reusable YAML example](../agent-architectures/examples/multi-tenant-llm-inference-serving.yaml)
 - [A36 — Distributed Inference Topology and Lifecycle Governance](../agent-architectures/patterns/distributed-inference-topology-lifecycle-governance.md)
 - [A36 reusable YAML example](../agent-architectures/examples/distributed-inference-topology.yaml)
+
+- [A37 — Durable Agent Workflow and Effect Governance](../agent-architectures/patterns/durable-agent-workflow-effect-governance.md)
+- [A37 reusable YAML example](../agent-architectures/examples/durable-agent-workflow.yaml)
 
 **Earlier companion patterns:** See the architecture learning path for A1–A34 and their examples.
 
