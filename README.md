@@ -82,7 +82,7 @@ ai-basics-masterclass/
 ~~~
 
 ## Progress
-See [curriculum/progress.md](curriculum/progress.md). Sessions 001–025 are published; Phase 5 (Transformers and generative AI) is in progress. A lesson is complete when its notes, examples, lab and review questions are committed.
+See [curriculum/progress.md](curriculum/progress.md). Sessions 001–026 are published; Phase 5 (Transformers and generative AI) is in progress. A lesson is complete when its notes, examples, lab and review questions are committed.
 
 ## Licensing
 - Code and software examples: [MIT](LICENSE).
@@ -93,4 +93,4 @@ Prefer primary sources, official specifications and original research. Label ass
 
 
 ### Latest lesson
-Session 025 — [Preference Data Engineering and Evaluation](daily-lessons/day-025/README.md) adds a reproducible, standard-library Python audit for annotation agreement, mirrored-order bias, adjudication and source-group leakage. The companion A31 architecture governs preference-data collection and release.
+Session 026 — [Reward Model Training and Evaluation](daily-lessons/day-026/README.md) adds a reproducible, standard-library synthetic Bradley–Terry scorer and Best-of-N reward-hacking audit. The companion A32 architecture governs reward-model evaluation and selection.
