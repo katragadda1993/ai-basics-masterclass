@@ -39,7 +39,8 @@ def retrieve(records: list[Memory], tenant: str, query: str,
     # Authorization and lifecycle filters happen BEFORE ranking.
     eligible = [m for m in records
                 if m.tenant_id == tenant and m.status == "active"
-                and (m.expires_at is None or m.expires_at > now)]
+                and (m.expires_at is None or m.expires_at > now)
+                and len(tokens(query) & tokens(m.content)) > 0]
     ranked = sorted(eligible, key=lambda m: score(m, query, now), reverse=True)
     selected, used = [], 0
     for m in ranked:
@@ -76,6 +77,7 @@ def main() -> None:
     ids = {m.memory_id for m in found}
     assert "m1" in ids
     assert "m3" not in ids, "cross-tenant memory leaked"
+    assert "m4" not in ids, "zero-relevance memory returned"
     assert "m2" not in ids, "expired memory returned"
     assert all(m.tenant_id == "tenant-a" for m in found)
 
@@ -94,6 +96,7 @@ def main() -> None:
     print(f"Authorized active results: {sorted(ids)}")
     print("Cross-tenant isolation: PASS")
     print("Expiry filtering: PASS")
+    print("Zero-relevance filtering: PASS")
     print("Supersession lineage: PASS")
     print("Token-budget bound (word proxy): PASS")
     print("All assertions passed.")
