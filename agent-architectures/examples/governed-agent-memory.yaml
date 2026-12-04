@@ -1,0 +1,45 @@
+architecture_id: A38
+name: governed-agent-memory-context-assembly
+version: 1
+mode: reference
+identity:
+  tenant_scope_required: true
+  purpose_scope_required: true
+memory:
+  kinds: [episodic, semantic, procedural]
+  require_source_provenance: true
+  require_schema_version: true
+  reject_secrets: true
+retrieval:
+  authorize_before_ranking: true
+  exclude_expired: true
+  exclude_superseded: true
+  require_version_compatibility: true
+  ranking_signals: [relevance, recency, confidence, source_authority]
+  score_is_truth_probability: false
+  allow_abstention: true
+context:
+  token_budget_required: true
+  include_source_references: true
+  reserve_output_budget: true
+writes:
+  model_can_propose: true
+  deterministic_policy_validates: true
+  human_approval_for_sensitive: true
+  append_superseding_versions: true
+lifecycle:
+  expiry_worker: required
+  deletion_propagates_to_indexes_and_caches: required
+security:
+  retrieved_content_is_untrusted: true
+  tenant_isolation_tests: required
+  memory_grants_tool_permission: false
+evaluation:
+  metrics:
+    - authorized_recall_at_k
+    - source_version_correctness
+    - stale_memory_rate
+    - cross_tenant_leakage
+    - prompt_injection_resistance
+    - memory_ablation_lift
+    - deletion_compliance
