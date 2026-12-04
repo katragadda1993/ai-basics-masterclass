@@ -93,4 +93,4 @@ Prefer primary sources, official specifications and original research. Label ass
 
 
 ### Latest lesson
-Session 030 — [LLM Serving Frameworks and Distributed Inference](daily-lessons/day-030/README.md) covers distributed model serving. Session 031 — [Distributed Systems for AI Agents](daily-lessons/day-031/README.md) covers durable workflows, delivery semantics, idempotency, replay, sagas and fault-tolerant tool execution (A37).
+Session 030 — [LLM Serving Frameworks and Distributed Inference](daily-lessons/day-030/README.md) covers distributed model serving. Session 031 — [Distributed Systems for AI Agents](daily-lessons/day-031/README.md) covers durable workflows, delivery semantics, idempotency, replay, sagas and fault-tolerant tool execution (A37). Session 032 — [Agent State, Memory and Context Engineering](daily-lessons/day-032/README.md) covers governed memory lifecycles, tenant-scoped retrieval, provenance, context budgets, memory poisoning and deletion (A38).
