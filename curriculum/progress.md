@@ -31,6 +31,7 @@
 | 025 | Session 025 — [published lesson](../daily-lessons/day-025/README.md) | Published |
 | 026 | Session 026 — [published lesson](../daily-lessons/day-026/README.md) | Published |
 | 027 | [Process Reward Models and Verifiable Rewards: Step-Level Supervision and Reward Design](../daily-lessons/day-027/README.md) | Published |
+| 028 | [Reasoning Search and Test-Time Compute: Beam Search, Tree Search and Verifier-Guided Exploration](../daily-lessons/day-028/README.md) | Published |
 
 **Learner progress:** Publishing a lesson does not mean the exercises are complete. Mark a session complete after working through the lab and review questions.
 
@@ -42,7 +43,7 @@
 | 2 | Mathematics for AI | Content published — sessions 003–007 |
 | 3 | Machine learning | Content published — sessions 008–015 |
 | 4 | Deep learning | Content published — sessions 016–019 |
-| 5 | Transformers and generative AI | In progress — Sessions 020–027 published |
+| 5 | Transformers and generative AI | In progress — Sessions 020–028 published |
 | 6 | LLM application engineering | Planned |
 | 7 | AI agents and orchestration | Planned |
 | 8 | Reusable agent architectures | Planned |
@@ -56,6 +57,8 @@ See [the sequential agent architecture learning path](../agent-architectures/lea
 **New companion pattern:**
 - [A33 — Verifiable Process and Step-Gate](../agent-architectures/patterns/verifiable-process-step-gate.md)
 - [A33 reusable YAML example](../agent-architectures/examples/verifiable-process-step-gate.yaml)
+- [A34 — Budgeted Verifier-Guided Search Controller](../agent-architectures/patterns/budgeted-verifier-guided-search.md)
+- [A34 reusable YAML example](../agent-architectures/examples/budgeted-verifier-guided-search.yaml)
 
 **Earlier companion patterns:** See the architecture learning path for A1–A32 and their examples.
 
