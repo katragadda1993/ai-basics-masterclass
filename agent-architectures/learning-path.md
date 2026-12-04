@@ -102,3 +102,5 @@ Do not assume a multi-agent design is more capable. Compare it against a simpler
 
 
 - The [Preference Data Quality, Annotation and Judge-Audit Gate](patterns/preference-data-quality-annotation-governance.md) extends A31. It versions rubrics and pair records, preserves raw votes, distinguishes ties from abstentions, audits multi-rater agreement and mirrored-order effects, adjudicates critical disagreements, splits by prompt/source/device groups, and requires independent validation plus human approval. See the [example preference-data audit contract](examples/preference-data-audit.yaml).
+
+- The [Reward Model Evaluation and Selection Governance Gate](patterns/reward-model-evaluation-selection-governance.md) extends A32. It versions generator/RM/calibration artifacts, protects prompt/source splits, evaluates pairwise ranking and calibration, sweeps Best-of-N budgets against independent utility, monitors reward hacking and requires human approval. See the [example evaluation contract](examples/reward-model-evaluation.yaml).
