@@ -82,7 +82,7 @@ ai-basics-masterclass/
 ~~~
 
 ## Progress
-See [curriculum/progress.md](curriculum/progress.md). Sessions 001–033 are published; Phase 6 (LLM application and agent engineering) is in progress. A lesson is complete when its notes, examples, lab and review questions are committed.
+See [curriculum/progress.md](curriculum/progress.md). Sessions 001–035 are published; Phase 6 (LLM application and agent engineering) is in progress. A lesson is complete when its notes, examples, lab and review questions are committed.
 
 ## Licensing
 - Code and software examples: [MIT](LICENSE).
@@ -94,3 +94,6 @@ Prefer primary sources, official specifications and original research. Label ass
 
 ### Latest lesson
 Session 030 — [LLM Serving Frameworks and Distributed Inference](daily-lessons/day-030/README.md) covers distributed model serving. Session 031 — [Distributed Systems for AI Agents](daily-lessons/day-031/README.md) covers durable workflows, delivery semantics, idempotency, replay, sagas and fault-tolerant tool execution (A37). Session 032 — [Agent State, Memory and Context Engineering](daily-lessons/day-032/README.md) covers governed memory lifecycles, tenant-scoped retrieval, provenance, context budgets, memory poisoning and deletion (A38). Session 033 — [Agent Security and Tool Boundaries](daily-lessons/day-033/README.md) covers identity, least privilege, prompt injection, typed tools, sandboxing and policy enforcement (A39).
+
+
+Session 034 — [Agent Evaluation and Observability](daily-lessons/day-034/README.md) establishes golden datasets, trajectory evaluation, traces and release gates. Session 035 — [Agent Reliability Engineering](daily-lessons/day-035/README.md) adds deadlines, bounded retries, retry budgets, circuit breakers, bulkheads, graceful degradation and fault injection (A41).
