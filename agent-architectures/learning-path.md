@@ -112,3 +112,6 @@ Do not assume a multi-agent design is more capable. Compare it against a simpler
 
 
 - The [Multi-Tenant LLM Inference Serving and KV-Cache Governance](patterns/multi-tenant-llm-inference-serving-kv-cache-governance.md) extends A35. It separates gateway, admission, scheduler, model worker, KV allocator and telemetry; scopes KV/prefix cache by tenant and model contract; bounds queues/tokens/deadlines; and evaluates TTFT, ITL, goodput, memory, cancellation and cost before human-approved rollout. See the [example serving contract](examples/multi-tenant-llm-inference-serving.yaml).
+
+
+- The [Distributed Inference Topology and Lifecycle Governance](patterns/distributed-inference-topology-lifecycle-governance.md) extends A36. It makes DP/TP/PP/EP/context-parallel topology choices explicit, validates model/runtime support and memory headroom, measures collective and network costs, governs rank health and KV ownership/transfer, and requires representative SLO/quality/cost benchmarks plus human-approved canary rollout. See the [example topology contract](examples/distributed-inference-topology.yaml).
