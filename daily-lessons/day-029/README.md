@@ -73,10 +73,7 @@ Where:
 
 **Worked example:** 32 layers, 8 active sequences, 4,096 cached tokens, 8 KV heads, head dimension 128, BF16 (2 bytes):
 
-[
-2	imes32	imes8	imes4096	imes8	imes128	imes2
-= 17,179,869,184	ext{ bytes}
-]
+`2 * 32 * 8 * 4096 * 8 * 128 * 2 = 4,294,967,296 bytes`
 
 That is approximately 4 GiB (binary units), before allocator overhead and other model/runtime memory. This illustrates why serving capacity must account for sequence length and concurrency, not just model weights.
 
