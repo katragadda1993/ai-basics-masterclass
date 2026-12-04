@@ -80,7 +80,7 @@ Where:
 = 17,179,869,184	ext{ bytes}
 ]
 
-That is approximately 16 GiB (binary units), before allocator overhead and other model/runtime memory. This illustrates why serving capacity must account for sequence length and concurrency, not just model weights.
+That is approximately 4 GiB (binary units), before allocator overhead and other model/runtime memory. This illustrates why serving capacity must account for sequence length and concurrency, not just model weights.
 
 Grouped-query attention reduces KV heads relative to query heads and can substantially reduce cache size.
 
@@ -180,7 +180,7 @@ Quantization is not simply “smaller is faster.” Kernel support, scale granul
 
 ## 8. Worked capacity estimate
 
-Suppose a service has a 24 GiB GPU budget available for KV cache after reserving memory for model weights, runtime and safety headroom. Using the 2 GiB per sequence estimate from the example above:
+Suppose a service has a 24 GiB GPU budget available for KV cache after reserving memory for model weights, runtime and safety headroom. With 8 sequences in the worked example, each sequence accounts for 0.5 GiB:
 
 [
 N_{rough}=rac{24}{2}=12
