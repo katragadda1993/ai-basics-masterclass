@@ -1,0 +1,32 @@
+run_id: rm-eval-2026-001
+task: best_of_n_audit
+generator:
+  model_revision: immutable-model-sha
+  decoding_revision: decoding-v3
+reward_model:
+  model_revision: immutable-rm-sha
+  calibration_revision: calibration-v2
+dataset:
+  manifest: prompt-source-split-v1
+  protected_test: true
+candidate_budgets: [1, 2, 4, 8]
+limits:
+  max_candidates_per_prompt: 8
+  max_output_tokens: 2048
+  deadline_seconds: 120
+evaluation:
+  metrics:
+    - pairwise_accuracy
+    - brier
+    - log_loss
+    - human_win_rate
+    - task_success
+  slices:
+    - domain
+    - language
+    - response_length
+    - safety
+    - model_family
+release:
+  require_independent_evaluation: true
+  require_human_approval: true
