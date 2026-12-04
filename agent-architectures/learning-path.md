@@ -125,3 +125,5 @@ Do not assume a multi-agent design is more capable. Compare it against a simpler
 
 
 - The [Secure Agent Tool Gateway and Policy Enforcement](patterns/secure-agent-tool-gateway-policy-enforcement.md) extends A11 and A39. It derives identity from verified authentication, applies deny-by-default authorization to every resource, validates typed inputs and outputs, binds one-time approvals to exact payloads, isolates execution, and audits decisions without secrets. See the [example secure tool contract](examples/secure-agent-tool-gateway.yaml).
+
+- The [Agent Evaluation and Observability Gate](patterns/agent-evaluation-observability-gate.md) extends the agent lifecycle with versioned golden datasets, trajectory-level evaluation, deterministic policy checks, OpenTelemetry-compatible traces, privacy-aware online monitoring, slice regression analysis and human release approval. See the [example evaluation contract](examples/agent-evaluation-observability.yaml).
