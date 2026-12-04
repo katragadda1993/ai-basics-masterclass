@@ -97,3 +97,4 @@ Session 030 — [LLM Serving Frameworks and Distributed Inference](daily-lessons
 
 
 Session 034 — [Agent Evaluation and Observability](daily-lessons/day-034/README.md) establishes golden datasets, trajectory evaluation, traces and release gates. Session 035 — [Agent Reliability Engineering](daily-lessons/day-035/README.md) adds deadlines, bounded retries, retry budgets, circuit breakers, bulkheads, graceful degradation and fault injection (A41).
+\n\nSession 036 — [Agent Frameworks and Orchestration](daily-lessons/day-036/README.md) compares LangGraph, CrewAI, Google ADK, Microsoft Agent Framework and archived AutoGen, then builds a framework-neutral typed orchestration boundary (A42).\n
