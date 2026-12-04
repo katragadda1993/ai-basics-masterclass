@@ -29,6 +29,7 @@
 | 023 | [Instruction Tuning, Supervised Fine-Tuning and Chat Templates](../daily-lessons/day-023/README.md) | Published |
 | 024 | [Preference Optimization and Alignment: Reward Models, Bradley–Terry and DPO](../daily-lessons/day-024/README.md) | Published |
 | 025 | [Preference Data Engineering and Evaluation: Rubrics, Pairwise Ranking and Alignment Failure Analysis](../daily-lessons/day-025/README.md) | Published |
+| 026 | [Reward Model Training and Evaluation: Calibration, Ranking, Best-of-N and Reward Hacking](../daily-lessons/day-026/README.md) | Published |
 
 **Learner progress:** Publishing a lesson does not mean the exercises are complete. Mark a session complete after working through the lab and review questions.
 
@@ -40,7 +41,7 @@
 | 2 | Mathematics for AI | Content published — sessions 003–007 |
 | 3 | Machine learning | Content published — sessions 008–015 |
 | 4 | Deep learning | Content published — sessions 016–019 |
-| 5 | Transformers and generative AI | In progress — Sessions 020–025 published |
+| 5 | Transformers and generative AI | In progress — Sessions 020–026 published |
 | 6 | LLM application engineering | Planned |
 | 7 | AI agents and orchestration | Planned |
 | 8 | Reusable agent architectures | Planned |
