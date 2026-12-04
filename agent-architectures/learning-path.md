@@ -39,6 +39,7 @@ This track is introduced after the foundations and LLM application concepts. Eac
 | A33 | Verifiable process and step-gate | How can intermediate steps be checked with explicit evidence, deterministic rules and optional PRM signals while preserving unknown and human escalation? | Typed step plan, evidence resolver, versioned checkers, first-failure trace, terminal verifier and approval record |
 | A34 | Budgeted verifier-guided search controller | How can Best-of-N, beam search or MCTS spend bounded inference compute while learned scores remain advisory and terminal verification remains independent? | Typed search contract, budget controller, durable frontier/visited state, strategy comparison at matched budgets, terminal verifier and human approval for consequential actions |
 | A35 | Multi-tenant LLM inference serving and KV-cache governance | How can a serving system maximize goodput while isolating tenant caches, bounding queue/memory use and meeting latency objectives? | Typed request contract, admission controller, continuous scheduler, KV block manager, tenant-scoped cache, load/quality benchmarks, cancellation/recovery and human-approved rollout |
+| A38 | Governed agent memory and context assembly | What should be persisted, retrieved, summarized, expired or deleted, and how can context remain authorized and evidence-grounded? | Typed memory schema, tenant-first retrieval filters, provenance/version checks, token-budgeted context assembler, memory ablation and deletion tests |
 
 ## Architecture selection rules
 
@@ -118,3 +119,6 @@ Do not assume a multi-agent design is more capable. Compare it against a simpler
 
 
 - The [Durable Agent Workflow and Effect Governance](patterns/durable-agent-workflow-effect-governance.md) extends A37 with durable state transitions, at-least-once delivery plus receiver-side idempotency, inbox/outbox, replay-safe recovery, sagas, payload-bound approval, leases/fencing and failure tests. See the [example workflow contract](examples/durable-agent-workflow.yaml).
+
+
+- The [Governed Agent Memory and Context Assembly](patterns/governed-agent-memory-context-assembly.md) extends A10. It separates workflow state, transcripts, episodic/semantic/procedural memory and per-call context; authorizes before ranking; versions provenance and validity; budgets context tokens; and tests stale memory, injection, tenant isolation, ablation lift and deletion propagation. See the [example memory contract](examples/governed-agent-memory.yaml).
