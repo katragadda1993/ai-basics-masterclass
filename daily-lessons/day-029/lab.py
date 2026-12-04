@@ -136,7 +136,7 @@ def main():
     # KV cache: 32 layers, 8 sequences, 4096 tokens, 8 KV heads, dim 128, BF16.
     size = kv_bytes(32, 8, 4096, 8, 128, 2)
     print(f"KV cache estimate: {size / (1024 ** 3):.2f} GiB")
-    assert size / (1024 ** 3) == 16.0
+    assert size / (1024 ** 3) == 4.0
 
     reqs = [
         Request("r1", 0, 128, 16),
