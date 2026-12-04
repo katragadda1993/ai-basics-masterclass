@@ -115,3 +115,6 @@ Do not assume a multi-agent design is more capable. Compare it against a simpler
 
 
 - The [Distributed Inference Topology and Lifecycle Governance](patterns/distributed-inference-topology-lifecycle-governance.md) extends A36. It makes DP/TP/PP/EP/context-parallel topology choices explicit, validates model/runtime support and memory headroom, measures collective and network costs, governs rank health and KV ownership/transfer, and requires representative SLO/quality/cost benchmarks plus human-approved canary rollout. See the [example topology contract](examples/distributed-inference-topology.yaml).
+
+
+- The [Durable Agent Workflow and Effect Governance](patterns/durable-agent-workflow-effect-governance.md) extends A37 with durable state transitions, at-least-once delivery plus receiver-side idempotency, inbox/outbox, replay-safe recovery, sagas, payload-bound approval, leases/fencing and failure tests. See the [example workflow contract](examples/durable-agent-workflow.yaml).
