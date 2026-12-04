@@ -39,6 +39,7 @@
 | 033 | [Agent Security and Tool Boundaries: Identity, Least Privilege, Prompt Injection, Sandboxing and Policy Enforcement](../daily-lessons/day-033/README.md) | Published |
 | 034 | [Agent Evaluation and Observability: Tracing, Golden Datasets, Regression Testing and Production Monitoring](../daily-lessons/day-034/README.md) | Published |
 | 035 | [Agent Reliability Engineering: Retries, Timeouts, Circuit Breakers, Bulkheads and Graceful Degradation](../daily-lessons/day-035/README.md) | Published |\n| 036 | [Agent Frameworks and Orchestration: LangGraph, CrewAI, Google ADK and Microsoft Agent Framework](../daily-lessons/day-036/README.md) | Published |
+| 037 | [MCP Engineering: Model Context Protocol Servers, Resources, Prompts, Tools and Production Integration](../daily-lessons/day-037/README.md) | Published |
 
 **Learner progress:** Publishing a lesson does not mean the exercises are complete. Mark a session complete after working through the lab and review questions.
 
@@ -59,7 +60,9 @@
 
 ## Agent architecture track
 
-**Latest companion pattern:**\n- [A42 — Framework-Neutral Agent Orchestration Boundary](../agent-architectures/patterns/framework-independent-agent-orchestration-governance.md)\n- [A42 reusable YAML example](../agent-architectures/examples/framework-independent-agent-orchestration.yaml)\n- [A41 — Agent Resilience and Dependency Protection](../agent-architectures/patterns/agent-resilience-dependency-protection.md)
+**Latest companion pattern:**
+- [A43 — Governed MCP Capability Gateway](../agent-architectures/patterns/governed-mcp-capability-gateway.md)
+- [A43 reusable YAML example](../agent-architectures/examples/governed-mcp-capability-gateway.yaml)\n- [A42 — Framework-Neutral Agent Orchestration Boundary](../agent-architectures/patterns/framework-independent-agent-orchestration-governance.md)\n- [A42 reusable YAML example](../agent-architectures/examples/framework-independent-agent-orchestration.yaml)\n- [A41 — Agent Resilience and Dependency Protection](../agent-architectures/patterns/agent-resilience-dependency-protection.md)
 - [A41 — Agent Resilience and Dependency Protection](../agent-architectures/patterns/agent-resilience-dependency-protection.md)
 - [A41 reusable YAML example](../agent-architectures/examples/agent-resilience-governance.yaml)
 - [A40 — Agent Evaluation and Observability Gate](../agent-architectures/patterns/agent-evaluation-observability-gate.md)
