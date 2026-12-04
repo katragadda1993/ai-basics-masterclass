@@ -184,7 +184,7 @@ Suppose a service has a 24 GiB GPU budget available for KV cache after reserving
 
 `rough_capacity = 24 GiB / 0.5 GiB per sequence = 48 sequences`
 
-This is only a first-order estimate.eal capacity is constrained by block rounding, variable context lengths, activations, temporary workspaces, fragmentation and scheduler policy. A production admission controller must use measured high-water marks and reserve headroom.
+This is only a first-order estimate. Real capacity is constrained by block rounding, variable context lengths, activations, temporary workspaces, fragmentation and scheduler policy. A production admission controller must use measured high-water marks and reserve headroom.oom.
 
 ## 9. Hands-on lab: serving and KV-cache simulator
 
