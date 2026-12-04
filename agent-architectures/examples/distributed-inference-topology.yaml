@@ -1,0 +1,55 @@
+pattern_id: A36
+name: distributed-inference-topology-and-lifecycle-governance
+version: 1
+mode: deterministic_control_plane_with_read_only_agent_assistance
+inputs:
+  model_revision: required
+  tokenizer_revision: required
+  adapter_revision: optional
+  weight_memory_gib: required
+  gpu_memory_gib: required
+  runtime_headroom_gib: required
+  gpu_topology: required
+  interconnect_topology: required
+  workload_profile:
+    prompt_length_distribution: required
+    output_length_distribution: required
+    concurrency: required
+    slo_ttft_ms: optional
+    slo_itl_ms: optional
+    cost_ceiling: optional
+strategies:
+  - data_parallel
+  - tensor_parallel
+  - pipeline_parallel
+  - expert_parallel
+  - context_parallel
+  - disaggregated_prefill_decode
+controls:
+  topology_allowlist_required: true
+  model_runtime_support_check: required
+  tenant_identity_server_derived: true
+  kv_cache_tenant_isolation: required
+  collective_timeout_ms: 30000
+  cancellation_propagation: required
+  bounded_retries: true
+  agent_can_change_gpu_quota: false
+  agent_can_promote_deployment: false
+evaluation:
+  metrics:
+    - ttft_p50_p95_p99
+    - itl_p50_p95_p99
+    - end_to_end_latency
+    - queue_delay
+    - tokens_per_second
+    - per_rank_gpu_memory
+    - collective_duration
+    - network_bytes
+    - kv_transfer_latency
+    - rank_failure_rate
+    - cost_per_successful_task
+  representative_workload_required: true
+  quality_regression_gate: true
+approval:
+  canary_required: true
+  human_release_approval_required: true
