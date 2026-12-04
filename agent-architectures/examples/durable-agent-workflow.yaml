@@ -1,0 +1,37 @@
+pattern: A37
+name: durable-agent-workflow-effect-governance
+version: 1
+workflow:
+  state_machine_version: 1
+  initial_state: CREATED
+  terminal_states: [COMPLETED, FAILED, CANCELLED]
+  concurrency: optimistic_version
+delivery:
+  assumed_semantics: at_least_once
+  inbox_deduplication: required
+  transactional_outbox: required
+effects:
+  idempotency_key_fields: [workflow_id, step_id, action_version]
+  receiver_side_receipt: required
+  side_effect_classes: [read_only, compensatable, irreversible]
+approval:
+  durable_wait: true
+  bind_to_payload_hash: true
+  authenticated_actor: required
+  expiry: required
+reliability:
+  retries: bounded
+  backoff: exponential_with_jitter
+  leases_and_fencing: required
+  poison_message_quarantine: required
+  cancellation_and_deadlines: required
+security:
+  tenant_scope: required
+  credentials_in_model_context: false
+  redact_sensitive_event_fields: true
+observability:
+  correlation_fields: [workflow_id, event_id, step_id, attempt, policy_version, model_version]
+  metrics: [queue_age, workflow_age, duplicate_rate, retry_rate, stuck_workflows, approval_wait, compensation_failures, cost_per_completed_workflow]
+release:
+  independent_verification: required
+  human_approval_for_irreversible_actions: required
