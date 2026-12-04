@@ -82,7 +82,7 @@ ai-basics-masterclass/
 ~~~
 
 ## Progress
-See [curriculum/progress.md](curriculum/progress.md). Sessions 001–027 are published; Phase 5 (Transformers and generative AI) is in progress. A lesson is complete when its notes, examples, lab and review questions are committed.
+See [curriculum/progress.md](curriculum/progress.md). Sessions 001–028 are published; Phase 5 (Transformers and generative AI) is in progress. A lesson is complete when its notes, examples, lab and review questions are committed.
 
 ## Licensing
 - Code and software examples: [MIT](LICENSE).
@@ -93,4 +93,4 @@ Prefer primary sources, official specifications and original research. Label ass
 
 
 ### Latest lesson
-Session 027 — [Process Reward Models and Verifiable Rewards](daily-lessons/day-027/README.md) introduces step-level supervision, deterministic checkers, explicit unknown states and a verifiable process-gate architecture (A33).
+Session 028 — [Reasoning Search and Test-Time Compute](daily-lessons/day-028/README.md) compares Best-of-N, beam search and MCTS, with budgeted verifier-guided exploration (A34).
