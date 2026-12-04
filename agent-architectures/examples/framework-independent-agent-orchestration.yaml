@@ -1,0 +1,48 @@
+pattern: A42
+name: framework-neutral-agent-orchestration-boundary
+version: 1
+purpose: Keep application contracts and governance portable across agent frameworks.
+framework_adapters:
+  candidates: [langgraph, crewai, google-adk, microsoft-agent-framework, custom]
+  pin_versions: true
+  auto_authorize_tools: false
+contracts:
+  task: {schema_version: 1, required: [run_id, domain, question, device_revision]}
+  proposal: {required: [specialist, conclusion, evidence_refs, action]}
+  verdict: {allowed: [pass, fail, unknown, approval_required]}
+orchestration:
+  outer_control: deterministic
+  max_steps: 24
+  max_handoffs: 6
+  max_worker_fanout: 4
+  checkpoint_before_approval: true
+  resume_reauthorize: true
+tools:
+  typed_inputs: true
+  validate_outputs: true
+  authorization_location: external_policy_gateway
+  side_effects: idempotent_or_reconciled
+  replay_side_effects: forbidden_without_receipt_check
+state:
+  workflow_checkpoint: durable
+  conversation_memory: separate
+  long_term_memory: governed_store
+  evidence_artifacts: immutable_references
+  model_kv_cache: runtime_owned
+security:
+  tenant_isolation: required
+  treat_agent_messages_as_untrusted: true
+  payload_bound_approval: true
+  redact_telemetry: true
+evaluation:
+  golden_dataset_versioned: true
+  compare_same_tasks_and_budgets: true
+  metrics: [task_success, tool_correctness, evidence_coverage, policy_violations, resume_correctness, duplicate_effects, p95_latency, tokens, cost_per_verified_task]
+  hard_gate_policy_invariants: true
+operations:
+  deadline_required: true
+  cancellation_propagation: true
+  bounded_queues: true
+  retry_budget: true
+  circuit_breaker: true
+  human_approval_for_production_rollout: true
