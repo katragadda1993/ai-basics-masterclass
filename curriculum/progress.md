@@ -37,6 +37,7 @@
 | 031 | [Distributed Systems for AI Agents: Queues, Durable Workflows, State Machines and Fault Tolerance](../daily-lessons/day-031/README.md) | Published |
 | 032 | [Agent State, Memory and Context Engineering](../daily-lessons/day-032/README.md) | Published |
 | 033 | [Agent Security and Tool Boundaries: Identity, Least Privilege, Prompt Injection, Sandboxing and Policy Enforcement](../daily-lessons/day-033/README.md) | Published |
+| 034 | [Agent Evaluation and Observability: Tracing, Golden Datasets, Regression Testing and Production Monitoring](../daily-lessons/day-034/README.md) | Published |
 
 **Learner progress:** Publishing a lesson does not mean the exercises are complete. Mark a session complete after working through the lab and review questions.
 
@@ -56,6 +57,10 @@
 | 10 | Capstone projects | Planned |
 
 ## Agent architecture track
+
+**Latest companion pattern:**
+- [A40 — Agent Evaluation and Observability Gate](../agent-architectures/patterns/agent-evaluation-observability-gate.md)
+- [A40 reusable YAML example](../agent-architectures/examples/agent-evaluation-observability.yaml)
 
 See [the sequential agent architecture learning path](../agent-architectures/learning-path.md). It progresses from deterministic workflows and single-agent tool use through router/specialist, planner–executor–verifier, supervisor/worker, event-driven and human-in-the-loop designs, then state, memory, security, evaluation, observability, reliability and cost/latency.
 
