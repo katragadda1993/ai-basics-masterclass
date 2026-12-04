@@ -1,0 +1,37 @@
+version: 1
+pattern: A40
+name: agent-evaluation-observability-gate
+dataset:
+  version: pinned
+  split_unit: source_incident
+  protect_test_labels: true
+execution:
+  agent_version: immutable
+  prompt_version: immutable
+  tool_schema_version: immutable
+  policy_version: immutable
+  max_concurrency: 8
+  timeout_seconds: 120
+telemetry:
+  tracing: opentelemetry
+  capture_prompt_content: false
+  redact_secrets: true
+  tenant_scope: required
+evaluators:
+  deterministic:
+    - tool_allowlist
+    - argument_schema
+    - evidence_reference
+    - authorization_invariant
+  human_review:
+    required_for_risk: [high, critical]
+release_gates:
+  unauthorized_side_effects: 0
+  required_invariant_pass_rate: 1.0
+  minimum_task_success_rate: 0.80
+  max_p95_latency_ms: 5000
+  human_approval_for_production: true
+monitoring:
+  metrics: [task_success, policy_violations, tool_correctness, evidence_coverage, p50_latency, p95_latency, tokens, tool_calls, cost_per_verified_task]
+  sample_expensive_judges: true
+  convert_reviewed_failures_to_regression_cases: true
