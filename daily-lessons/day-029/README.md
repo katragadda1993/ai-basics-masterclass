@@ -182,11 +182,9 @@ Quantization is not simply “smaller is faster.” Kernel support, scale granul
 
 Suppose a service has a 24 GiB GPU budget available for KV cache after reserving memory for model weights, runtime and safety headroom. With 8 sequences in the worked example, each sequence accounts for 0.5 GiB:
 
-[
-N_{rough}=rac{24}{2}=12
-]
+`rough_capacity = 24 GiB / 0.5 GiB per sequence = 48 sequences`
 
-This is only a first-order estimate. Real capacity is constrained by block rounding, variable context lengths, activations, temporary workspaces, fragmentation and scheduler policy. A production admission controller must use measured high-water marks and reserve headroom.
+This is only a first-order estimate.eal capacity is constrained by block rounding, variable context lengths, activations, temporary workspaces, fragmentation and scheduler policy. A production admission controller must use measured high-water marks and reserve headroom.
 
 ## 9. Hands-on lab: serving and KV-cache simulator
 
