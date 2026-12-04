@@ -1,0 +1,33 @@
+pattern_id: A34
+name: budgeted-verifier-guided-search
+version: 1
+strategy:
+  allowed: [best_of_n, beam, mcts_uct]
+  default: beam
+  max_candidates: 16
+  beam_width: 3
+  max_depth: 8
+  mcts_exploration_constant: 1.2
+budgets:
+  max_expansions: 100
+  max_tool_calls: 40
+  deadline_ms: 30000
+  max_cost_units: 100
+security:
+  default_tool_mode: read_only
+  require_allowlisted_action_ids: true
+  permit_generated_shell: false
+  permit_register_writes: false
+  require_human_approval_for_high_impact: true
+verification:
+  unknown_is_pass: false
+  learned_score_can_override_failure: false
+  terminal_verifier_required: true
+state:
+  persist_frontier: true
+  persist_visited_hashes: true
+  idempotency_required: true
+  scope_by: [tenant, session, model_version]
+evaluation:
+  compare_at_matched_budget: true
+  report: [verified_success, independent_quality, tokens, tool_calls, unique_states, p95_latency, cost_per_verified_success]
