@@ -1,0 +1,35 @@
+pattern_id: A35
+name: multi-tenant-llm-inference-serving-kv-cache-governance
+version: 1
+request:
+  required: [request_id, model_revision, tokenizer_revision, max_input_tokens, max_output_tokens, deadline]
+  tenant_identity: derived_from_authenticated_principal
+  decoding:
+    temperature: bounded
+    top_p: bounded
+    stop_sequences: allowlisted
+budgets:
+  max_queue_wait_ms: 3000
+  max_output_tokens: 2048
+  max_active_requests_per_tenant: 8
+  cancellation: required
+cache:
+  kv_scope: [tenant, request_or_authorized_session, model_revision, adapter_revision, tokenizer_revision, position_config]
+  cross_tenant_reuse: forbidden
+  shared_prefix_mutability: immutable_with_reference_counting_or_copy_on_write
+scheduler:
+  mode: continuous_batching
+  fairness: weighted_tenant_queues
+  overload: bounded_queue_then_reject
+verification:
+  model_tokenizer_compatibility: required
+  kv_allocation_release_tests: required
+  cross_tenant_isolation_tests: required
+  cancellation_reclamation_tests: required
+  quantization_regression: required
+  speculative_distribution_correctness: required
+observability:
+  metrics: [ttft_p50_p95_p99, itl_p50_p95_p99, e2e_latency, queue_delay, goodput, tokens_per_second, kv_blocks, gpu_memory_high_water, rejection_rate, cancellation_rate, cost_per_success]
+release:
+  human_approval_required: true
+  rollback_artifact_required: true
