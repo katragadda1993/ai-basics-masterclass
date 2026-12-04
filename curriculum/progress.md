@@ -36,6 +36,7 @@
 | 030 | [LLM Serving Frameworks and Distributed Inference](../daily-lessons/day-030/README.md) | Published |
 | 031 | [Distributed Systems for AI Agents: Queues, Durable Workflows, State Machines and Fault Tolerance](../daily-lessons/day-031/README.md) | Published |
 | 032 | [Agent State, Memory and Context Engineering](../daily-lessons/day-032/README.md) | Published |
+| 033 | [Agent Security and Tool Boundaries: Identity, Least Privilege, Prompt Injection, Sandboxing and Policy Enforcement](../daily-lessons/day-033/README.md) | Published |
 
 **Learner progress:** Publishing a lesson does not mean the exercises are complete. Mark a session complete after working through the lab and review questions.
 
@@ -47,10 +48,10 @@
 | 2 | Mathematics for AI | Content published — sessions 003–007 |
 | 3 | Machine learning | Content published — sessions 008–015 |
 | 4 | Deep learning | Content published — sessions 016–019 |
-| 5 | Transformers and generative AI | In progress — Sessions 020–031 published |
-| 6 | LLM application engineering | In progress — Session 032 published |
-| 7 | AI agents and orchestration | Planned |
-| 8 | Reusable agent architectures | Planned |
+| 5 | Transformers and generative AI | Content published — Sessions 020–030 |
+| 6 | LLM application engineering | In progress — Sessions 031–033 |
+| 7 | AI agents and orchestration | In progress — state, memory and security foundations |
+| 8 | Reusable agent architectures | In progress — A1–A39 |
 | 9 | Model adaptation and deployment | Planned |
 | 10 | Capstone projects | Planned |
 
@@ -73,6 +74,9 @@ See [the sequential agent architecture learning path](../agent-architectures/lea
 - [A38 — Governed Agent Memory and Context Assembly](../agent-architectures/patterns/governed-agent-memory-context-assembly.md)
 - [A38 reusable YAML example](../agent-architectures/examples/governed-agent-memory.yaml)
 
-**Earlier companion patterns:** See the architecture learning path for A1–A34 and their examples.
+- [A39 — Secure Agent Tool Gateway and Policy Enforcement](../agent-architectures/patterns/secure-agent-tool-gateway-policy-enforcement.md)
+- [A39 reusable YAML example](../agent-architectures/examples/secure-agent-tool-gateway.yaml)
+
+**Earlier companion patterns:** See the architecture learning path for A1–A39 and their examples.
 
 Update this file as new lessons are published and as learner exercises are completed. Session publication does not imply that the learner has completed the lab or review questions.
