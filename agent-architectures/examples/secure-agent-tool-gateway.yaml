@@ -1,0 +1,54 @@
+pattern: A39
+name: secure-agent-tool-gateway
+version: 1
+mode: deny_by_default
+identity:
+  principal_source: verified_authentication_middleware
+  tenant_source: verified_identity_claim
+  accept_model_supplied_identity: false
+tools:
+  - id: read_trace
+    scope: trace:read
+    risk: read_only
+    argument_schema:
+      required: [trace_id]
+      additional_properties: false
+    output:
+      max_bytes: 8192
+      validate_schema: true
+  - id: reset_device
+    scope: device:reset
+    risk: high_impact
+    approval:
+      required: true
+      bind_to: [principal, tool, canonical_arguments, resource, environment, policy_version]
+      one_time: true
+      expires_seconds: 60
+limits:
+  max_tool_calls_per_workflow: 20
+  max_tool_output_bytes: 8192
+  timeout_seconds: 10
+  retry_attempts: 2
+security:
+  authorize_each_resource: true
+  treat_retrieval_as_untrusted: true
+  treat_tool_output_as_untrusted: true
+  secrets_in_prompts: false
+  secrets_in_logs: false
+  policy_outage_for_high_impact: deny
+audit:
+  record: [principal, tenant, tool, resource, decision, reason_code, policy_version, correlation_id]
+  redact: [credentials, tokens, sensitive_payloads]
+evaluation:
+  required_tests:
+    - direct_prompt_injection
+    - indirect_prompt_injection
+    - cross_tenant_access
+    - scope_escalation
+    - confused_deputy
+    - malformed_arguments
+    - output_size_limit
+    - approval_payload_mismatch
+    - approval_replay
+    - policy_outage
+    - secret_redaction
