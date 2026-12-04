@@ -1,0 +1,40 @@
+architecture: A33-verifiable-process-step-gate
+version: 1
+task:
+  domain: silicon-diagnostics
+  mode: read_only_by_default
+  require_evidence_refs: true
+  require_device_revision: true
+steps:
+  segmentation_policy: atomic_claims_v1
+  unknown_is_distinct_from_fail: true
+  stop_at_first_hard_failure: true
+verifiers:
+  deterministic:
+    enabled: true
+    require_version_pin: true
+    require_spec_revision: true
+  process_reward_model:
+    enabled: optional
+    role: advisory_ranking_only
+    may_override_hard_failure: false
+    require_model_version: true
+outcome:
+  require_independent_check: true
+human_review:
+  on_unknown: true
+  on_conflicting_evidence: true
+  before_consequential_action: true
+security:
+  tool_allowlist_only: true
+  trace_text_is_untrusted_data: true
+  hardware_writes_from_agent: false
+reliability:
+  idempotent_jobs: true
+  bounded_retries: 2
+  durable_checkpoints: true
+observability:
+  record_evidence_refs: true
+  record_checker_and_model_versions: true
+  measure_step_latency: true
+  measure_unknown_and_escalation_rates: true
