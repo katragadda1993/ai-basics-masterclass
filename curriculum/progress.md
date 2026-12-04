@@ -33,6 +33,7 @@
 | 027 | [Process Reward Models and Verifiable Rewards: Step-Level Supervision and Reward Design](../daily-lessons/day-027/README.md) | Published |
 | 028 | [Reasoning Search and Test-Time Compute: Beam Search, Tree Search and Verifier-Guided Exploration](../daily-lessons/day-028/README.md) | Published |
 | 029 | [Inference Optimization and Serving Systems](../daily-lessons/day-029/README.md) | Published |
+| 030 | [LLM Serving Frameworks and Distributed Inference](../daily-lessons/day-030/README.md) | Published |
 
 **Learner progress:** Publishing a lesson does not mean the exercises are complete. Mark a session complete after working through the lab and review questions.
 
@@ -44,7 +45,7 @@
 | 2 | Mathematics for AI | Content published — sessions 003–007 |
 | 3 | Machine learning | Content published — sessions 008–015 |
 | 4 | Deep learning | Content published — sessions 016–019 |
-| 5 | Transformers and generative AI | In progress — Sessions 020–029 published |
+| 5 | Transformers and generative AI | In progress — Sessions 020–030 published |
 | 6 | LLM application engineering | Planned |
 | 7 | AI agents and orchestration | Planned |
 | 8 | Reusable agent architectures | Planned |
@@ -62,7 +63,9 @@ See [the sequential agent architecture learning path](../agent-architectures/lea
 - [A34 reusable YAML example](../agent-architectures/examples/budgeted-verifier-guided-search.yaml)
 - [A35 — Multi-Tenant LLM Inference Serving and KV-Cache Governance](../agent-architectures/patterns/multi-tenant-llm-inference-serving-kv-cache-governance.md)
 - [A35 reusable YAML example](../agent-architectures/examples/multi-tenant-llm-inference-serving.yaml)
+- [A36 — Distributed Inference Topology and Lifecycle Governance](../agent-architectures/patterns/distributed-inference-topology-lifecycle-governance.md)
+- [A36 reusable YAML example](../agent-architectures/examples/distributed-inference-topology.yaml)
 
-**Earlier companion patterns:** See the architecture learning path for A1–A32 and their examples.
+**Earlier companion patterns:** See the architecture learning path for A1–A34 and their examples.
 
 Update this file as new lessons are published and as learner exercises are completed. Session publication does not imply that the learner has completed the lab or review questions.
