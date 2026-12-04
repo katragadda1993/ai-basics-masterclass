@@ -1,0 +1,48 @@
+pattern_id: A43
+name: Governed MCP Capability Gateway
+version: 1
+purpose: Standardize agent access to bounded tools, resources and prompts without delegating authorization to the model.
+topology:
+  host: user interaction, model orchestration, high-level policy
+  client: protocol compatibility, discovery, invocation
+  gateway: identity, tenant scope, quotas, capability filtering
+  server: tools, resources, prompts and schema validation
+  domain_adapter: backend ownership, revision and business rules
+  approval_service: payload-bound approval for consequential actions
+  audit: decisions, correlation IDs, outcomes
+capabilities:
+  - kind: tool
+    name: get_register_snapshot
+    access: read_only
+    required_scopes: [capture:read]
+    bounded: true
+  - kind: resource
+    uri_template: silicon://captures/{capture_id}/metadata
+    access: read_only
+    tenant_scoped: true
+  - kind: prompt
+    name: soundwire_capture_triage
+    grants_permissions: false
+security:
+  deny_by_default: true
+  resolve_identity_server_side: true
+  validate_issuer_audience_expiry_scopes: true
+  tokens_in_urls: false
+  reauthorize_on_resume: true
+  treat_server_content_as_untrusted: true
+  require_approval_for_side_effects: true
+  bound_output_bytes_and_duration: true
+reliability:
+  protocol_version_pinned: true
+  idempotency_for_side_effects: true
+  notifications_are_durable: false
+  long_running_work_uses_durable_workflow: true
+evaluation:
+  required:
+    - cross_tenant_denial
+    - missing_scope_denial
+    - malformed_argument_rejection
+    - resource_uri_allowlist
+    - oversized_output_rejection
+    - prompt_injection_handling
+    - protocol_compatibility
