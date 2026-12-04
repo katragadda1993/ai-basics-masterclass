@@ -122,3 +122,6 @@ Do not assume a multi-agent design is more capable. Compare it against a simpler
 
 
 - The [Governed Agent Memory and Context Assembly](patterns/governed-agent-memory-context-assembly.md) extends A10. It separates workflow state, transcripts, episodic/semantic/procedural memory and per-call context; authorizes before ranking; versions provenance and validity; budgets context tokens; and tests stale memory, injection, tenant isolation, ablation lift and deletion propagation. See the [example memory contract](examples/governed-agent-memory.yaml).
+
+
+- The [Secure Agent Tool Gateway and Policy Enforcement](patterns/secure-agent-tool-gateway-policy-enforcement.md) extends A11 and A39. It derives identity from verified authentication, applies deny-by-default authorization to every resource, validates typed inputs and outputs, binds one-time approvals to exact payloads, isolates execution, and audits decisions without secrets. See the [example secure tool contract](examples/secure-agent-tool-gateway.yaml).
