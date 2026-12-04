@@ -58,20 +58,18 @@ Do not assume one phase is always the bottleneck. Model size, prompt length, bat
 
 For each Transformer layer, attention computes keys and values. During autoregressive generation, previous token K/V tensors can be reused rather than recomputed.
 
-For a conventional multi-head attention model, approximate KV memory is:
+For a conventional multi-head attention model, approximate KV memory in bytes is:
 
-[
-M_{KV}=2 	imes L 	imes B 	imes T 	imes H_{kv}	imes D_h 	imes S
-]
+`KV_bytes = 2 * layers * active_sequences * cached_tokens * KV_heads * head_dimension * bytes_per_element`
 
 Where:
-- (L): number of layers
-- (B): active sequences
-- (T): cached tokens per sequence
-- (H_{kv}): number of key/value heads
-- (D_h): head dimension
-- (S): bytes per element
-- 2: keys and values
+- `layers`: number of Transformer layers
+- `active_sequences`: concurrent sequences
+- `cached_tokens`: cached tokens per sequence
+- `KV_heads`: number of key/value heads
+- `head_dimension`: dimension per KV head
+- `bytes_per_element`: storage size (for example, 2 for BF16)
+- The leading factor of 2 accounts for keys and values.
 
 **Worked example:** 32 layers, 8 active sequences, 4,096 cached tokens, 8 KV heads, head dimension 128, BF16 (2 bytes):
 
