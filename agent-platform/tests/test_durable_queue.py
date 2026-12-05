@@ -32,6 +32,18 @@ class DurableQueueTests(unittest.TestCase):
         self.assertEqual(db.get_task("task-2")["status"], "queued")
         self.assertEqual(db.claim_next_task(3)["attempts"], 2)
 
+    def test_recovery_cancels_requested_task(self):
+        db.create_task("task-3", "workspace_research", "Summarize these files please", "offline-demo")
+        db.claim_next_task(3)
+        with db.connect() as conn:
+            conn.execute("UPDATE tasks SET cancel_requested=1 WHERE id='task-3'")
+        self.assertEqual(db.recover_interrupted_tasks(3), 1)
+        self.assertEqual(db.get_task("task-3")["status"], "cancelled")
 
-if __name__ == "__main__":
+    def test_recovery_fails_task_that_exhausted_attempts(self):
+        db.create_task("task-4", "workspace_research", "Summarize these files please", "offline-demo")
+        db.claim_next_task(1)
+        self.assertEqual(db.recover_interrupted_tasks(1), 1)
+        self.assertEqual(db.get_task("task-4")["status"], "failed")
+
     unittest.main()
