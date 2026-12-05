@@ -26,7 +26,7 @@ The dashboard checkbox submits a task with `demo: true`. The backend uses only t
 
 ## Verification status
 
-Three focused unit tests were added for evidence excerpts, empty workspaces and draft-preview labeling. GitHub Actions status for the latest branch commits was not available during this update; do not treat the code as CI-passed or deployed until the workflow completes. No live model or Docker smoke test was run in this environment.
+Three focused unit tests were added for evidence excerpts, empty workspaces and draft-preview labeling. GitHub Actions run 47480212880 for commit `8f4dcb3af14be8517cead65cbf91dba02c0b7fd9` completed successfully. The subsequent documentation-only commit has not yet been verified by CI. No live model or Docker smoke test was run in this environment.
 
 ## Latest change: duplicate-safe task submission
 
@@ -35,3 +35,8 @@ Three focused unit tests were added for evidence excerpts, empty workspaces and 
 ## Next implementation milestone
 
 Move task execution out of in-process FastAPI background tasks into a persistent, recoverable worker queue. Add explicit state transitions and restart recovery before adding more workflow adapters.
+
+
+## Session 4: documentation consistency
+
+Corrected the feature matrix so offline demo is consistently marked implemented, clarified that idempotency keys are stored with task records, and added a retry-safe API example. The previous application-code commit passed CI; this documentation update is awaiting its own workflow run. No runtime deployment claim is made.
