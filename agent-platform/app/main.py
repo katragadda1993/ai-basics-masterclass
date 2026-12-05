@@ -85,12 +85,12 @@ async def task_events(task_id: str):
             for index, event in enumerate(events, start=1):
                 if index > last_index:
                     payload = json.dumps({"index": index, **event}, ensure_ascii=False)
-                    yield f"id: {index}\\nevent: progress\\ndata: {payload}\\n\\n"
+                    yield f"id: {index}\nevent: progress\ndata: {payload}\n\n"
                     last_index = index
             if record["status"] in {"completed", "failed", "cancelled"}:
-                yield f"event: terminal\\ndata: {json.dumps({'status': record['status']})}\\n\\n"
+                yield f"event: terminal\ndata: {json.dumps({'status': record['status']})}\n\n"
                 break
-            yield ": keep-alive\\n\\n"
+            yield ": keep-alive\n\n"
             await asyncio.sleep(1)
 
     return StreamingResponse(stream(), media_type="text/event-stream", headers={
