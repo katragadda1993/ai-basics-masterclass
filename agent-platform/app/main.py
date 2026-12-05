@@ -1,3 +1,5 @@
+import asyncio
+import json
 import os
 import uuid
 from contextlib import asynccontextmanager
@@ -5,7 +7,7 @@ from pathlib import Path
 from typing import Literal
 
 from fastapi import BackgroundTasks, FastAPI, HTTPException
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -16,7 +18,6 @@ from .workflows import run_task
 
 WORKSPACE_DIR = Path(os.getenv("WORKSPACE_DIR", "./workspace")).expanduser().resolve()
 DATA_DIR = Path(os.getenv("DATA_DIR", "./data")).expanduser().resolve()
-WORKFLOWS = {"workspace_research", "document_draft"}
 
 
 @asynccontextmanager
@@ -27,11 +28,7 @@ async def lifespan(app: FastAPI):
     yield
 
 
-app = FastAPI(
-    title="Local-first Agentic Workflow Platform",
-    version="0.1.0",
-    lifespan=lifespan,
-)
+app = FastAPI(title="Local-first Agentic Workflow Platform", version="0.2.0", lifespan=lifespan)
 
 
 class TaskRequest(BaseModel):
@@ -71,6 +68,34 @@ async def submit_task(request: TaskRequest, background_tasks: BackgroundTasks):
 @app.get("/api/tasks")
 async def tasks():
     return {"tasks": db.list_tasks()}
+
+
+@app.get("/api/tasks/{task_id}/events")
+async def task_events(task_id: str):
+    if db.get_task(task_id) is None:
+        raise HTTPException(status_code=404, detail="Task not found")
+
+    async def stream():
+        last_index = 0
+        while True:
+            record = db.get_task(task_id)
+            if record is None:
+                break
+            events = record["events"]
+            for index, event in enumerate(events, start=1):
+                if index > last_index:
+                    payload = json.dumps({"index": index, **event}, ensure_ascii=False)
+                    yield f"id: {index}\\nevent: progress\\ndata: {payload}\\n\\n"
+                    last_index = index
+            if record["status"] in {"completed", "failed", "cancelled"}:
+                yield f"event: terminal\\ndata: {json.dumps({'status': record['status']})}\\n\\n"
+                break
+            yield ": keep-alive\\n\\n"
+            await asyncio.sleep(1)
+
+    return StreamingResponse(stream(), media_type="text/event-stream", headers={
+        "Cache-Control": "no-cache", "X-Accel-Buffering": "no"
+    })
 
 
 @app.get("/api/tasks/{task_id}")
