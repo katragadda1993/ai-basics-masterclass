@@ -59,7 +59,7 @@ async def run_demo_task(task_id: str, workflow: str, prompt: str) -> None:
         output_dir.mkdir(parents=True, exist_ok=True)
         artifact = output_dir / f"{task_id}.md"
         if artifact_step["status"] != "completed" or not artifact.is_file():
-            artifact.write_text(report + "\\n", encoding="utf-8")
+            artifact.write_text(report + "\n", encoding="utf-8")
             db.complete_step(task_id, "write_artifact", json.dumps({"artifact_path": str(artifact)}))
         else:
             db.add_event(task_id, "checkpoint_reused", "Reused completed report artifact")
