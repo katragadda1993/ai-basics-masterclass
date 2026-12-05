@@ -16,7 +16,11 @@ Updated: 2026-12-05
 - [x] Cooperative cancellation endpoint and dashboard control
 - [x] Worker finalizes pending cancellation after timeout or workflow exception
 - [x] Atomic cancellation precedence during retry/failure finalization
-- [x] Persistent workflow-step table and checkpoint primitives (start, complete-once, fail, list, reset interrupted steps); workflow integration and end-to-end resume still pending
+- [x] Persistent workflow-step table and checkpoint primitives (start, complete-once, fail, list, reset interrupted steps)
+- [x] Offline demo workflow resumes completed report checkpoints after restart
+- [x] Task recovery resets only interrupted step rows; completed step outputs are preserved
+- [x] Task step-inspection API (`GET /api/tasks/{id}/steps`)
+- [ ] Model-backed workflow checkpoint integration and dashboard step timeline
 - [ ] Approval records and consequential-action gates
 - [ ] External research adapter with evidence/source validation
 - [ ] Isolated software engineering workflow and test/review loop
@@ -38,8 +42,8 @@ Focused tests are in `tests/`. A commit or test file being present on GitHub is 
 
 ## Checkpoint implementation boundary
 
-The database now has a `workflow_steps` table with ordered, uniquely keyed steps and persisted input/output JSON, status, errors, and timestamps. `start_step`, `complete_step`, `fail_step`, `list_steps`, and `reset_interrupted_steps` provide primitives; completion is a conditional one-time transition and emits an event. Existing workflow runners do not yet call these APIs, startup recovery does not yet reset step rows automatically, and task execution does not yet resume from completed outputs. Treat checkpoint integration and crash-recovery tests as pending.
+The database has a `workflow_steps` table with ordered, uniquely keyed steps and persisted input/output JSON, status, errors, and timestamps. The offline demo runner now checkpoints report generation and artifact writing, reuses a completed report after restart, and writes the artifact idempotently to its task-specific path. Startup recovery resets only `running` step rows to `pending` while preserving completed outputs. `GET /api/tasks/{id}/steps` exposes ordered step records. Model-backed workflows do not yet use checkpoints, and the dashboard does not yet render a step timeline.
 
 ## Next milestone
 
-Integrate checkpoint primitives into the workflow runner and task recovery path, expose step traces through the API/dashboard, and add tests for idempotent completion and restart from the last completed step. After that, build the first external-source research workflow with explicit source URLs, fetch boundaries, evidence validation and citation output.
+Extend the checkpoint contract to model-backed tool rounds, render step traces in the dashboard, and add a CI-backed crash-recovery test run. Then build the first external-source research workflow with explicit source URLs, fetch boundaries, evidence validation and citation output.
