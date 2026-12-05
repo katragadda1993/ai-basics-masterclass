@@ -12,7 +12,8 @@ Updated: 2026-12-05
 - [x] Markdown report artifacts
 - [x] Explicit deterministic offline demo path (this session)
 - [x] Persistent idempotency keys for duplicate-safe task submission
-- [ ] Durable queue, checkpoints, cancellation and restart recovery
+- [x] Durable SQLite queue, atomic claims and startup requeue (single worker; no workflow checkpoints yet)
+- [ ] Cancellation and resumable workflow checkpoints
 - [ ] Approval records and consequential-action gates
 - [ ] External research adapter with evidence/source validation
 - [ ] Isolated software engineering workflow and test/review loop
@@ -45,3 +46,8 @@ Corrected the feature matrix so offline demo is consistently marked implemented,
 ### Additional API-level coverage
 
 Added FastAPI TestClient tests for same-key/same-payload reuse, same-key/different-payload HTTP 409, and short-key HTTP 400. These are committed but await the CI run for commit `db8fed5c2d120118ebc087a2088636e48c63fef5`.
+
+
+## Session 5: durable task queue
+
+Added a SQLite-backed worker loop. New submissions remain queued until atomically claimed; claims increment an attempts counter. Application startup requeues tasks left in `running` after a crash. Worker execution uses the existing demo/model workflows and caps retries at three by default (`WORKER_MAX_ATTEMPTS`, max 5). Added unit tests for atomic claim behavior and restart requeue. This remains single-process: do not run multiple app replicas against one SQLite file. A killed workflow restarts from its beginning, not its last internal step. CI/runtime verification for this commit is pending.
