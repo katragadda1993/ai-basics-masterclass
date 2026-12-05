@@ -24,7 +24,7 @@ Not implemented yet: browser control, email sending, Git write operations, exter
 Prerequisites: Docker Engine and Docker Compose plugin.
 
 ```bash
-git clone https://github.com/katragadda1993/ai-basics-masterclass.git
+git clone --branch agent-platform/local-first-mvp --single-branch https://github.com/katragadda1993/ai-basics-masterclass.git
 cd ai-basics-masterclass/agent-platform
 cp .env.example .env
 mkdir -p workspace data
@@ -74,7 +74,7 @@ Check the host before choosing a larger model:
 nvidia-smi
 ```
 
-If that command is unavailable, the host may not have an NVIDIA GPU/driver. Start with `qwen3:4b`; use a larger model only after checking available VRAM/RAM and the model's requirements. The Compose file uses the standard Ollama container without forcing a GPU reservation. Configure the NVIDIA Container Toolkit and an explicit GPU Compose override only after confirming the host GPU.
+If that command is unavailable, the host may not have an NVIDIA GPU/driver. Start with `qwen3:4b`; use a larger model only after checking available VRAM/RAM and the model's requirements. The default Compose profile does not reserve a GPU. If the host has an NVIDIA GPU and NVIDIA Container Toolkit is installed and configured for Docker, start with the optional override: `docker compose -f compose.yaml -f compose.nvidia.yaml up -d --build`. For AMD GPUs, the NVIDIA override is not applicable; ROCm container support is a separate follow-up.
 
 ## Configuration
 
