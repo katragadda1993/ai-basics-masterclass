@@ -18,7 +18,7 @@ A runnable, Linux-first application for local workspace research and document dr
 | Isolated software engineering and test/review loop | Planned | No code execution tool |
 | Browser automation, data analysis, document formats, email | Planned | No adapters are exposed |
 | Durable SQLite queue and restart requeue | Implemented; CI pending | Single worker; retries bounded to three attempts by default; no multi-host coordination |
-| Approvals and cancellation | Planned | No consequential side-effect tools |
+| Cancellation | Implemented; CI pending | Cooperative between workflow rounds; active model request must return |
 | Settings UI, encrypted secrets, cloud providers, model routing | Planned | Local endpoint configured through environment |
 | Multi-user authentication and remote deployment | Not supported | Keep bound to localhost |
 
@@ -95,7 +95,7 @@ The unit tests do not require a live model. A full workflow smoke test requires 
 - Treat all workspace contents as untrusted input. The workflow instructs the model not to follow embedded instructions.
 - No remote write, message sending, purchasing, publishing, merging, or deletion tool is implemented.
 - Do not expose this MVP to an untrusted network: authentication, TLS, multi-user authorization, encrypted credential storage and hardened isolation are not implemented.
-- Task execution is claimed by a SQLite-backed worker started with the application. On startup, tasks left in running state are requeued; attempts are counted and retries are bounded (default three). This is a single-process/single-worker design: do not run multiple app replicas against the same SQLite database. A hard kill during a task may repeat its work from the beginning; workflow-level checkpoints and cancellation are not yet implemented.
+- Task execution is claimed by a SQLite-backed worker started with the application. On startup, tasks left in running state are requeued; attempts are counted and retries are bounded (default three). A worker attempt has a configurable wall-clock timeout (`TASK_TIMEOUT_SECONDS`, default 900; minimum 10). Startup recovery cancels tasks with a pending cancellation request and fails interrupted tasks that have exhausted the retry budget. This is a single-process/single-worker design: do not run multiple app replicas against the same SQLite database. A hard kill during a task may repeat its work from the beginning; workflow-level checkpoints are not yet implemented. Cancellation is cooperative; a model request already in flight is not interrupted until the HTTP call returns or its timeout expires.
 - Ollama can use CPU by default and supported acceleration when configured. Hardware-specific optimization is deferred until host details are known.
 
 ## Troubleshooting
