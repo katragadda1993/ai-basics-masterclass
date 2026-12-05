@@ -15,7 +15,7 @@ def _cancel_if_requested(task_id: str) -> bool:
     if not db.cancellation_requested(task_id):
         return False
     current = db.get_task(task_id)
-    if current and current["status"] not in {"completed", "failed", "cancelled"}:
+    if current and current["status"] not in {"completed", "cancelled"}:
         db.update_task(task_id, status="cancelled", error="Task cancelled by user")
         db.add_event(task_id, "cancelled", "Worker finalized pending cancellation")
     return True
