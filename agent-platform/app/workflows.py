@@ -48,6 +48,8 @@ async def run_task(task_id: str, workflow: str, prompt: str, model: str) -> None
     final_text = ""
     try:
         for round_number in range(MAX_TOOL_ROUNDS + 1):
+            if db.cancellation_requested(task_id):
+                raise WorkflowCancelled("Task cancelled by user")
             db.add_event(task_id, "model_request", f"Calling local model (tool round {round_number})")
             message = await provider.chat(messages, TOOL_SPECS if round_number < MAX_TOOL_ROUNDS else [])
             content = message.get("content") or ""
@@ -62,6 +64,8 @@ async def run_task(task_id: str, workflow: str, prompt: str, model: str) -> None
                 "tool_calls": calls,
             })
             for call in calls:
+                if db.cancellation_requested(task_id):
+                    raise WorkflowCancelled("Task cancelled by user")
                 function = call.get("function") or {}
                 name = function.get("name", "")
                 raw_args = function.get("arguments") or {}
@@ -83,11 +87,16 @@ async def run_task(task_id: str, workflow: str, prompt: str, model: str) -> None
                 messages.append(_tool_message(call, payload))
         if not final_text:
             final_text = "The model did not return a final answer within the configured tool-call limit. Please try a narrower task or increase MAX_TOOL_ROUNDS."
+        if db.cancellation_requested(task_id):
+            raise WorkflowCancelled("Task cancelled by user")
         REPORT_DIR.mkdir(parents=True, exist_ok=True)
         artifact = REPORT_DIR / f"{task_id}.md"
         artifact.write_text(final_text + "\n", encoding="utf-8")
         db.update_task(task_id, status="completed", result=final_text, artifact_path=str(artifact), error=None)
         db.add_event(task_id, "completed", f"Saved report artifact {artifact.name}")
+    except WorkflowCancelled as exc:
+        db.update_task(task_id, status="cancelled", error=str(exc))
+        db.add_event(task_id, "cancelled", str(exc))
     except Exception as exc:
         db.update_task(task_id, status="failed", error=str(exc))
         db.add_event(task_id, "failed", str(exc))
