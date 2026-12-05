@@ -11,13 +11,14 @@ A runnable, Linux-first application for local workspace research and document dr
 | Offline demo mode | Implemented | Deterministic file/excerpt preview; no model or network |
 | Ollama/OpenAI-compatible local model | Implemented | Model tool-call format must be supported |
 | Scoped workspace file tools | Implemented | Read-only, text files only |
-| SQLite task and event persistence | Implemented | Single-process background execution; idempotency keys prevent duplicate submissions on retries |
+| SQLite task, event and durable queue state | Implemented | Single worker per application process; idempotency keys prevent duplicate submissions |
 | Docker Compose and native Python setup | Implemented | Linux-oriented |
 | Offline demo mode | Implemented | Deterministic workspace evidence preview; no model/network calls |
 | Research with external web citations | Planned | Current research is workspace-only |
 | Isolated software engineering and test/review loop | Planned | No code execution tool |
 | Browser automation, data analysis, document formats, email | Planned | No adapters are exposed |
-| Approvals, cancellation, durable queue/restart recovery | Planned | No consequential side-effect tools |
+| Durable SQLite queue and restart requeue | Implemented; CI pending | Single worker; retries bounded to three attempts by default; no multi-host coordination |
+| Approvals and cancellation | Planned | No consequential side-effect tools |
 | Settings UI, encrypted secrets, cloud providers, model routing | Planned | Local endpoint configured through environment |
 | Multi-user authentication and remote deployment | Not supported | Keep bound to localhost |
 
@@ -94,7 +95,7 @@ The unit tests do not require a live model. A full workflow smoke test requires 
 - Treat all workspace contents as untrusted input. The workflow instructs the model not to follow embedded instructions.
 - No remote write, message sending, purchasing, publishing, merging, or deletion tool is implemented.
 - Do not expose this MVP to an untrusted network: authentication, TLS, multi-user authorization, encrypted credential storage and hardened isolation are not implemented.
-- Task execution currently uses FastAPI background tasks in one process. A process restart can interrupt a running task; durable queue recovery and cancellation are planned. Idempotency keys prevent duplicate task creation on HTTP retries, but do not make interrupted work resumable.
+- Task execution is claimed by a SQLite-backed worker started with the application. On startup, tasks left in running state are requeued; attempts are counted and retries are bounded (default three). This is a single-process/single-worker design: do not run multiple app replicas against the same SQLite database. A hard kill during a task may repeat its work from the beginning; workflow-level checkpoints and cancellation are not yet implemented.
 - Ollama can use CPU by default and supported acceleration when configured. Hardware-specific optimization is deferred until host details are known.
 
 ## Troubleshooting
