@@ -38,6 +38,22 @@ def init_db() -> None:
             status TEXT NOT NULL, model TEXT NOT NULL, result TEXT,
             artifact_path TEXT, error TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL
         );
+
+        CREATE TABLE IF NOT EXISTS workflow_steps (
+            task_id TEXT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+            step_key TEXT NOT NULL,
+            position INTEGER NOT NULL,
+            status TEXT NOT NULL CHECK(status IN ('pending','running','completed','failed')),
+            input_json TEXT,
+            output_json TEXT,
+            error TEXT,
+            started_at TEXT,
+            completed_at TEXT,
+            updated_at TEXT NOT NULL,
+            PRIMARY KEY(task_id, step_key),
+            UNIQUE(task_id, position)
+        );
+        CREATE INDEX IF NOT EXISTS idx_workflow_steps_task ON workflow_steps(task_id, position);
         CREATE TABLE IF NOT EXISTS events (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             task_id TEXT NOT NULL REFERENCES tasks(id),
@@ -57,6 +73,52 @@ def init_db() -> None:
             db.execute("ALTER TABLE tasks ADD COLUMN cancel_requested INTEGER NOT NULL DEFAULT 0")
         db.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_tasks_idempotency ON tasks(idempotency_key) WHERE idempotency_key IS NOT NULL")
         db.execute("CREATE INDEX IF NOT EXISTS idx_tasks_queue ON tasks(status,created_at)")
+
+
+
+def start_step(task_id: str, step_key: str, position: int, input_json: str | None = None) -> dict[str, Any]:
+    """Create or claim a workflow step; completed steps are never reopened."""
+    now = utc_now()
+    with connect() as db:
+        db.execute("INSERT OR IGNORE INTO workflow_steps(task_id,step_key,position,status,input_json,updated_at) VALUES(?,?,?,'pending',?,?)",
+                   (task_id, step_key, position, input_json, now))
+        db.execute("UPDATE workflow_steps SET status='running', started_at=COALESCE(started_at,?), updated_at=? WHERE task_id=? AND step_key=? AND status IN ('pending','failed')",
+                   (now, now, task_id, step_key))
+        row = db.execute("SELECT * FROM workflow_steps WHERE task_id=? AND step_key=?", (task_id, step_key)).fetchone()
+        return dict(row)
+
+
+def complete_step(task_id: str, step_key: str, output_json: str) -> bool:
+    """Persist output exactly once; return false if the step is already terminal."""
+    now = utc_now()
+    with connect() as db:
+        changed = db.execute("UPDATE workflow_steps SET status='completed',output_json=?,error=NULL,completed_at=?,updated_at=? WHERE task_id=? AND step_key=? AND status='running'",
+                             (output_json, now, now, task_id, step_key)).rowcount
+        if changed:
+            db.execute("INSERT INTO events(task_id,event_type,detail,created_at) VALUES(?,?,?,?)",
+                       (task_id, "step_completed", step_key, now))
+        return changed == 1
+
+
+def fail_step(task_id: str, step_key: str, error: str) -> bool:
+    now = utc_now()
+    with connect() as db:
+        changed = db.execute("UPDATE workflow_steps SET status='failed',error=?,updated_at=? WHERE task_id=? AND step_key=? AND status='running'",
+                             (error[:2000], now, task_id, step_key)).rowcount
+        return changed == 1
+
+
+def list_steps(task_id: str) -> list[dict[str, Any]]:
+    with connect() as db:
+        return [dict(row) for row in db.execute("SELECT * FROM workflow_steps WHERE task_id=? ORDER BY position", (task_id,)).fetchall()]
+
+
+def reset_interrupted_steps(task_id: str) -> int:
+    """Return in-flight steps to pending; completed outputs remain available for resume."""
+    now = utc_now()
+    with connect() as db:
+        return db.execute("UPDATE workflow_steps SET status='pending',updated_at=? WHERE task_id=? AND status='running'",
+                          (now, task_id)).rowcount
 
 
 def add_event(task_id: str, event_type: str, detail: str) -> None:
