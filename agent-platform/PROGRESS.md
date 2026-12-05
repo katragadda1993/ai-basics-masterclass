@@ -51,3 +51,8 @@ Added FastAPI TestClient tests for same-key/same-payload reuse, same-key/differe
 ## Session 5: durable task queue
 
 Added a SQLite-backed worker loop. New submissions remain queued until atomically claimed; claims increment an attempts counter. Application startup requeues tasks left in `running` after a crash. Worker execution uses the existing demo/model workflows and caps retries at three by default (`WORKER_MAX_ATTEMPTS`, max 5). Added unit tests for atomic claim behavior and restart requeue. This remains single-process: do not run multiple app replicas against one SQLite file. A killed workflow restarts from its beginning, not its last internal step. CI/runtime verification for this commit is pending.
+
+
+## Session 6: cooperative cancellation
+
+Added a persisted cancellation-request flag and additive startup migration. Queued tasks can be cancelled immediately; running model workflows check the flag between model/tool rounds and transition to `cancelled` without writing a completed report. Added a cancellation endpoint and dashboard control, plus database-level tests for queued, running and unknown tasks. Cancellation is cooperative: it cannot interrupt an in-flight model HTTP request until that request returns. Worker timeouts and durable step checkpoints remain future work. CI and live runtime verification for this session are pending.
