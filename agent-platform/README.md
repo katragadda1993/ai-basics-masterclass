@@ -15,7 +15,7 @@ A small, runnable application for workspace research and document drafting. The 
 | Idempotent task submission | Implemented | Same key and payload reuse task |
 | Startup recovery and bounded retries | Implemented | Restarts work from beginning |
 | Cooperative cancellation | Implemented | Between workflow/model operations |
-| Cancellation finalization after timeout/error | Implemented | Worker avoids retry when cancellation is pending |
+| Cancellation finalization after timeout/error | Implemented | Cancellation is rechecked transactionally during retry/failure finalization |
 | Workflow step checkpoints | Planned | No step-level resume yet |
 | External research with cited sources | Planned | Current research is workspace-only |
 | Isolated software engineering and review | Planned | No code execution tool |
