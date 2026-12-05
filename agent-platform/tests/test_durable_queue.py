@@ -46,4 +46,6 @@ class DurableQueueTests(unittest.TestCase):
         self.assertEqual(db.recover_interrupted_tasks(1), 1)
         self.assertEqual(db.get_task("task-4")["status"], "failed")
 
+
+if __name__ == "__main__":
     unittest.main()
