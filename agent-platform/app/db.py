@@ -53,6 +53,8 @@ def init_db() -> None:
             db.execute("ALTER TABLE tasks ADD COLUMN request_hash TEXT")
         if "attempts" not in columns:
             db.execute("ALTER TABLE tasks ADD COLUMN attempts INTEGER NOT NULL DEFAULT 0")
+        if "cancel_requested" not in columns:
+            db.execute("ALTER TABLE tasks ADD COLUMN cancel_requested INTEGER NOT NULL DEFAULT 0")
         db.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_tasks_idempotency ON tasks(idempotency_key) WHERE idempotency_key IS NOT NULL")
         db.execute("CREATE INDEX IF NOT EXISTS idx_tasks_queue ON tasks(status,created_at)")
 
@@ -138,3 +140,28 @@ def fail_or_retry(task_id: str, error: str, max_attempts: int = 3) -> None:
         db.execute("UPDATE tasks SET status=?, error=?, updated_at=? WHERE id=?", (status, error[:2000], utc_now(), task_id))
     add_event(task_id, "retry" if status == "queued" else "failed",
               "Worker retry scheduled" if status == "queued" else "Retry limit reached: " + error[:500])
+
+
+def request_cancel(task_id: str) -> str | None:
+    """Request cooperative cancellation; queued tasks are cancelled immediately."""
+    with connect() as db:
+        row = db.execute("SELECT status FROM tasks WHERE id=?", (task_id,)).fetchone()
+        if row is None:
+            return None
+        status = row["status"]
+        if status == "queued":
+            db.execute("UPDATE tasks SET status='cancelled', updated_at=? WHERE id=?", (utc_now(), task_id))
+            final = "cancelled"
+        elif status == "running":
+            db.execute("UPDATE tasks SET cancel_requested=1, updated_at=? WHERE id=?", (utc_now(), task_id))
+            final = "cancelling"
+        else:
+            final = status
+    add_event(task_id, "cancel_requested", "Cancellation requested by user")
+    return final
+
+
+def cancellation_requested(task_id: str) -> bool:
+    with connect() as db:
+        row = db.execute("SELECT cancel_requested FROM tasks WHERE id=?", (task_id,)).fetchone()
+        return bool(row and row["cancel_requested"])
