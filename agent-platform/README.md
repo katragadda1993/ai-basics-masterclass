@@ -13,7 +13,7 @@ A runnable, Linux-first application for local workspace research and document dr
 | Scoped workspace file tools | Implemented | Read-only, text files only |
 | SQLite task and event persistence | Implemented | Single-process background execution; idempotency keys prevent duplicate submissions on retries |
 | Docker Compose and native Python setup | Implemented | Linux-oriented |
-| Demo mode without a model | Planned | Not yet available |
+| Offline demo mode | Implemented | Deterministic workspace evidence preview; no model/network calls |
 | Research with external web citations | Planned | Current research is workspace-only |
 | Isolated software engineering and test/review loop | Planned | No code execution tool |
 | Browser automation, data analysis, document formats, email | Planned | No adapters are exposed |
@@ -60,7 +60,7 @@ uvicorn app.main:app --host 127.0.0.1 --port 8000
 
 - `GET /api/health` — API and model endpoint health
 - `GET /api/models` — models exposed by the configured endpoint
-- `POST /api/tasks` — submit `workspace_research` or `document_draft`; set `demo: true` for offline mode. Optional `Idempotency-Key` (8–128 characters) returns the original task on retry; a different payload with the same key returns HTTP 409.
+- `POST /api/tasks` — submit `workspace_research` or `document_draft`; set `demo: true` for offline mode. Optional `Idempotency-Key` (8–128 characters) returns the original task on retry; a different payload with the same key returns HTTP 409. The key is scoped to the SQLite database and retained with the task record.
 - `GET /api/tasks` and `GET /api/tasks/{id}` — history and details
 - `GET /api/tasks/{id}/events` — Server-Sent Events; emits stored progress events and a terminal event
 - `GET /api/tasks/{id}/artifact` — download completed Markdown report
