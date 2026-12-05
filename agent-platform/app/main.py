@@ -7,7 +7,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Literal
 
-from fastapi import BackgroundTasks, FastAPI, Header, HTTPException
+from fastapi import FastAPI, Header, HTTPException
 from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
@@ -16,7 +16,7 @@ from . import db
 from .demo import run_demo_task
 from .provider import ModelProviderError, OpenAICompatibleLocalProvider
 from .tools import ensure_workspace
-from .workflows import run_task
+from .worker import worker_loop
 
 DATA_DIR = Path(os.getenv("DATA_DIR", "./data")).expanduser().resolve()
 
@@ -26,7 +26,12 @@ async def lifespan(app: FastAPI):
     ensure_workspace()
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     db.init_db()
+    db.recover_interrupted_tasks()
+    stop = asyncio.Event()
+    worker = asyncio.create_task(worker_loop(stop))
     yield
+    stop.set()
+    await worker
 
 
 app = FastAPI(title="Local-first Agentic Workflow Platform", version="0.4.0", lifespan=lifespan)
@@ -60,7 +65,7 @@ async def models():
 
 
 @app.post("/api/tasks", status_code=202)
-async def submit_task(request: TaskRequest, background_tasks: BackgroundTasks,
+async def submit_task(request: TaskRequest,
                       idempotency_key: str | None = Header(default=None, alias="Idempotency-Key", max_length=128)):
     if idempotency_key is not None and (not idempotency_key.strip() or len(idempotency_key) < 8):
         raise HTTPException(status_code=400, detail="Idempotency-Key must contain 8–128 non-whitespace characters")
@@ -86,10 +91,7 @@ async def submit_task(request: TaskRequest, background_tasks: BackgroundTasks,
                 return {"id": existing["id"], "status": existing["status"], "mode": "offline-demo" if request.demo else "local-model", "reused": True}
         raise
     db.add_event(task_id, "queued", f"Queued {request.workflow} ({'offline demo' if request.demo else 'local model'})")
-    if request.demo:
-        background_tasks.add_task(run_demo_task, task_id, request.workflow, request.prompt)
-    else:
-        background_tasks.add_task(run_task, task_id, request.workflow, request.prompt, provider.model)
+    # Persistent worker claims this queued task from SQLite.
     return {"id": task_id, "status": "queued", "mode": "offline-demo" if request.demo else "local-model", "reused": False}
 
 
