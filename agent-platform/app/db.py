@@ -109,11 +109,23 @@ def list_tasks(limit: int = 50) -> list[dict[str, Any]]:
         return [dict(row) for row in rows]
 
  
-def recover_interrupted_tasks() -> int:
-    """Requeue tasks left running by a process crash."""
+def recover_interrupted_tasks(max_attempts: int = 3) -> int:
+    """Recover interrupted tasks without reviving cancellations or exhausted jobs."""
+    now = utc_now()
     with connect() as db:
-        cursor = db.execute("UPDATE tasks SET status='queued', updated_at=? WHERE status='running'", (utc_now(),))
-        return cursor.rowcount
+        rows = db.execute("SELECT id, attempts, cancel_requested FROM tasks WHERE status='running'").fetchall()
+        for row in rows:
+            if row["cancel_requested"]:
+                status, detail = "cancelled", "Cancellation completed during startup recovery"
+            elif row["attempts"] >= max_attempts:
+                status, detail = "failed", "Retry limit reached after interrupted execution"
+            else:
+                status, detail = "queued", "Recovered after interrupted execution"
+            db.execute("UPDATE tasks SET status=?, error=?, updated_at=? WHERE id=?",
+                       (status, None if status == "queued" else detail, now, row["id"]))
+            db.execute("INSERT INTO events(task_id,event_type,detail,created_at) VALUES(?,?,?,?)",
+                       (row["id"], "recovery", detail, now))
+        return len(rows)
 
 
 def claim_next_task(max_attempts: int = 3) -> dict[str, Any] | None:
