@@ -16,7 +16,7 @@ A small, runnable application for workspace research and document drafting. The 
 | Startup recovery and bounded retries | Implemented | Restarts work from beginning |
 | Cooperative cancellation | Implemented | Between workflow/model operations |
 | Cancellation finalization after timeout/error | Implemented | Cancellation is rechecked transactionally during retry/failure finalization |
-| Workflow step checkpoints | Partial | Offline demo resumes completed steps; model-backed workflow resume is not wired yet |
+| Workflow step checkpoints | Partial | Offline demo resumes completed steps; model-backed workflow resume is not wired yet; dashboard displays persisted step records |
 | External research with cited sources | Planned | Current research is workspace-only |
 | Isolated software engineering and review | Planned | No code execution tool |
 | Browser automation, data analysis, email | Planned | No adapters exposed |
@@ -70,6 +70,7 @@ The offline path extracts excerpts deterministically. It does not generate synth
 - `POST /api/tasks` — submit `workspace_research` or `document_draft`; `demo: true` selects offline mode
 - `GET /api/tasks` and `GET /api/tasks/{id}` — history/details
 - `GET /api/tasks/{id}/events` — Server-Sent Events
+- `GET /api/tasks/{id}/steps` — ordered workflow-step records, checkpoint status and stored outputs
 - `POST /api/tasks/{id}/cancel` — cancel queued work or request cooperative cancellation
 - `GET /api/tasks/{id}/artifact` — download completed Markdown output
 
