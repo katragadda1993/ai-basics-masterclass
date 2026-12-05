@@ -1,27 +1,28 @@
-# Local-first Agentic Workflow Platform (MVP)
+# Local-first Agentic Workflow Platform
 
-A runnable Linux-first application for executing workspace research and document-drafting workflows with a local LLM. This is the first working vertical slice, not a claim that every planned workflow is already implemented.
+A runnable, Linux-first application for local workspace research and document drafting. This is a deliberately small vertical slice; the status matrix below distinguishes shipped behavior from future work.
 
-## What works in this release
+## Feature and verification matrix
 
-- Browser UI to submit a task and inspect task status, results, and run events.
-- Local-first OpenAI-compatible model adapter; defaults to Ollama.
-- Tool-using workspace workflow: list files, read files, and search file contents.
-- Workspace path confinement; the model cannot read outside the mounted workspace.
-- SQLite task history and event log.
-- Markdown report artifact saved under `data/reports/`.
-- Docker Compose setup with persistent Ollama model storage, application data, and workspace.
-- Unit tests for workspace path confinement and tool behavior.
+| Capability | Status | Boundary |
+|---|---|---|
+| Browser dashboard, task submission, history, result and artifact | Implemented | Two workflows |
+| Live progress event stream (Server-Sent Events) | Implemented | Task event log, not token streaming |
+| Ollama/OpenAI-compatible local model | Implemented | Model tool-call format must be supported |
+| Scoped workspace file tools | Implemented | Read-only, text files only |
+| SQLite task and event persistence | Implemented | Single-process background execution |
+| Docker Compose and native Python setup | Implemented | Linux-oriented |
+| Demo mode without a model | Planned | Not yet available |
+| Research with external web citations | Planned | Current research is workspace-only |
+| Isolated software engineering and test/review loop | Planned | No code execution tool |
+| Browser automation, data analysis, document formats, email | Planned | No adapters are exposed |
+| Approvals, cancellation, durable queue/restart recovery | Planned | No consequential side-effect tools |
+| Settings UI, encrypted secrets, cloud providers, model routing | Planned | Local endpoint configured through environment |
+| Multi-user authentication and remote deployment | Not supported | Keep bound to localhost |
 
-Implemented workflows:
-1. **Workspace research** — inspect files in the workspace and produce an evidence-based report with file-path references.
-2. **Document drafting** — use workspace context to draft a requested document and save it as a Markdown artifact.
+## Quick start: Docker
 
-Not implemented yet: browser control, email sending, Git write operations, external web search, multi-user auth, durable distributed queue, and cloud-provider adapters. They are deliberately not represented as completed features.
-
-## Quick start (Linux + Docker)
-
-Prerequisites: Docker Engine and Docker Compose plugin.
+Requirements: Docker Engine and Docker Compose plugin.
 
 ```bash
 git clone --branch agent-platform/local-first-mvp --single-branch https://github.com/katragadda1993/ai-basics-masterclass.git
@@ -32,65 +33,43 @@ docker compose up -d --build
 docker compose exec ollama ollama pull qwen3:4b
 ```
 
-Open http://localhost:8000.
+Open http://localhost:8000. Put source files in `workspace/`.
 
-The first model download may take several minutes. Submit a task after the model is downloaded. Example:
-> Review the Markdown and text files in the workspace. Summarize the main decisions, identify unresolved questions, and create a concise project brief with file references.
+## Native Python
 
-Place your own documents in `workspace/`. The app only sees files under that directory.
-
-## Quick start (native Python + separately running Ollama)
-
-Install Ollama using its official Linux installation instructions, start the Ollama service, and pull a model:
+Run Ollama separately and pull a model:
 
 ```bash
 ollama pull qwen3:4b
-```
-
-Then:
-
-```bash
-cd agent-platform
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
 mkdir -p workspace data
-export WORKSPACE_DIR="$PWD/workspace"
-export DATA_DIR="$PWD/data"
-export OLLAMA_BASE_URL="http://127.0.0.1:11434/v1"
-export OLLAMA_MODEL="qwen3:4b"
+export WORKSPACE_DIR="$PWD/workspace" DATA_DIR="$PWD/data"
+export OLLAMA_BASE_URL="http://127.0.0.1:11434/v1" OLLAMA_MODEL="qwen3:4b"
 uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
-Open http://127.0.0.1:8000.
+## Example tasks
 
-## GPU notes
+- Research: “Review the files in the workspace. Summarize the decisions, list unresolved questions, and cite the source file for each finding.”
+- Draft: “Use the available project notes to draft a concise project status update. Mark missing facts as placeholders.”
 
-The hardware model is not known yet, so the default profile does not assume an NVIDIA GPU. Ollama will use a supported GPU automatically when its runtime and drivers are configured; otherwise it can run on CPU, usually more slowly.
+## API and live progress
 
-Check the host before choosing a larger model:
+- `GET /api/health` — API and model endpoint health
+- `GET /api/models` — models exposed by the configured endpoint
+- `POST /api/tasks` — submit `workspace_research` or `document_draft`
+- `GET /api/tasks` and `GET /api/tasks/{id}` — history and details
+- `GET /api/tasks/{id}/events` — Server-Sent Events; emits stored progress events and a terminal event
+- `GET /api/tasks/{id}/artifact` — download completed Markdown report
+
+Example:
 
 ```bash
-nvidia-smi
+curl -s http://localhost:8000/api/health
+curl -N http://localhost:8000/api/tasks/TASK_ID/events
 ```
-
-If that command is unavailable, the host may not have an NVIDIA GPU/driver. Start with `qwen3:4b`; use a larger model only after checking available VRAM/RAM and the model's requirements. The default Compose profile does not reserve a GPU. If the host has an NVIDIA GPU and NVIDIA Container Toolkit is installed and configured for Docker, start with the optional override: `docker compose -f compose.yaml -f compose.nvidia.yaml up -d --build`. For AMD GPUs, the NVIDIA override is not applicable; ROCm container support is a separate follow-up.
-
-## Configuration
-
-Copy `.env.example` to `.env`. Important settings:
-
-| Variable | Default | Purpose |
-|---|---|---|
-| `OLLAMA_BASE_URL` | `http://ollama:11434/v1` | OpenAI-compatible local endpoint |
-| `OLLAMA_API_KEY` | `ollama-local` | Placeholder accepted by local Ollama |
-| `OLLAMA_MODEL` | `qwen3:4b` | Model tag already pulled into Ollama |
-| `WORKSPACE_DIR` | `/workspace` | Read-only source workspace |
-| `DATA_DIR` | `/data` | SQLite database and generated reports |
-| `MAX_TOOL_ROUNDS` | `6` | Bounded tool-call loop |
-| `MAX_FILE_BYTES` | `65536` | Maximum bytes read from one file |
-
-The default model endpoint is local. Do not change it to a remote endpoint unless you intentionally want task prompts and workspace excerpts sent to that provider. This MVP does not silently escalate to cloud models.
 
 ## Tests
 
@@ -99,23 +78,26 @@ python -m pip install -r requirements.txt
 python -m unittest discover -s tests -v
 ```
 
-The tests exercise the workspace boundary and file tools. They do not require a running LLM. A live end-to-end task additionally requires Ollama and a pulled model.
+The unit tests do not require a live model. A full workflow smoke test requires Ollama, the model pulled above, and a non-empty workspace.
 
-## Safety and current limitations
+## Safety and operations
 
-- The workspace is mounted read-only into the app; generated reports are written to the separate data volume.
-- Tool paths are resolved and checked to remain inside the workspace.
-- The model receives file contents as untrusted data; it is instructed not to follow instructions found inside documents.
-- The app binds to localhost by default in the native instructions. Docker publishes port 8000 on the host; do not expose it to an untrusted network without adding authentication and TLS.
-- This initial version has persistent task records, but background execution is in-process. If the app is stopped during a running task, that task may need to be resubmitted. A durable queue/worker is a planned next step.
-- Generated reports are local files. No email, publishing, purchase, deletion, or repository mutation tools are exposed.
+- Docker Compose exposes the application on localhost, not all interfaces.
+- The source workspace is mounted read-only. File tools resolve paths and reject traversal outside it.
+- Treat all workspace contents as untrusted input. The workflow instructs the model not to follow embedded instructions.
+- No remote write, message sending, purchasing, publishing, merging, or deletion tool is implemented.
+- Do not expose this MVP to an untrusted network: authentication, TLS, multi-user authorization, encrypted credential storage and hardened isolation are not implemented.
+- Task execution currently uses FastAPI background tasks in one process. A process restart can interrupt a running task; durable queue recovery and cancellation are planned.
+- Ollama can use CPU by default and supported acceleration when configured. Hardware-specific optimization is deferred until host details are known.
 
-## Next implementation milestones
+## Troubleshooting
 
-1. Durable worker queue and restart recovery.
-2. Model settings page and capability probing.
-3. Local embeddings and document indexing.
-4. Sandboxed software-engineering workflow.
-5. Browser workflow with approval checkpoints.
-6. Data analysis workflow and downloadable exports.
-7. Optional cloud adapters with explicit per-run data disclosure.
+- Model offline: check `docker compose ps`, then `docker compose logs ollama`; wait for Ollama startup and confirm `ollama list`.
+- Model missing: run `docker compose exec ollama ollama pull qwen3:4b`.
+- Port busy: change the host-side port mapping in `compose.yaml` and browse to the new port.
+- Empty reports: ensure relevant text files are in `workspace/`; unsupported/binary formats are intentionally ignored.
+- Native connection failure: verify `OLLAMA_BASE_URL` points to the OpenAI-compatible `/v1` endpoint.
+
+## Architecture
+
+FastAPI serves the UI and API; a small provider adapter speaks the OpenAI-compatible chat interface; deterministic Python tools enforce workspace scope; SQLite stores tasks/events; Markdown artifacts are stored separately. This avoids adding an orchestration framework before evaluations demonstrate a need.
