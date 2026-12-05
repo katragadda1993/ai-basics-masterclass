@@ -11,7 +11,7 @@ A runnable, Linux-first application for local workspace research and document dr
 | Offline demo mode | Implemented | Deterministic file/excerpt preview; no model or network |
 | Ollama/OpenAI-compatible local model | Implemented | Model tool-call format must be supported |
 | Scoped workspace file tools | Implemented | Read-only, text files only |
-| SQLite task and event persistence | Implemented | Single-process background execution |
+| SQLite task and event persistence | Implemented | Single-process background execution; idempotency keys prevent duplicate submissions on retries |
 | Docker Compose and native Python setup | Implemented | Linux-oriented |
 | Demo mode without a model | Planned | Not yet available |
 | Research with external web citations | Planned | Current research is workspace-only |
@@ -60,7 +60,7 @@ uvicorn app.main:app --host 127.0.0.1 --port 8000
 
 - `GET /api/health` — API and model endpoint health
 - `GET /api/models` — models exposed by the configured endpoint
-- `POST /api/tasks` — submit `workspace_research` or `document_draft`; set `demo: true` for offline mode
+- `POST /api/tasks` — submit `workspace_research` or `document_draft`; set `demo: true` for offline mode. Optional `Idempotency-Key` (8–128 characters) returns the original task on retry; a different payload with the same key returns HTTP 409.
 - `GET /api/tasks` and `GET /api/tasks/{id}` — history and details
 - `GET /api/tasks/{id}/events` — Server-Sent Events; emits stored progress events and a terminal event
 - `GET /api/tasks/{id}/artifact` — download completed Markdown report
@@ -94,7 +94,7 @@ The unit tests do not require a live model. A full workflow smoke test requires 
 - Treat all workspace contents as untrusted input. The workflow instructs the model not to follow embedded instructions.
 - No remote write, message sending, purchasing, publishing, merging, or deletion tool is implemented.
 - Do not expose this MVP to an untrusted network: authentication, TLS, multi-user authorization, encrypted credential storage and hardened isolation are not implemented.
-- Task execution currently uses FastAPI background tasks in one process. A process restart can interrupt a running task; durable queue recovery and cancellation are planned.
+- Task execution currently uses FastAPI background tasks in one process. A process restart can interrupt a running task; durable queue recovery and cancellation are planned. Idempotency keys prevent duplicate task creation on HTTP retries, but do not make interrupted work resumable.
 - Ollama can use CPU by default and supported acceleration when configured. Hardware-specific optimization is deferred until host details are known.
 
 ## Troubleshooting
