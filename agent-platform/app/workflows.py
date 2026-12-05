@@ -8,6 +8,10 @@ from . import db
 from .provider import OpenAICompatibleLocalProvider
 from .tools import TOOL_SPECS, execute_tool
 
+class WorkflowCancelled(Exception):
+    pass
+
+
 MAX_TOOL_ROUNDS = max(1, min(int(os.getenv("MAX_TOOL_ROUNDS", "6")), 10))
 DATA_DIR = Path(os.getenv("DATA_DIR", "./data")).expanduser().resolve()
 REPORT_DIR = DATA_DIR / "reports"
