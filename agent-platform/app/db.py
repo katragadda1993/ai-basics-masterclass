@@ -144,14 +144,31 @@ def claim_next_task(max_attempts: int = 3) -> dict[str, Any] | None:
 
 
 def fail_or_retry(task_id: str, error: str, max_attempts: int = 3) -> None:
+    """Atomically apply cancellation precedence before retry/failure policy."""
+    now = utc_now()
     with connect() as db:
-        row = db.execute("SELECT attempts FROM tasks WHERE id=?", (task_id,)).fetchone()
-        if row is None:
+        db.execute("BEGIN IMMEDIATE")
+        row = db.execute(
+            "SELECT attempts, cancel_requested, status FROM tasks WHERE id=?", (task_id,)
+        ).fetchone()
+        if row is None or row["status"] != "running":
             return
-        status = "queued" if row["attempts"] < max_attempts else "failed"
-        db.execute("UPDATE tasks SET status=?, error=?, updated_at=? WHERE id=?", (status, error[:2000], utc_now(), task_id))
-    add_event(task_id, "retry" if status == "queued" else "failed",
-              "Worker retry scheduled" if status == "queued" else "Retry limit reached: " + error[:500])
+        if row["cancel_requested"]:
+            status, event_type, detail = "cancelled", "cancelled", "Cancellation won race with retry/failure finalization"
+            stored_error = "Task cancelled by user"
+        else:
+            status = "queued" if row["attempts"] < max_attempts else "failed"
+            event_type = "retry" if status == "queued" else "failed"
+            detail = "Worker retry scheduled" if status == "queued" else "Retry limit reached: " + error[:500]
+            stored_error = error[:2000]
+        db.execute(
+            "UPDATE tasks SET status=?, error=?, updated_at=? WHERE id=? AND status='running'",
+            (status, stored_error, now, task_id),
+        )
+        db.execute(
+            "INSERT INTO events(task_id,event_type,detail,created_at) VALUES(?,?,?,?)",
+            (task_id, event_type, detail, now),
+        )
 
 
 def request_cancel(task_id: str) -> str | None:
