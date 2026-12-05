@@ -11,6 +11,7 @@ Updated: 2026-12-05
 - [x] Server-Sent Events progress stream
 - [x] Markdown report artifacts
 - [x] Explicit deterministic offline demo path (this session)
+- [x] Persistent idempotency keys for duplicate-safe task submission
 - [ ] Durable queue, checkpoints, cancellation and restart recovery
 - [ ] Approval records and consequential-action gates
 - [ ] External research adapter with evidence/source validation
@@ -26,6 +27,10 @@ The dashboard checkbox submits a task with `demo: true`. The backend uses only t
 ## Verification status
 
 Three focused unit tests were added for evidence excerpts, empty workspaces and draft-preview labeling. GitHub Actions status for the latest branch commits was not available during this update; do not treat the code as CI-passed or deployed until the workflow completes. No live model or Docker smoke test was run in this environment.
+
+## Latest change: duplicate-safe task submission
+
+`POST /api/tasks` accepts an optional `Idempotency-Key`. The key and SHA-256 request fingerprint are persisted in SQLite with a unique partial index. Retrying the same request returns the original task ID; reusing the key with a different payload returns HTTP 409. Existing databases are upgraded at startup using additive column migrations. This prevents duplicate task creation on client/network retries; it does not provide worker recovery.
 
 ## Next implementation milestone
 
