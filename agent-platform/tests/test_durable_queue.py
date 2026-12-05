@@ -1,0 +1,37 @@
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from app import db
+
+
+class DurableQueueTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        root = Path(self.temp.name)
+        self.patches = [patch.object(db, "DATA_DIR", root), patch.object(db, "DB_PATH", root / "queue.sqlite3")]
+        for p in self.patches: p.start()
+        db.init_db()
+
+    def tearDown(self):
+        for p in reversed(self.patches): p.stop()
+        self.temp.cleanup()
+
+    def test_claim_is_atomic_and_increments_attempts(self):
+        db.create_task("task-1", "workspace_research", "Summarize these files please", "offline-demo")
+        task = db.claim_next_task(3)
+        self.assertEqual(task["id"], "task-1")
+        self.assertEqual(task["attempts"], 1)
+        self.assertIsNone(db.claim_next_task(3))
+
+    def test_running_task_is_requeued_after_restart(self):
+        db.create_task("task-2", "workspace_research", "Summarize these files please", "offline-demo")
+        db.claim_next_task(3)
+        self.assertEqual(db.recover_interrupted_tasks(), 1)
+        self.assertEqual(db.get_task("task-2")["status"], "queued")
+        self.assertEqual(db.claim_next_task(3)["attempts"], 2)
+
+
+if __name__ == "__main__":
+    unittest.main()
