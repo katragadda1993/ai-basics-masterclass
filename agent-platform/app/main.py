@@ -12,11 +12,11 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from . import db
+from .demo import run_demo_task
 from .provider import ModelProviderError, OpenAICompatibleLocalProvider
 from .tools import ensure_workspace
 from .workflows import run_task
 
-WORKSPACE_DIR = Path(os.getenv("WORKSPACE_DIR", "./workspace")).expanduser().resolve()
 DATA_DIR = Path(os.getenv("DATA_DIR", "./data")).expanduser().resolve()
 
 
@@ -28,22 +28,25 @@ async def lifespan(app: FastAPI):
     yield
 
 
-app = FastAPI(title="Local-first Agentic Workflow Platform", version="0.2.0", lifespan=lifespan)
+app = FastAPI(title="Local-first Agentic Workflow Platform", version="0.3.0", lifespan=lifespan)
 
 
 class TaskRequest(BaseModel):
     workflow: Literal["workspace_research", "document_draft"] = "workspace_research"
     prompt: str = Field(min_length=8, max_length=12000)
+    demo: bool = False
 
 
 @app.get("/api/health")
 async def health():
+    if os.getenv("DEMO_MODE", "false").lower() == "true":
+        return {"status": "ok", "mode": "offline-demo", "model_endpoint": "not_required"}
     provider = OpenAICompatibleLocalProvider()
     try:
         models = await provider.list_models()
-        return {"status": "ok", "model_endpoint": "reachable", "models": models, "configured_model": provider.model}
+        return {"status": "ok", "mode": "local-model", "model_endpoint": "reachable", "models": models, "configured_model": provider.model}
     except ModelProviderError as exc:
-        return {"status": "degraded", "model_endpoint": "unreachable", "detail": str(exc), "configured_model": provider.model}
+        return {"status": "degraded", "mode": "local-model", "model_endpoint": "unreachable", "detail": str(exc), "configured_model": provider.model}
 
 
 @app.get("/api/models")
@@ -59,10 +62,14 @@ async def models():
 async def submit_task(request: TaskRequest, background_tasks: BackgroundTasks):
     task_id = str(uuid.uuid4())
     provider = OpenAICompatibleLocalProvider()
-    db.create_task(task_id, request.workflow, request.prompt, provider.model)
-    db.add_event(task_id, "queued", f"Queued {request.workflow}")
-    background_tasks.add_task(run_task, task_id, request.workflow, request.prompt, provider.model)
-    return {"id": task_id, "status": "queued"}
+    selected_model = "offline-demo" if request.demo else provider.model
+    db.create_task(task_id, request.workflow, request.prompt, selected_model)
+    db.add_event(task_id, "queued", f"Queued {request.workflow} ({'offline demo' if request.demo else 'local model'})")
+    if request.demo:
+        background_tasks.add_task(run_demo_task, task_id, request.workflow, request.prompt)
+    else:
+        background_tasks.add_task(run_task, task_id, request.workflow, request.prompt, provider.model)
+    return {"id": task_id, "status": "queued", "mode": "offline-demo" if request.demo else "local-model"}
 
 
 @app.get("/api/tasks")
@@ -81,8 +88,7 @@ async def task_events(task_id: str):
             record = db.get_task(task_id)
             if record is None:
                 break
-            events = record["events"]
-            for index, event in enumerate(events, start=1):
+            for index, event in enumerate(record["events"], start=1):
                 if index > last_index:
                     payload = json.dumps({"index": index, **event}, ensure_ascii=False)
                     yield f"id: {index}\nevent: progress\ndata: {payload}\n\n"
@@ -93,9 +99,7 @@ async def task_events(task_id: str):
             yield ": keep-alive\n\n"
             await asyncio.sleep(1)
 
-    return StreamingResponse(stream(), media_type="text/event-stream", headers={
-        "Cache-Control": "no-cache", "X-Accel-Buffering": "no"
-    })
+    return StreamingResponse(stream(), media_type="text/event-stream", headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
 
 @app.get("/api/tasks/{task_id}")
