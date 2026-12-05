@@ -1,6 +1,6 @@
 # Platform progress
 
-Updated: 2026-12-05
+Updated: 2026-12-06
 
 ## Current vertical slice
 
@@ -20,7 +20,8 @@ Updated: 2026-12-05
 - [x] Offline demo workflow resumes completed report checkpoints after restart
 - [x] Task recovery resets only interrupted step rows; completed step outputs are preserved
 - [x] Task step-inspection API (`GET /api/tasks/{id}/steps`)
-- [ ] Model-backed workflow checkpoint integration and dashboard step timeline
+- [x] Dashboard execution-step timeline for persisted checkpoint records
+- [ ] Model-backed workflow checkpoint integration
 - [ ] Approval records and consequential-action gates
 - [ ] External research adapter with evidence/source validation
 - [ ] Isolated software engineering workflow and test/review loop
@@ -34,7 +35,7 @@ The dashboard checkbox submits a task with `demo: true`. The backend uses scoped
 
 ## Current operational boundaries
 
-The queue is a single-process SQLite worker. Startup recovery requeues interrupted work from the beginning; there are no durable per-step checkpoints. Retries are bounded (default three, maximum five). Cancellation is cooperative and cannot interrupt an in-flight provider HTTP request. The worker checks cancellation before retrying after timeout or workflow exception, and the database now rechecks it inside an immediate transaction while finalizing retry/failure. This closes the check-then-act race where cancellation could arrive between the worker check and retry write. Terminal tasks are not reopened by late finalizers.
+The queue is a single-process SQLite worker. Offline demo report generation and artifact writing use persisted checkpoints; completed outputs are retained across startup recovery and exposed through `GET /api/tasks/{id}/steps`. Other workflows still restart from the beginning because model/tool rounds are not checkpointed. The dashboard now renders recorded step status, timestamps, errors, and stored outputs. Retries are bounded (default three, maximum five). Cancellation is cooperative and cannot interrupt an in-flight provider HTTP request. Retry/failure finalization rechecks cancellation inside an immediate transaction, preventing a cancelled task from being requeued. Terminal tasks are not reopened by late finalizers.
 
 ## Verification
 
@@ -46,4 +47,4 @@ The database has a `workflow_steps` table with ordered, uniquely keyed steps and
 
 ## Next milestone
 
-Extend the checkpoint contract to model-backed tool rounds, render step traces in the dashboard, and add a CI-backed crash-recovery test run. Then build the first external-source research workflow with explicit source URLs, fetch boundaries, evidence validation and citation output.
+Extend the checkpoint contract to model-backed tool rounds and add a CI-backed crash-recovery test run. Then build the first external-source research workflow with explicit source URLs, fetch boundaries, evidence validation and citation output.
