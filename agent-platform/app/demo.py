@@ -31,7 +31,15 @@ async def run_demo_task(task_id: str, workflow: str, prompt: str) -> None:
     db.update_task(task_id, status="running", model="offline-demo")
     db.add_event(task_id, "started", "Offline demo started; no model/network calls")
     try:
+        if db.cancellation_requested(task_id):
+            db.update_task(task_id, status="cancelled", error="Task cancelled by user")
+            db.add_event(task_id, "cancelled", "Offline demo cancelled before report generation")
+            return
         report = build_demo_report(workflow, prompt)
+        if db.cancellation_requested(task_id):
+            db.update_task(task_id, status="cancelled", error="Task cancelled by user")
+            db.add_event(task_id, "cancelled", "Offline demo cancelled before artifact write")
+            return
         output_dir = DATA_DIR / "reports"
         output_dir.mkdir(parents=True, exist_ok=True)
         artifact = output_dir / f"{task_id}.md"
