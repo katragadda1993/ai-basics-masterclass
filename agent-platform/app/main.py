@@ -125,6 +125,14 @@ async def task_events(task_id: str):
     return StreamingResponse(stream(), media_type="text/event-stream", headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
 
+@app.post("/api/tasks/{task_id}/cancel")
+async def cancel_task(task_id: str):
+    status = db.request_cancel(task_id)
+    if status is None:
+        raise HTTPException(status_code=404, detail="Task not found")
+    return {"id": task_id, "status": status}
+
+
 @app.get("/api/tasks/{task_id}")
 async def task(task_id: str):
     record = db.get_task(task_id)
