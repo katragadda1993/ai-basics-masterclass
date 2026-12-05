@@ -16,7 +16,7 @@ Updated: 2026-12-05
 - [x] Cooperative cancellation endpoint and dashboard control
 - [x] Worker finalizes pending cancellation after timeout or workflow exception
 - [x] Atomic cancellation precedence during retry/failure finalization
-- [ ] Workflow-level checkpoints and step resume
+- [x] Persistent workflow-step table and checkpoint primitives (start, complete-once, fail, list, reset interrupted steps); workflow integration and end-to-end resume still pending
 - [ ] Approval records and consequential-action gates
 - [ ] External research adapter with evidence/source validation
 - [ ] Isolated software engineering workflow and test/review loop
@@ -36,6 +36,10 @@ The queue is a single-process SQLite worker. Startup recovery requeues interrupt
 
 Focused tests are in `tests/`. A commit or test file being present on GitHub is not proof of execution. Record CI run URLs and local smoke-test results here only after observing them. No live model/Docker deployment is claimed by this progress update.
 
+## Checkpoint implementation boundary
+
+The database now has a `workflow_steps` table with ordered, uniquely keyed steps and persisted input/output JSON, status, errors, and timestamps. `start_step`, `complete_step`, `fail_step`, `list_steps`, and `reset_interrupted_steps` provide primitives; completion is a conditional one-time transition and emits an event. Existing workflow runners do not yet call these APIs, startup recovery does not yet reset step rows automatically, and task execution does not yet resume from completed outputs. Treat checkpoint integration and crash-recovery tests as pending.
+
 ## Next milestone
 
-Persist named workflow steps and outputs, add atomic checkpoint transitions, then test restart recovery from the last completed step. After that, build the first external-source research workflow with explicit source URLs, fetch boundaries, evidence validation and citation output.
+Integrate checkpoint primitives into the workflow runner and task recovery path, expose step traces through the API/dashboard, and add tests for idempotent completion and restart from the last completed step. After that, build the first external-source research workflow with explicit source URLs, fetch boundaries, evidence validation and citation output.
