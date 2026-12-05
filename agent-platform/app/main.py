@@ -1,4 +1,5 @@
 import asyncio
+import hashlib
 import json
 import os
 import uuid
@@ -6,7 +7,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Literal
 
-from fastapi import BackgroundTasks, FastAPI, HTTPException
+from fastapi import BackgroundTasks, FastAPI, Header, HTTPException
 from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
@@ -28,7 +29,7 @@ async def lifespan(app: FastAPI):
     yield
 
 
-app = FastAPI(title="Local-first Agentic Workflow Platform", version="0.3.0", lifespan=lifespan)
+app = FastAPI(title="Local-first Agentic Workflow Platform", version="0.4.0", lifespan=lifespan)
 
 
 class TaskRequest(BaseModel):
@@ -59,17 +60,37 @@ async def models():
 
 
 @app.post("/api/tasks", status_code=202)
-async def submit_task(request: TaskRequest, background_tasks: BackgroundTasks):
+async def submit_task(request: TaskRequest, background_tasks: BackgroundTasks,
+                      idempotency_key: str | None = Header(default=None, alias="Idempotency-Key", max_length=128)):
+    if idempotency_key is not None and (not idempotency_key.strip() or len(idempotency_key) < 8):
+        raise HTTPException(status_code=400, detail="Idempotency-Key must contain 8–128 non-whitespace characters")
+    request_hash = hashlib.sha256(request.model_dump_json().encode("utf-8")).hexdigest()
+    if idempotency_key:
+        existing = db.get_task_by_idempotency(idempotency_key)
+        if existing:
+            if existing["request_hash"] != request_hash:
+                raise HTTPException(status_code=409, detail="Idempotency-Key was already used with a different task payload")
+            return {"id": existing["id"], "status": existing["status"], "mode": "offline-demo" if request.demo else "local-model", "reused": True}
+
     task_id = str(uuid.uuid4())
     provider = OpenAICompatibleLocalProvider()
     selected_model = "offline-demo" if request.demo else provider.model
-    db.create_task(task_id, request.workflow, request.prompt, selected_model)
+    try:
+        db.create_task(task_id, request.workflow, request.prompt, selected_model, idempotency_key, request_hash)
+    except Exception:
+        if idempotency_key:
+            existing = db.get_task_by_idempotency(idempotency_key)
+            if existing:
+                if existing["request_hash"] != request_hash:
+                    raise HTTPException(status_code=409, detail="Idempotency-Key was already used with a different task payload")
+                return {"id": existing["id"], "status": existing["status"], "mode": "offline-demo" if request.demo else "local-model", "reused": True}
+        raise
     db.add_event(task_id, "queued", f"Queued {request.workflow} ({'offline demo' if request.demo else 'local model'})")
     if request.demo:
         background_tasks.add_task(run_demo_task, task_id, request.workflow, request.prompt)
     else:
         background_tasks.add_task(run_task, task_id, request.workflow, request.prompt, provider.model)
-    return {"id": task_id, "status": "queued", "mode": "offline-demo" if request.demo else "local-model"}
+    return {"id": task_id, "status": "queued", "mode": "offline-demo" if request.demo else "local-model", "reused": False}
 
 
 @app.get("/api/tasks")
