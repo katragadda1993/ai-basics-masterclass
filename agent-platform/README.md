@@ -8,6 +8,7 @@ A runnable, Linux-first application for local workspace research and document dr
 |---|---|---|
 | Browser dashboard, task submission, history, result and artifact | Implemented | Two workflows |
 | Live progress event stream (Server-Sent Events) | Implemented | Task event log, not token streaming |
+| Offline demo mode | Implemented | Deterministic file/excerpt preview; no model or network |
 | Ollama/OpenAI-compatible local model | Implemented | Model tool-call format must be supported |
 | Scoped workspace file tools | Implemented | Read-only, text files only |
 | SQLite task and event persistence | Implemented | Single-process background execution |
@@ -33,7 +34,7 @@ docker compose up -d --build
 docker compose exec ollama ollama pull qwen3:4b
 ```
 
-Open http://localhost:8000. Put source files in `workspace/`.
+Open http://localhost:8000. Put source files in `workspace/`. Select **Offline demo** to try the dashboard without downloading a model.
 
 ## Native Python
 
@@ -59,7 +60,7 @@ uvicorn app.main:app --host 127.0.0.1 --port 8000
 
 - `GET /api/health` — API and model endpoint health
 - `GET /api/models` — models exposed by the configured endpoint
-- `POST /api/tasks` — submit `workspace_research` or `document_draft`
+- `POST /api/tasks` — submit `workspace_research` or `document_draft`; set `demo: true` for offline mode
 - `GET /api/tasks` and `GET /api/tasks/{id}` — history and details
 - `GET /api/tasks/{id}/events` — Server-Sent Events; emits stored progress events and a terminal event
 - `GET /api/tasks/{id}/artifact` — download completed Markdown report
@@ -70,6 +71,12 @@ Example:
 curl -s http://localhost:8000/api/health
 curl -N http://localhost:8000/api/tasks/TASK_ID/events
 ```
+
+Offline demo API example (no model endpoint required):
+
+`curl -s http://localhost:8000/api/tasks -H 'Content-Type: application/json' -d '{"workflow":"workspace_research","prompt":"Summarize the files and show evidence","demo":true}'`
+
+The demo inspects scoped text files and produces a deterministic evidence preview. It does not synthesize conclusions or contact a model.
 
 ## Tests
 
