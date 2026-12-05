@@ -15,6 +15,7 @@ Updated: 2026-12-05
 - [x] Atomic worker claims, bounded retries and startup recovery
 - [x] Cooperative cancellation endpoint and dashboard control
 - [x] Worker finalizes pending cancellation after timeout or workflow exception
+- [x] Atomic cancellation precedence during retry/failure finalization
 - [ ] Workflow-level checkpoints and step resume
 - [ ] Approval records and consequential-action gates
 - [ ] External research adapter with evidence/source validation
@@ -29,7 +30,7 @@ The dashboard checkbox submits a task with `demo: true`. The backend uses scoped
 
 ## Current operational boundaries
 
-The queue is a single-process SQLite worker. Startup recovery requeues interrupted work from the beginning; there are no durable per-step checkpoints. Retries are bounded (default three, maximum five). Cancellation is cooperative and cannot interrupt an in-flight provider HTTP request. The worker now checks a pending cancellation before retrying after a timeout or workflow exception, preventing a user-cancelled task from being requeued.
+The queue is a single-process SQLite worker. Startup recovery requeues interrupted work from the beginning; there are no durable per-step checkpoints. Retries are bounded (default three, maximum five). Cancellation is cooperative and cannot interrupt an in-flight provider HTTP request. The worker checks cancellation before retrying after timeout or workflow exception, and the database now rechecks it inside an immediate transaction while finalizing retry/failure. This closes the check-then-act race where cancellation could arrive between the worker check and retry write. Terminal tasks are not reopened by late finalizers.
 
 ## Verification
 
