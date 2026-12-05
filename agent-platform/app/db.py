@@ -51,7 +51,10 @@ def init_db() -> None:
             db.execute("ALTER TABLE tasks ADD COLUMN idempotency_key TEXT")
         if "request_hash" not in columns:
             db.execute("ALTER TABLE tasks ADD COLUMN request_hash TEXT")
+        if "attempts" not in columns:
+            db.execute("ALTER TABLE tasks ADD COLUMN attempts INTEGER NOT NULL DEFAULT 0")
         db.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_tasks_idempotency ON tasks(idempotency_key) WHERE idempotency_key IS NOT NULL")
+        db.execute("CREATE INDEX IF NOT EXISTS idx_tasks_queue ON tasks(status,created_at)")
 
 
 def add_event(task_id: str, event_type: str, detail: str) -> None:
@@ -102,3 +105,36 @@ def list_tasks(limit: int = 50) -> list[dict[str, Any]]:
     with connect() as db:
         rows = db.execute("SELECT * FROM tasks ORDER BY created_at DESC LIMIT ?", (limit,)).fetchall()
         return [dict(row) for row in rows]
+
+ 
+def recover_interrupted_tasks() -> int:
+    """Requeue tasks left running by a process crash."""
+    with connect() as db:
+        cursor = db.execute("UPDATE tasks SET status='queued', updated_at=? WHERE status='running'", (utc_now(),))
+        return cursor.rowcount
+
+
+def claim_next_task(max_attempts: int = 3) -> dict[str, Any] | None:
+    """Atomically claim one queued task using an immediate SQLite transaction."""
+    with connect() as db:
+        db.execute("BEGIN IMMEDIATE")
+        row = db.execute("SELECT * FROM tasks WHERE status='queued' AND attempts < ? ORDER BY created_at LIMIT 1", (max_attempts,)).fetchone()
+        if row is None:
+            return None
+        changed = db.execute("UPDATE tasks SET status='running', attempts=attempts+1, updated_at=? WHERE id=? AND status='queued'", (utc_now(), row["id"])).rowcount
+        if changed != 1:
+            return None
+        task = dict(row)
+        task["attempts"] = int(task.get("attempts", 0)) + 1
+        return task
+
+
+def fail_or_retry(task_id: str, error: str, max_attempts: int = 3) -> None:
+    with connect() as db:
+        row = db.execute("SELECT attempts FROM tasks WHERE id=?", (task_id,)).fetchone()
+        if row is None:
+            return
+        status = "queued" if row["attempts"] < max_attempts else "failed"
+        db.execute("UPDATE tasks SET status=?, error=?, updated_at=? WHERE id=?", (status, error[:2000], utc_now(), task_id))
+    add_event(task_id, "retry" if status == "queued" else "failed",
+              "Worker retry scheduled" if status == "queued" else "Retry limit reached: " + error[:500])
