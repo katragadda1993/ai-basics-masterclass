@@ -18,6 +18,9 @@ async def run_one() -> bool:
             await run_demo_task(task["id"], task["workflow"], task["prompt"])
         else:
             await run_task(task["id"], task["workflow"], task["prompt"], task["model"])
+        latest = db.get_task(task["id"])
+        if latest and latest["status"] == "failed":
+            db.fail_or_retry(task["id"], latest.get("error") or "Workflow failed", MAX_ATTEMPTS)
     except Exception as exc:
         db.fail_or_retry(task["id"], str(exc), MAX_ATTEMPTS)
     return True
