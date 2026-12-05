@@ -185,6 +185,9 @@ def recover_interrupted_tasks(max_attempts: int = 3) -> int:
                 status, detail = "queued", "Recovered after interrupted execution"
             db.execute("UPDATE tasks SET status=?, error=?, updated_at=? WHERE id=?",
                        (status, None if status == "queued" else detail, now, row["id"]))
+            if status == "queued":
+                db.execute("UPDATE workflow_steps SET status='pending',updated_at=? WHERE task_id=? AND status='running'",
+                           (now, row["id"]))
             db.execute("INSERT INTO events(task_id,event_type,detail,created_at) VALUES(?,?,?,?)",
                        (row["id"], "recovery", detail, now))
         return len(rows)
