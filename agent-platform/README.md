@@ -16,7 +16,7 @@ A small, runnable application for workspace research and document drafting. The 
 | Startup recovery and bounded retries | Implemented | Restarts work from beginning |
 | Cooperative cancellation | Implemented | Between workflow/model operations |
 | Cancellation finalization after timeout/error | Implemented | Cancellation is rechecked transactionally during retry/failure finalization |
-| Workflow step checkpoints | Planned | No step-level resume yet |
+| Workflow step checkpoints | Partial | Offline demo resumes completed steps; model-backed workflow resume is not wired yet |
 | External research with cited sources | Planned | Current research is workspace-only |
 | Isolated software engineering and review | Planned | No code execution tool |
 | Browser automation, data analysis, email | Planned | No adapters exposed |
