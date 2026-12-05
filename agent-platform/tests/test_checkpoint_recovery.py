@@ -32,7 +32,7 @@ class CheckpointRecoveryTests(unittest.IsolatedAsyncioTestCase):
         db.create_task(task_id, "workspace_research", prompt, "offline-demo")
         db.claim_next_task(3)
 
-        report = "# Persisted report\\n\\nThis output must be reused."
+        report = "# Persisted report\n\nThis output must be reused."
         db.start_step(task_id, "build_report", 1, json.dumps({"workflow": "workspace_research", "prompt": prompt}))
         db.complete_step(task_id, "build_report", json.dumps({"report": report}))
         db.start_step(task_id, "write_artifact", 2, json.dumps({"task_id": task_id}))
@@ -47,7 +47,7 @@ class CheckpointRecoveryTests(unittest.IsolatedAsyncioTestCase):
         task = db.get_task(task_id)
         self.assertEqual(task["status"], "completed")
         self.assertEqual(task["result"], report)
-        self.assertEqual(Path(task["artifact_path"]).read_text(encoding="utf-8"), report + "\\n")
+        self.assertEqual(Path(task["artifact_path"]).read_text(encoding="utf-8"), report + "\n")
         final_steps = db.list_steps(task_id)
         self.assertEqual([step["status"] for step in final_steps], ["completed", "completed"])
         self.assertTrue(any(event["event_type"] == "checkpoint_reused" for event in task["events"]))
