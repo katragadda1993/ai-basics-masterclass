@@ -40,3 +40,8 @@ Move task execution out of in-process FastAPI background tasks into a persistent
 ## Session 4: documentation consistency
 
 Corrected the feature matrix so offline demo is consistently marked implemented, clarified that idempotency keys are stored with task records, and added a retry-safe API example. The previous application-code commit passed CI; this documentation update is awaiting its own workflow run. No runtime deployment claim is made.
+
+
+### Additional API-level coverage
+
+Added FastAPI TestClient tests for same-key/same-payload reuse, same-key/different-payload HTTP 409, and short-key HTTP 400. These are committed but await the CI run for commit `db8fed5c2d120118ebc087a2088636e48c63fef5`.
