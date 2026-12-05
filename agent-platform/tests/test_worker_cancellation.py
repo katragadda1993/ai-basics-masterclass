@@ -49,6 +49,17 @@ class WorkerCancellationTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(task["status"], "cancelled")
         self.assertEqual(task["attempts"], 1)
 
+    async def test_workflow_failure_state_is_overridden_by_pending_cancellation(self):
+        db.create_task("failed-cancel", "workspace_research", "Summarize these files", "offline-demo")
+        async def fail_after_cancel(*args):
+            db.request_cancel("failed-cancel")
+            db.update_task("failed-cancel", status="failed", error="workflow failed")
+            raise RuntimeError("workflow failed")
+        with patch.object(worker, "run_demo_task", side_effect=fail_after_cancel):
+            self.assertTrue(await worker.run_one())
+        task = db.get_task("failed-cancel")
+        self.assertEqual(task["status"], "cancelled")
+
 
 if __name__ == "__main__":
     unittest.main()
