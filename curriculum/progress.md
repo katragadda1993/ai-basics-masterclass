@@ -91,3 +91,8 @@ See [the sequential agent architecture learning path](../agent-architectures/lea
 **Earlier companion patterns:** See the architecture learning path for A1–A39 and their examples.
 
 Update this file as new lessons are published and as learner exercises are completed. Session publication does not imply that the learner has completed the lab or review questions.
+
+
+## Runnable product work
+
+- **Local-first Agentic Workflow Platform (MVP):** implementation branch [agent-platform/local-first-mvp](https://github.com/katragadda1993/ai-basics-masterclass/tree/agent-platform/local-first-mvp). Initial scope: Linux install, Ollama-compatible local model adapter, workspace research/document drafting, web UI, SQLite task/event history, scoped workspace tools and report artifacts. This is a first vertical slice; browser, coding, data and durable-worker workflows remain planned until implemented and tested.

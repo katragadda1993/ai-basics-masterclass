@@ -1,0 +1,103 @@
+import os
+import uuid
+from contextlib import asynccontextmanager
+from pathlib import Path
+from typing import Literal
+
+from fastapi import BackgroundTasks, FastAPI, HTTPException
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field
+
+from . import db
+from .provider import ModelProviderError, OpenAICompatibleLocalProvider
+from .tools import ensure_workspace
+from .workflows import run_task
+
+WORKSPACE_DIR = Path(os.getenv("WORKSPACE_DIR", "./workspace")).expanduser().resolve()
+DATA_DIR = Path(os.getenv("DATA_DIR", "./data")).expanduser().resolve()
+WORKFLOWS = {"workspace_research", "document_draft"}
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    ensure_workspace()
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    db.init_db()
+    yield
+
+
+app = FastAPI(
+    title="Local-first Agentic Workflow Platform",
+    version="0.1.0",
+    lifespan=lifespan,
+)
+
+
+class TaskRequest(BaseModel):
+    workflow: Literal["workspace_research", "document_draft"] = "workspace_research"
+    prompt: str = Field(min_length=8, max_length=12000)
+
+
+@app.get("/api/health")
+async def health():
+    provider = OpenAICompatibleLocalProvider()
+    try:
+        models = await provider.list_models()
+        return {"status": "ok", "model_endpoint": "reachable", "models": models, "configured_model": provider.model}
+    except ModelProviderError as exc:
+        return {"status": "degraded", "model_endpoint": "unreachable", "detail": str(exc), "configured_model": provider.model}
+
+
+@app.get("/api/models")
+async def models():
+    provider = OpenAICompatibleLocalProvider()
+    try:
+        return {"models": await provider.list_models(), "configured_model": provider.model}
+    except ModelProviderError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+
+@app.post("/api/tasks", status_code=202)
+async def submit_task(request: TaskRequest, background_tasks: BackgroundTasks):
+    task_id = str(uuid.uuid4())
+    provider = OpenAICompatibleLocalProvider()
+    db.create_task(task_id, request.workflow, request.prompt, provider.model)
+    db.add_event(task_id, "queued", f"Queued {request.workflow}")
+    background_tasks.add_task(run_task, task_id, request.workflow, request.prompt, provider.model)
+    return {"id": task_id, "status": "queued"}
+
+
+@app.get("/api/tasks")
+async def tasks():
+    return {"tasks": db.list_tasks()}
+
+
+@app.get("/api/tasks/{task_id}")
+async def task(task_id: str):
+    record = db.get_task(task_id)
+    if record is None:
+        raise HTTPException(status_code=404, detail="Task not found")
+    return record
+
+
+@app.get("/api/tasks/{task_id}/artifact")
+async def artifact(task_id: str):
+    record = db.get_task(task_id)
+    if record is None:
+        raise HTTPException(status_code=404, detail="Task not found")
+    if record["status"] != "completed" or not record.get("artifact_path"):
+        raise HTTPException(status_code=409, detail="Artifact is not ready")
+    path = Path(record["artifact_path"]).resolve()
+    reports_root = (DATA_DIR / "reports").resolve()
+    if reports_root not in path.parents or not path.is_file():
+        raise HTTPException(status_code=404, detail="Artifact not found")
+    return FileResponse(path, media_type="text/markdown", filename=f"agent-report-{task_id}.md")
+
+
+@app.get("/")
+async def index():
+    return FileResponse(Path(__file__).parent / "static" / "index.html")
+
+
+app.mount("/static", StaticFiles(directory=Path(__file__).parent / "static"), name="static")

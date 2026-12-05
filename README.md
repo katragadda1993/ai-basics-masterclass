@@ -100,3 +100,8 @@ Session 034 — [Agent Evaluation and Observability](daily-lessons/day-034/READM
 \n\nSession 036 — [Agent Frameworks and Orchestration](daily-lessons/day-036/README.md) compares LangGraph, CrewAI, Google ADK, Microsoft Agent Framework and archived AutoGen, then builds a framework-neutral typed orchestration boundary (A42).\n
 
 Session 037 — [MCP Engineering](daily-lessons/day-037/README.md) introduces the Model Context Protocol, tools/resources/prompts, JSON-RPC, stdio and Streamable HTTP, version compatibility, a read-only Python diagnostic server and governed MCP capability gateway (A43).
+
+
+## Runnable local-first agent platform
+
+A directly runnable Linux-first application is being built in [agent-platform/](agent-platform/). The initial MVP provides a local Ollama-backed workspace research and document-drafting UI, scoped file tools, SQLite task history, and Markdown report artifacts. See its README for setup, configuration, limitations and test commands. Implemented capabilities are distinguished from planned workflows.

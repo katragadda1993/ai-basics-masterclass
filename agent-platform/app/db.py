@@ -1,0 +1,112 @@
+import os
+import sqlite3
+from contextlib import contextmanager
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Iterator
+
+DATA_DIR = Path(os.getenv("DATA_DIR", "./data")).expanduser().resolve()
+DB_PATH = DATA_DIR / "agent_platform.sqlite3"
+
+
+def utc_now() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+@contextmanager
+def connect() -> Iterator[sqlite3.Connection]:
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    db = sqlite3.connect(DB_PATH, timeout=15)
+    db.row_factory = sqlite3.Row
+    db.execute("PRAGMA journal_mode=WAL")
+    db.execute("PRAGMA foreign_keys=ON")
+    try:
+        yield db
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+    finally:
+        db.close()
+
+
+def init_db() -> None:
+    with connect() as db:
+        db.executescript("""
+        CREATE TABLE IF NOT EXISTS tasks (
+            id TEXT PRIMARY KEY,
+            workflow TEXT NOT NULL,
+            prompt TEXT NOT NULL,
+            status TEXT NOT NULL,
+            model TEXT NOT NULL,
+            result TEXT,
+            artifact_path TEXT,
+            error TEXT,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS events (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            task_id TEXT NOT NULL REFERENCES tasks(id),
+            event_type TEXT NOT NULL,
+            detail TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_tasks_created ON tasks(created_at DESC);
+        CREATE INDEX IF NOT EXISTS idx_events_task ON events(task_id, id);
+        """)
+
+
+def add_event(task_id: str, event_type: str, detail: str) -> None:
+    with connect() as db:
+        db.execute(
+            "INSERT INTO events(task_id,event_type,detail,created_at) VALUES(?,?,?,?)",
+            (task_id, event_type, detail, utc_now()),
+        )
+
+
+def create_task(task_id: str, workflow: str, prompt: str, model: str) -> None:
+    now = utc_now()
+    with connect() as db:
+        db.execute(
+            """INSERT INTO tasks(id,workflow,prompt,status,model,created_at,updated_at)
+               VALUES(?,?,?,?,?,?,?)""",
+            (task_id, workflow, prompt, "queued", model, now, now),
+        )
+
+
+def update_task(task_id: str, **fields: Any) -> None:
+    allowed = {"status", "result", "artifact_path", "error", "model"}
+    updates = {key: value for key, value in fields.items() if key in allowed}
+    if not updates:
+        return
+    updates["updated_at"] = utc_now()
+    assignments = ", ".join(f"{key}=?" for key in updates)
+    with connect() as db:
+        db.execute(
+            f"UPDATE tasks SET {assignments} WHERE id=?",
+            (*updates.values(), task_id),
+        )
+
+
+def get_task(task_id: str) -> dict[str, Any] | None:
+    with connect() as db:
+        row = db.execute("SELECT * FROM tasks WHERE id=?", (task_id,)).fetchone()
+        if row is None:
+            return None
+        data = dict(row)
+        data["events"] = [
+            dict(event) for event in db.execute(
+                "SELECT event_type,detail,created_at FROM events WHERE task_id=? ORDER BY id",
+                (task_id,),
+            ).fetchall()
+        ]
+        return data
+
+
+def list_tasks(limit: int = 50) -> list[dict[str, Any]]:
+    with connect() as db:
+        rows = db.execute(
+            "SELECT * FROM tasks ORDER BY created_at DESC LIMIT ?", (limit,)
+        ).fetchall()
+        return [dict(row) for row in rows]
