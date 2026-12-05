@@ -56,3 +56,15 @@ Added a SQLite-backed worker loop. New submissions remain queued until atomicall
 ## Session 6: cooperative cancellation
 
 Added a persisted cancellation-request flag and additive startup migration. Queued tasks can be cancelled immediately; running model workflows check the flag between model/tool rounds and transition to `cancelled` without writing a completed report. Added a cancellation endpoint and dashboard control, plus database-level tests for queued, running and unknown tasks. Cancellation is cooperative: it cannot interrupt an in-flight model HTTP request until that request returns. Worker timeouts and durable step checkpoints remain future work. CI and live runtime verification for this session are pending.
+
+
+## Session 7: cancellation and bounded execution hardening
+
+- [x] Check cancellation before each model round and before each tool execution.
+- [x] Check cancellation before writing a model-generated report; cancellation produces a terminal cancelled state rather than a completed artifact.
+- [x] Add a configurable worker task timeout (default 900 seconds; minimum 10 seconds).
+- [x] On startup, recover interrupted tasks according to cancellation state and retry budget; exhausted tasks become failed instead of remaining queued forever.
+- [x] Record startup recovery outcomes as task events.
+- [x] Add regression tests for recovery of cancellation requests and exhausted attempts.
+
+Verification: changes and tests are committed; GitHub Actions result and live application smoke test are not yet confirmed. A timeout cancels the coroutine but cannot guarantee an underlying remote service stopped processing its request. The worker remains single-process and SQLite-backed; workflow step checkpoints are still not implemented.
