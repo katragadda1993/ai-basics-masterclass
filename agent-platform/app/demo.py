@@ -1,4 +1,5 @@
 from pathlib import Path
+import json
 import os
 
 from . import db
@@ -29,23 +30,47 @@ def build_demo_report(workflow: str, prompt: str) -> str:
 
 async def run_demo_task(task_id: str, workflow: str, prompt: str) -> None:
     db.update_task(task_id, status="running", model="offline-demo")
-    db.add_event(task_id, "started", "Offline demo started; no model/network calls")
+    db.add_event(task_id, "started", "Offline demo started; checkpoint recovery enabled")
     try:
         if db.cancellation_requested(task_id):
             db.update_task(task_id, status="cancelled", error="Task cancelled by user")
             db.add_event(task_id, "cancelled", "Offline demo cancelled before report generation")
             return
-        report = build_demo_report(workflow, prompt)
+
+        report_step = db.start_step(task_id, "build_report", 1, json.dumps({"workflow": workflow, "prompt": prompt}))
+        if report_step["status"] == "completed" and report_step.get("output_json"):
+            report = json.loads(report_step["output_json"])["report"]
+            db.add_event(task_id, "checkpoint_reused", "Reused completed report-generation step")
+        else:
+            report = build_demo_report(workflow, prompt)
+            if db.cancellation_requested(task_id):
+                db.update_task(task_id, status="cancelled", error="Task cancelled by user")
+                db.add_event(task_id, "cancelled", "Offline demo cancelled before report checkpoint")
+                return
+            db.complete_step(task_id, "build_report", json.dumps({"report": report}, ensure_ascii=False))
+
         if db.cancellation_requested(task_id):
             db.update_task(task_id, status="cancelled", error="Task cancelled by user")
             db.add_event(task_id, "cancelled", "Offline demo cancelled before artifact write")
             return
+
+        artifact_step = db.start_step(task_id, "write_artifact", 2, json.dumps({"task_id": task_id}))
         output_dir = DATA_DIR / "reports"
         output_dir.mkdir(parents=True, exist_ok=True)
         artifact = output_dir / f"{task_id}.md"
-        artifact.write_text(report + "\n", encoding="utf-8")
+        if artifact_step["status"] != "completed" or not artifact.is_file():
+            artifact.write_text(report + "\\n", encoding="utf-8")
+            db.complete_step(task_id, "write_artifact", json.dumps({"artifact_path": str(artifact)}))
+        else:
+            db.add_event(task_id, "checkpoint_reused", "Reused completed report artifact")
+
+        if db.cancellation_requested(task_id):
+            db.update_task(task_id, status="cancelled", error="Task cancelled by user")
+            db.add_event(task_id, "cancelled", "Offline demo cancelled before task finalization")
+            return
         db.update_task(task_id, status="completed", result=report, artifact_path=str(artifact), error=None)
         db.add_event(task_id, "completed", "Offline preview report saved")
     except Exception as exc:
+        db.fail_step(task_id, "build_report", str(exc))
         db.update_task(task_id, status="failed", error=str(exc))
         db.add_event(task_id, "failed", str(exc))
