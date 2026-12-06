@@ -11,18 +11,24 @@ Branch: `agent-platform/local-first-mvp`
 - [x] SQLite task/event history and Markdown artifacts
 - [x] Docker Compose and native Python launch paths
 - [x] Live task progress via Server-Sent Events
-- [x] Explicit implemented/planned capability matrix and troubleshooting guide
+- [x] Durable queue, bounded retry, cooperative cancellation and startup recovery
+- [x] Offline demo checkpoint claims and recovery
+- [x] Manual standard-library end-to-end smoke script for the offline demo path
+- [x] Setup, API, troubleshooting, safety boundaries and manual verification instructions
+- [ ] Dependency lockfile and broader installation reproducibility
+- [ ] External evidence-backed research with citation validation
+- [ ] Sandboxed software engineering workflow and review
+- [ ] Approval gates and settings/credential management
+- [ ] Browser and data-analysis workflows
 
-## Next implementation sequence
+## Design checks considered this session
 
-1. Durable job runner, state transitions, retries, timeouts, cancellation and restart recovery.
-2. Demo/mock provider and deterministic end-to-end smoke test.
-3. Evidence-backed external research adapter with URL allowlist, fetch limits and citation validation.
-4. Sandboxed software workflow with tests and review; no host execution privileges.
-5. Approval records and gated side-effect adapter contract.
-6. Provider profiles, settings UI and local model capability/context detection.
-7. Browser and data workflows; evaluate before introducing multi-agent orchestration.
+1. Fresh install / first-run: demo path must run without model downloads or external credentials; smoke script exercises this vertical slice.
+2. Restart/recovery: persisted task and step state are checked via API; existing demo checkpoints remain the deterministic recovery mechanism.
+3. Untrusted workspace: smoke script uses only a controlled demo request and does not grant tools or write access to workspace content.
+
+Alternatives: API-only unit tests are fast but do not prove routing/artifact download; a full browser-driven E2E suite adds dependencies before the UI is stable. The standard-library HTTP smoke script is a low-friction middle ground. It is not a substitute for target-machine Docker/model verification.
 
 ## Verification discipline
 
-Do not label a feature complete until tests exercise its success and failure paths. CI unit tests are not equivalent to a live Ollama workflow or a user-machine deployment.
+No test suite or runtime smoke test was executed from this session because the repository is accessible through GitHub but no runnable local checkout/container was available. The new script is committed for a manual run. Do not label a feature complete until its success and failure paths are exercised. There are deliberately no GitHub Actions CI workflows or required CI checks.
