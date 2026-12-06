@@ -94,6 +94,10 @@ async def run_task(task_id: str, workflow: str, prompt: str, model: str) -> None
                 except (ValueError, TypeError, KeyError) as exc:
                     payload = json.dumps({"error": str(exc)})
                     db.add_event(task_id, "tool_error", f"{name}: rejected invalid request")
+                except Exception:
+                    # Do not expose local exception details or paths to the model.
+                    payload = json.dumps({"error": "Tool execution failed; retry with a narrower request."})
+                    db.add_event(task_id, "tool_error", f"{name}: execution failed")
                 messages.append(_tool_message(call, payload))
         if not final_text:
             final_text = "The model did not return a final answer within the configured tool-call limit. Please try a narrower task or increase MAX_TOOL_ROUNDS."
