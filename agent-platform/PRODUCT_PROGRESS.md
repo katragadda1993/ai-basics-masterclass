@@ -6,6 +6,7 @@ Branch: `agent-platform/local-first-mvp`
 
 - [x] Local-first FastAPI application and browser UI
 - [x] Ollama/OpenAI-compatible model adapter
+- [x] Local-only model endpoint host allowlist (default fail-closed profile)
 - [x] Workspace-scoped list/read/search tools
 - [x] Workspace research and document drafting workflows
 - [x] SQLite task/event history and Markdown artifacts
@@ -21,28 +22,22 @@ Branch: `agent-platform/local-first-mvp`
 - [ ] Approval gates and settings/credential management
 - [ ] Browser and data-analysis workflows
 
-## Latest security hardening
+## Latest privacy hardening
 
-- [x] Validate model-produced tool calls against a strict tool-name allowlist, JSON-object requirement, exact argument fields, bounded strings and integer limits before dispatch.
-- [x] Exclude symbolic links from workspace file enumeration; direct reads still resolve paths and reject targets outside the workspace.
-- [x] Added regression tests for unknown tools, malformed argument types, extra fields, boolean-as-integer limits, oversized search strings and external symlink escape.
-- [x] Reject malformed model tool-call JSON and non-object decoded values; never coerce malformed payloads to `{}` and accidentally invoke a default operation.
-- [x] Added focused parser tests for malformed JSON, arrays, scalars, missing arguments and valid objects.
-- [x] Contain unexpected adapter exceptions at the tool boundary; do not expose local exception details or filesystem paths back to the model.
+- [x] Default `PRIVACY_PROFILE=local-only` validates the model endpoint host before any request.
+- [x] Default allowlist supports loopback, the Compose service hostname `ollama`, and `host.docker.internal`.
+- [x] Reject embedded URL credentials and non-HTTP(S) schemes.
+- [x] Added six regression tests covering loopback, Compose host, remote-host denial, explicit non-local profile, URL credentials and invalid schemes.
+- [ ] Runtime execution of the new tests remains pending; no CI checks are enabled.
 
-## Design checks considered this session
+## Security and design cases considered
 
-1. Fresh install / first-run: demo path must run without model downloads or external credentials; smoke script exercises this vertical slice.
-2. Restart/recovery: persisted task and step state are checked via API; existing demo checkpoints remain the deterministic recovery mechanism.
-3. Untrusted workspace: smoke script uses only a controlled demo request and does not grant tools or write access to workspace content.
+1. Accidental cloud endpoint in environment configuration: fail closed before prompts or workspace excerpts are transmitted.
+2. Docker Compose service discovery: permit the named local service without allowing arbitrary public hostnames.
+3. Explicit remote endpoint selection: allow only after the operator changes the privacy profile; this is not an implicit fallback.
 
-Alternatives: API-only unit tests are fast but do not prove routing/artifact download; a full browser-driven E2E suite adds dependencies before the UI is stable. The standard-library HTTP smoke script is a low-friction middle ground. It is not a substitute for target-machine Docker/model verification.
+A host allowlist is a useful configuration guard but not a complete network sandbox. DNS rebinding and compromised local services require OS/container egress controls. A separate cloud adapter, credential vault and per-task egress approval are still planned. A deterministic endpoint policy was chosen over model-based routing because privacy enforcement must not depend on model behavior.
 
 ## Verification discipline
 
-No test suite or runtime smoke test was executed from this session because the repository is accessible through GitHub but no runnable local checkout/container was available. The new script is committed for a manual run. Do not label a feature complete until its success and failure paths are exercised. There are deliberately no GitHub Actions CI workflows or required CI checks.
-
-## Latest scheduled maintenance
-
-- [x] Corrected a literal escaped newline in the dashboard script that made the final JavaScript statement syntactically invalid. Verified the committed file now contains a real line break between the cancel handler and refresh-button binding.
-- [ ] Browser execution and UI smoke verification remain pending; GitHub file inspection is not a substitute for running the dashboard.
+Repository files and commits are verified through GitHub. Unit tests, Docker startup, browser execution, model inference and offline end-to-end smoke tests have not been run in this session because no runnable local checkout/runtime was available. The new tests are committed for manual execution. There are deliberately no GitHub Actions workflows or required CI status checks.
