@@ -50,7 +50,8 @@ async def run_demo_task(task_id: str, workflow: str, prompt: str) -> None:
                 db.update_task(task_id, status="cancelled", error="Task cancelled by user")
                 db.add_event(task_id, "cancelled", "Offline demo cancelled before report checkpoint")
                 return
-            db.complete_step(task_id, "build_report", json.dumps({"report": report}, ensure_ascii=False))
+            if not db.complete_step(task_id, "build_report", json.dumps({"report": report}, ensure_ascii=False), report_step["claim_token"]):
+                raise RuntimeError("Report checkpoint claim was lost before completion")
 
         if db.cancellation_requested(task_id):
             db.update_task(task_id, status="cancelled", error="Task cancelled by user")
@@ -65,7 +66,8 @@ async def run_demo_task(task_id: str, workflow: str, prompt: str) -> None:
         artifact = output_dir / f"{task_id}.md"
         if artifact_step["status"] != "completed" or not artifact.is_file():
             artifact.write_text(report + "\n", encoding="utf-8")
-            db.complete_step(task_id, "write_artifact", json.dumps({"artifact_path": str(artifact)}))
+            if not db.complete_step(task_id, "write_artifact", json.dumps({"artifact_path": str(artifact)}), artifact_step["claim_token"]):
+                raise RuntimeError("Artifact checkpoint claim was lost before completion")
         else:
             db.add_event(task_id, "checkpoint_reused", "Reused completed report artifact")
 
@@ -76,6 +78,9 @@ async def run_demo_task(task_id: str, workflow: str, prompt: str) -> None:
         db.update_task(task_id, status="completed", result=report, artifact_path=str(artifact), error=None)
         db.add_event(task_id, "completed", "Offline preview report saved")
     except Exception as exc:
-        db.fail_step(task_id, "build_report", str(exc))
+        active_step = locals().get("artifact_step") or locals().get("report_step")
+        if active_step and active_step.get("claimed"):
+            step_key = "write_artifact" if "artifact_step" in locals() and active_step is locals().get("artifact_step") else "build_report"
+            db.fail_step(task_id, step_key, str(exc), active_step.get("claim_token"))
         db.update_task(task_id, status="failed", error=str(exc))
         db.add_event(task_id, "failed", str(exc))
