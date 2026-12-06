@@ -17,7 +17,7 @@ A small, runnable application for workspace research and document drafting. The 
 | Cooperative cancellation | Implemented | Between workflow/model operations |
 | Cancellation finalization after timeout/error | Implemented | Cancellation rechecked transactionally during retry/failure finalization |
 | Workflow step checkpoints | Partial | Offline demo resumes completed steps; model-backed workflow resume is not wired yet |
-| Exclusive checkpoint claims and immutable step inputs | Implemented | SQLite serializes claims; conflicting input/position reuse is rejected |
+| Exclusive checkpoint claims, immutable inputs and claim-token fencing | Implemented | SQLite serializes claims; completion/failure require the current opaque claim token |
 | External research with cited sources | Planned | Current research is workspace-only |
 | Isolated software engineering and review | Planned | No code execution tool |
 | Browser automation, data analysis, email | Planned | No adapters exposed |
@@ -93,7 +93,7 @@ Tests use temporary SQLite databases and do not require a live model. Docker/mod
 - Authentication, TLS, multi-user authorization, encrypted credential storage and hardened process isolation are not implemented.
 - SQLite worker design is single-process. Do not run multiple replicas against the same database.
 - Startup recovery requeues interrupted tasks from the beginning for model-backed workflows. Offline demo checkpoints preserve completed report output and resume artifact generation.
-- A checkpoint claim returns an explicit ownership flag. A second execution cannot claim a step already marked running; step identity (position and serialized input) cannot silently change on retry.
+- A checkpoint claim returns an explicit ownership flag and an opaque per-claim token. A second execution cannot claim a step already marked running; completion/failure require the current token, and step identity (position and serialized input) cannot silently change on retry.
 - Retries are bounded (default three, maximum five); `TASK_TIMEOUT_SECONDS` defaults to 900 seconds.
 - Cancellation is cooperative. A provider request already in flight must return or time out. If cancellation is pending when an attempt times out or raises, the worker finalizes it as cancelled rather than retrying.
 - Local model mode uses the configured OpenAI-compatible endpoint. No cloud escalation is implemented.
