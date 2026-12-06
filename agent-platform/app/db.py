@@ -253,8 +253,8 @@ def fail_or_retry(task_id: str, error: str, max_attempts: int = 3) -> None:
         else:
             status = "queued" if row["attempts"] < max_attempts else "failed"
             event_type = "retry" if status == "queued" else "failed"
-            detail = "Worker retry scheduled" if status == "queued" else "Retry limit reached: " + error[:500]
-            stored_error = error[:2000]
+            detail = "Worker retry scheduled" if status == "queued" else "Retry limit reached after repeated workflow failures"
+            stored_error = public_error
         db.execute("UPDATE tasks SET status=?, error=?, updated_at=? WHERE id=? AND status='running'",
                    (status, stored_error, now, task_id))
         db.execute("INSERT INTO events(task_id,event_type,detail,created_at) VALUES(?,?,?,?)",
