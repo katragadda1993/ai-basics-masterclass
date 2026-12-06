@@ -1,5 +1,6 @@
 import os
 import sqlite3
+import uuid
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
@@ -55,6 +56,9 @@ def init_db() -> None:
         CREATE INDEX IF NOT EXISTS idx_tasks_created ON tasks(created_at DESC);
         CREATE INDEX IF NOT EXISTS idx_events_task ON events(task_id, id);
         """)
+        step_columns = {row["name"] for row in db.execute("PRAGMA table_info(workflow_steps)")}
+        if "claim_token" not in step_columns:
+            db.execute("ALTER TABLE workflow_steps ADD COLUMN claim_token TEXT")
         columns = {row["name"] for row in db.execute("PRAGMA table_info(tasks)")}
         for name, declaration in (
             ("idempotency_key", "TEXT"),
@@ -88,26 +92,28 @@ def start_step(task_id: str, step_key: str, position: int, input_json: str | Non
             raise KeyError(f"Unknown task: {task_id}")
         if row["position"] != position or row["input_json"] != input_json:
             raise ValueError(f"Checkpoint identity mismatch for step '{step_key}'")
+        token = str(uuid.uuid4())
         claimed = db.execute(
-            "UPDATE workflow_steps SET status='running',started_at=COALESCE(started_at,?),updated_at=? "
+            "UPDATE workflow_steps SET status='running',started_at=COALESCE(started_at,?),updated_at=?,claim_token=? "
             "WHERE task_id=? AND step_key=? AND status IN ('pending','failed')",
-            (now, now, task_id, step_key),
+            (now, now, token, task_id, step_key),
         ).rowcount == 1
         result = dict(db.execute(
             "SELECT * FROM workflow_steps WHERE task_id=? AND step_key=?", (task_id, step_key)
         ).fetchone())
         result["claimed"] = claimed
+        result["claim_token"] = token if claimed else None
         return result
 
 
-def complete_step(task_id: str, step_key: str, output_json: str) -> bool:
-    """Persist output exactly once; return false unless this step is currently running."""
+def complete_step(task_id: str, step_key: str, output_json: str, claim_token: str | None = None) -> bool:
+    """Persist output only for the execution holding the current claim token."""
     now = utc_now()
     with connect() as db:
         changed = db.execute(
             "UPDATE workflow_steps SET status='completed',output_json=?,error=NULL,completed_at=?,updated_at=? "
-            "WHERE task_id=? AND step_key=? AND status='running'",
-            (output_json, now, now, task_id, step_key),
+            "WHERE task_id=? AND step_key=? AND status='running' AND claim_token=?",
+            (output_json, now, now, task_id, step_key, claim_token),
         ).rowcount
         if changed:
             db.execute("INSERT INTO events(task_id,event_type,detail,created_at) VALUES(?,?,?,?)",
@@ -115,7 +121,7 @@ def complete_step(task_id: str, step_key: str, output_json: str) -> bool:
         return changed == 1
 
 
-def fail_step(task_id: str, step_key: str, error: str) -> bool:
+def fail_step(task_id: str, step_key: str, error: str, claim_token: str | None = None) -> bool:
     now = utc_now()
     with connect() as db:
         changed = db.execute(
@@ -136,7 +142,7 @@ def reset_interrupted_steps(task_id: str) -> int:
     now = utc_now()
     with connect() as db:
         return db.execute(
-            "UPDATE workflow_steps SET status='pending',updated_at=? WHERE task_id=? AND status='running'",
+            "UPDATE workflow_steps SET status='pending',claim_token=NULL,updated_at=? WHERE task_id=? AND status='running'",
             (now, task_id),
         ).rowcount
 
