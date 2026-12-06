@@ -22,6 +22,7 @@ Updated: 2026-12-06
 - [x] Task step-inspection API (`GET /api/tasks/{id}/steps`)
 - [x] Dashboard execution-step timeline for persisted checkpoint records
 - [x] Exclusive checkpoint claims return explicit ownership; repeated concurrent claim is denied
+- [x] Checkpoint completion and failure require the current per-claim token; stale or unrelated executions cannot finalize a step
 - [x] Checkpoint position and serialized input are immutable across retries; identity mismatch is rejected
 - [x] Regression tests added for competing claims, immutable identity and failed-step reclaim
 - [ ] Model-backed workflow checkpoint integration
@@ -38,7 +39,7 @@ The dashboard checkbox submits a task with `demo: true`. The backend uses scoped
 
 ## Current operational boundaries
 
-The queue is a single-process SQLite worker. Offline demo report generation and artifact writing use persisted checkpoints; completed outputs are retained across startup recovery and exposed through `GET /api/tasks/{id}/steps`. Other workflows still restart from the beginning because model/tool rounds are not checkpointed. The dashboard now renders recorded step status, timestamps, errors, and stored outputs. Step claims use an immediate SQLite transaction and return `claimed=true` only to the execution that changed a pending/failed step to running. A duplicate caller receives `claimed=false`; the offline runner refuses to execute that step. Reusing a step key with changed position or serialized input raises an identity error instead of silently accepting stale checkpoint data. Retries are bounded (default three, maximum five). Cancellation is cooperative and cannot interrupt an in-flight provider HTTP request. Retry/failure finalization rechecks cancellation inside an immediate transaction, preventing a cancelled task from being requeued. Terminal tasks are not reopened by late finalizers.
+The queue is a single-process SQLite worker. Offline demo report generation and artifact writing use persisted checkpoints; completed outputs are retained across startup recovery and exposed through `GET /api/tasks/{id}/steps`. Other workflows still restart from the beginning because model/tool rounds are not checkpointed. The dashboard now renders recorded step status, timestamps, errors, and stored outputs. Step claims use an immediate SQLite transaction and return `claimed=true` only to the execution that changed a pending/failed step to running. Each successful claim receives a fresh opaque token; completion and failure updates require that token, so a stale execution cannot finalize a step after it has been reclaimed. A duplicate caller receives `claimed=false`; the offline runner refuses to execute that step. Reusing a step key with changed position or serialized input raises an identity error instead of silently accepting stale checkpoint data. Retries are bounded (default three, maximum five). Cancellation is cooperative and cannot interrupt an in-flight provider HTTP request. Retry/failure finalization rechecks cancellation inside an immediate transaction, preventing a cancelled task from being requeued. Terminal tasks are not reopened by late finalizers.
 
 ## Verification
 
