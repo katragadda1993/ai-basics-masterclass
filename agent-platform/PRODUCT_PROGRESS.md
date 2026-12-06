@@ -21,6 +21,12 @@ Branch: `agent-platform/local-first-mvp`
 - [ ] Approval gates and settings/credential management
 - [ ] Browser and data-analysis workflows
 
+## Latest security hardening
+
+- [x] Validate model-produced tool calls against a strict tool-name allowlist, JSON-object requirement, exact argument fields, bounded strings and integer limits before dispatch.
+- [x] Exclude symbolic links from workspace file enumeration; direct reads still resolve paths and reject targets outside the workspace.
+- [x] Added regression tests for unknown tools, malformed argument types, extra fields, boolean-as-integer limits, oversized search strings and external symlink escape.
+
 ## Design checks considered this session
 
 1. Fresh install / first-run: demo path must run without model downloads or external credentials; smoke script exercises this vertical slice.
