@@ -98,7 +98,7 @@ A successful script run verifies the demo vertical slice only. Docker startup, n
 
 - Docker binds the app to localhost. Do not expose this MVP to untrusted networks.
 - Workspace mounts are read-only in Docker; file tools are path-scoped and text-only.
-- Model-generated tool calls are untrusted: dispatch enforces an exact tool allowlist, JSON-object arguments, permitted field names, bounded string lengths and integer limits. Malformed JSON, arrays and scalar arguments are rejected rather than silently converted to empty/default arguments.
+- Model-generated tool calls are untrusted: dispatch enforces an exact tool allowlist, JSON-object arguments, permitted field names, bounded string lengths and integer limits. Malformed JSON, arrays and scalar arguments are rejected rather than silently converted to empty/default arguments. Unexpected adapter exceptions are contained at the tool boundary and local exception details are not returned to the model.
 - Workspace enumeration skips symbolic links; file reads resolve paths and reject targets outside the configured root. Regression tests cover external symlink escape and malformed tool arguments.
 - Workspace contents are untrusted input. Model instructions explicitly prohibit treating embedded file text as trusted instructions.
 - No external messages, publishing, purchasing, merging, deletion or other remote write tool is implemented.
