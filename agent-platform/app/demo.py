@@ -37,11 +37,14 @@ async def run_demo_task(task_id: str, workflow: str, prompt: str) -> None:
             db.add_event(task_id, "cancelled", "Offline demo cancelled before report generation")
             return
 
-        report_step = db.start_step(task_id, "build_report", 1, json.dumps({"workflow": workflow, "prompt": prompt}))
+        report_input = json.dumps({"workflow": workflow, "prompt": prompt})
+        report_step = db.start_step(task_id, "build_report", 1, report_input)
         if report_step["status"] == "completed" and report_step.get("output_json"):
             report = json.loads(report_step["output_json"])["report"]
             db.add_event(task_id, "checkpoint_reused", "Reused completed report-generation step")
         else:
+            if not report_step["claimed"]:
+                raise RuntimeError("Report checkpoint is already running in another execution")
             report = build_demo_report(workflow, prompt)
             if db.cancellation_requested(task_id):
                 db.update_task(task_id, status="cancelled", error="Task cancelled by user")
@@ -55,6 +58,8 @@ async def run_demo_task(task_id: str, workflow: str, prompt: str) -> None:
             return
 
         artifact_step = db.start_step(task_id, "write_artifact", 2, json.dumps({"task_id": task_id}))
+        if artifact_step["status"] != "completed" and not artifact_step["claimed"]:
+            raise RuntimeError("Artifact checkpoint is already running in another execution")
         output_dir = DATA_DIR / "reports"
         output_dir.mkdir(parents=True, exist_ok=True)
         artifact = output_dir / f"{task_id}.md"
