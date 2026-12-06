@@ -38,20 +38,13 @@ def init_db() -> None:
             status TEXT NOT NULL, model TEXT NOT NULL, result TEXT,
             artifact_path TEXT, error TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL
         );
-
         CREATE TABLE IF NOT EXISTS workflow_steps (
             task_id TEXT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
-            step_key TEXT NOT NULL,
-            position INTEGER NOT NULL,
+            step_key TEXT NOT NULL, position INTEGER NOT NULL,
             status TEXT NOT NULL CHECK(status IN ('pending','running','completed','failed')),
-            input_json TEXT,
-            output_json TEXT,
-            error TEXT,
-            started_at TEXT,
-            completed_at TEXT,
-            updated_at TEXT NOT NULL,
-            PRIMARY KEY(task_id, step_key),
-            UNIQUE(task_id, position)
+            input_json TEXT, output_json TEXT, error TEXT, started_at TEXT,
+            completed_at TEXT, updated_at TEXT NOT NULL,
+            PRIMARY KEY(task_id, step_key), UNIQUE(task_id, position)
         );
         CREATE INDEX IF NOT EXISTS idx_workflow_steps_task ON workflow_steps(task_id, position);
         CREATE TABLE IF NOT EXISTS events (
@@ -63,37 +56,59 @@ def init_db() -> None:
         CREATE INDEX IF NOT EXISTS idx_events_task ON events(task_id, id);
         """)
         columns = {row["name"] for row in db.execute("PRAGMA table_info(tasks)")}
-        if "idempotency_key" not in columns:
-            db.execute("ALTER TABLE tasks ADD COLUMN idempotency_key TEXT")
-        if "request_hash" not in columns:
-            db.execute("ALTER TABLE tasks ADD COLUMN request_hash TEXT")
-        if "attempts" not in columns:
-            db.execute("ALTER TABLE tasks ADD COLUMN attempts INTEGER NOT NULL DEFAULT 0")
-        if "cancel_requested" not in columns:
-            db.execute("ALTER TABLE tasks ADD COLUMN cancel_requested INTEGER NOT NULL DEFAULT 0")
+        for name, declaration in (
+            ("idempotency_key", "TEXT"),
+            ("request_hash", "TEXT"),
+            ("attempts", "INTEGER NOT NULL DEFAULT 0"),
+            ("cancel_requested", "INTEGER NOT NULL DEFAULT 0"),
+        ):
+            if name not in columns:
+                db.execute(f"ALTER TABLE tasks ADD COLUMN {name} {declaration}")
         db.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_tasks_idempotency ON tasks(idempotency_key) WHERE idempotency_key IS NOT NULL")
         db.execute("CREATE INDEX IF NOT EXISTS idx_tasks_queue ON tasks(status,created_at)")
 
 
-
 def start_step(task_id: str, step_key: str, position: int, input_json: str | None = None) -> dict[str, Any]:
-    """Create or claim a workflow step; completed steps are never reopened."""
+    """Atomically claim a step; return claimed=False if another run owns it or it is complete.
+
+    A step's position and input are immutable across retries. This prevents a changed
+    task payload from silently reusing an old checkpoint.
+    """
     now = utc_now()
     with connect() as db:
-        db.execute("INSERT OR IGNORE INTO workflow_steps(task_id,step_key,position,status,input_json,updated_at) VALUES(?,?,?,'pending',?,?)",
-                   (task_id, step_key, position, input_json, now))
-        db.execute("UPDATE workflow_steps SET status='running', started_at=COALESCE(started_at,?), updated_at=? WHERE task_id=? AND step_key=? AND status IN ('pending','failed')",
-                   (now, now, task_id, step_key))
-        row = db.execute("SELECT * FROM workflow_steps WHERE task_id=? AND step_key=?", (task_id, step_key)).fetchone()
-        return dict(row)
+        db.execute("BEGIN IMMEDIATE")
+        db.execute(
+            "INSERT OR IGNORE INTO workflow_steps(task_id,step_key,position,status,input_json,updated_at) VALUES(?,?,?,'pending',?,?)",
+            (task_id, step_key, position, input_json, now),
+        )
+        row = db.execute(
+            "SELECT * FROM workflow_steps WHERE task_id=? AND step_key=?", (task_id, step_key)
+        ).fetchone()
+        if row is None:
+            raise KeyError(f"Unknown task: {task_id}")
+        if row["position"] != position or row["input_json"] != input_json:
+            raise ValueError(f"Checkpoint identity mismatch for step '{step_key}'")
+        claimed = db.execute(
+            "UPDATE workflow_steps SET status='running',started_at=COALESCE(started_at,?),updated_at=? "
+            "WHERE task_id=? AND step_key=? AND status IN ('pending','failed')",
+            (now, now, task_id, step_key),
+        ).rowcount == 1
+        result = dict(db.execute(
+            "SELECT * FROM workflow_steps WHERE task_id=? AND step_key=?", (task_id, step_key)
+        ).fetchone())
+        result["claimed"] = claimed
+        return result
 
 
 def complete_step(task_id: str, step_key: str, output_json: str) -> bool:
-    """Persist output exactly once; return false if the step is already terminal."""
+    """Persist output exactly once; return false unless this step is currently running."""
     now = utc_now()
     with connect() as db:
-        changed = db.execute("UPDATE workflow_steps SET status='completed',output_json=?,error=NULL,completed_at=?,updated_at=? WHERE task_id=? AND step_key=? AND status='running'",
-                             (output_json, now, now, task_id, step_key)).rowcount
+        changed = db.execute(
+            "UPDATE workflow_steps SET status='completed',output_json=?,error=NULL,completed_at=?,updated_at=? "
+            "WHERE task_id=? AND step_key=? AND status='running'",
+            (output_json, now, now, task_id, step_key),
+        ).rowcount
         if changed:
             db.execute("INSERT INTO events(task_id,event_type,detail,created_at) VALUES(?,?,?,?)",
                        (task_id, "step_completed", step_key, now))
@@ -103,22 +118,27 @@ def complete_step(task_id: str, step_key: str, output_json: str) -> bool:
 def fail_step(task_id: str, step_key: str, error: str) -> bool:
     now = utc_now()
     with connect() as db:
-        changed = db.execute("UPDATE workflow_steps SET status='failed',error=?,updated_at=? WHERE task_id=? AND step_key=? AND status='running'",
-                             (error[:2000], now, task_id, step_key)).rowcount
+        changed = db.execute(
+            "UPDATE workflow_steps SET status='failed',error=?,updated_at=? WHERE task_id=? AND step_key=? AND status='running'",
+            (error[:2000], now, task_id, step_key),
+        ).rowcount
         return changed == 1
 
 
 def list_steps(task_id: str) -> list[dict[str, Any]]:
     with connect() as db:
-        return [dict(row) for row in db.execute("SELECT * FROM workflow_steps WHERE task_id=? ORDER BY position", (task_id,)).fetchall()]
+        return [dict(row) for row in db.execute(
+            "SELECT * FROM workflow_steps WHERE task_id=? ORDER BY position", (task_id,)
+        ).fetchall()]
 
 
 def reset_interrupted_steps(task_id: str) -> int:
-    """Return in-flight steps to pending; completed outputs remain available for resume."""
     now = utc_now()
     with connect() as db:
-        return db.execute("UPDATE workflow_steps SET status='pending',updated_at=? WHERE task_id=? AND status='running'",
-                          (now, task_id)).rowcount
+        return db.execute(
+            "UPDATE workflow_steps SET status='pending',updated_at=? WHERE task_id=? AND status='running'",
+            (now, task_id),
+        ).rowcount
 
 
 def add_event(task_id: str, event_type: str, detail: str) -> None:
@@ -167,12 +187,12 @@ def get_task(task_id: str) -> dict[str, Any] | None:
 
 def list_tasks(limit: int = 50) -> list[dict[str, Any]]:
     with connect() as db:
-        rows = db.execute("SELECT * FROM tasks ORDER BY created_at DESC LIMIT ?", (limit,)).fetchall()
-        return [dict(row) for row in rows]
+        return [dict(row) for row in db.execute(
+            "SELECT * FROM tasks ORDER BY created_at DESC LIMIT ?", (limit,)
+        ).fetchall()]
 
- 
+
 def recover_interrupted_tasks(max_attempts: int = 3) -> int:
-    """Recover interrupted tasks without reviving cancellations or exhausted jobs."""
     now = utc_now()
     with connect() as db:
         rows = db.execute("SELECT id, attempts, cancel_requested FROM tasks WHERE status='running'").fetchall()
@@ -194,13 +214,16 @@ def recover_interrupted_tasks(max_attempts: int = 3) -> int:
 
 
 def claim_next_task(max_attempts: int = 3) -> dict[str, Any] | None:
-    """Atomically claim one queued task using an immediate SQLite transaction."""
     with connect() as db:
         db.execute("BEGIN IMMEDIATE")
-        row = db.execute("SELECT * FROM tasks WHERE status='queued' AND attempts < ? ORDER BY created_at LIMIT 1", (max_attempts,)).fetchone()
+        row = db.execute("SELECT * FROM tasks WHERE status='queued' AND attempts < ? ORDER BY created_at LIMIT ?",
+                         (max_attempts, 1)).fetchone()
         if row is None:
             return None
-        changed = db.execute("UPDATE tasks SET status='running', attempts=attempts+1, updated_at=? WHERE id=? AND status='queued'", (utc_now(), row["id"])).rowcount
+        changed = db.execute(
+            "UPDATE tasks SET status='running', attempts=attempts+1, updated_at=? WHERE id=? AND status='queued'",
+            (utc_now(), row["id"]),
+        ).rowcount
         if changed != 1:
             return None
         task = dict(row)
@@ -209,35 +232,27 @@ def claim_next_task(max_attempts: int = 3) -> dict[str, Any] | None:
 
 
 def fail_or_retry(task_id: str, error: str, max_attempts: int = 3) -> None:
-    """Atomically apply cancellation precedence before retry/failure policy."""
     now = utc_now()
     with connect() as db:
         db.execute("BEGIN IMMEDIATE")
-        row = db.execute(
-            "SELECT attempts, cancel_requested, status FROM tasks WHERE id=?", (task_id,)
-        ).fetchone()
+        row = db.execute("SELECT attempts, cancel_requested, status FROM tasks WHERE id=?", (task_id,)).fetchone()
         if row is None or row["status"] != "running":
             return
         if row["cancel_requested"]:
-            status, event_type, detail = "cancelled", "cancelled", "Cancellation won race with retry/failure finalization"
-            stored_error = "Task cancelled by user"
+            status, event_type = "cancelled", "cancelled"
+            detail, stored_error = "Cancellation won race with retry/failure finalization", "Task cancelled by user"
         else:
             status = "queued" if row["attempts"] < max_attempts else "failed"
             event_type = "retry" if status == "queued" else "failed"
             detail = "Worker retry scheduled" if status == "queued" else "Retry limit reached: " + error[:500]
             stored_error = error[:2000]
-        db.execute(
-            "UPDATE tasks SET status=?, error=?, updated_at=? WHERE id=? AND status='running'",
-            (status, stored_error, now, task_id),
-        )
-        db.execute(
-            "INSERT INTO events(task_id,event_type,detail,created_at) VALUES(?,?,?,?)",
-            (task_id, event_type, detail, now),
-        )
+        db.execute("UPDATE tasks SET status=?, error=?, updated_at=? WHERE id=? AND status='running'",
+                   (status, stored_error, now, task_id))
+        db.execute("INSERT INTO events(task_id,event_type,detail,created_at) VALUES(?,?,?,?)",
+                   (task_id, event_type, detail, now))
 
 
 def request_cancel(task_id: str) -> str | None:
-    """Request cooperative cancellation; queued tasks are cancelled immediately."""
     with connect() as db:
         row = db.execute("SELECT status FROM tasks WHERE id=?", (task_id,)).fetchone()
         if row is None:
