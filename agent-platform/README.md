@@ -15,9 +15,9 @@ A small, runnable application for workspace research and document drafting. The 
 | Idempotent task submission | Implemented | Same key and payload reuse task |
 | Startup recovery and bounded retries | Implemented | Model-backed workflows restart from beginning |
 | Cooperative cancellation | Implemented | Between workflow/model operations |
-| Cancellation finalization after timeout/error | Implemented | Cancellation rechecked transactionally during retry/failure finalization |
 | Workflow step checkpoints | Partial | Offline demo resumes completed steps; model-backed workflow resume is not wired yet |
 | Exclusive checkpoint claims, immutable inputs and claim-token fencing | Implemented | SQLite serializes claims; completion/failure require the current opaque claim token |
+| Manual end-to-end offline smoke script | Implemented | Checks health, submission, terminal state, checkpoints, events and artifact download |
 | External research with cited sources | Planned | Current research is workspace-only |
 | Isolated software engineering and review | Planned | No code execution tool |
 | Browser automation, data analysis, email | Planned | No adapters exposed |
@@ -75,14 +75,24 @@ The offline path extracts excerpts deterministically. It does not generate synth
 - `POST /api/tasks/{id}/cancel` — cancel queued work or request cooperative cancellation
 - `GET /api/tasks/{id}/artifact` — download completed Markdown output
 
-## Tests
+## Tests and manual smoke check
+
+Unit tests use temporary SQLite databases and do not require a live model:
 
 ```bash
 pip install -r requirements.txt
 python -m unittest discover -s tests -v
 ```
 
-Tests use temporary SQLite databases and do not require a live model. Docker/model smoke tests must be performed separately.
+With the application running, execute the separate end-to-end offline path check:
+
+```bash
+python scripts/smoke_test.py
+```
+
+Optional environment variables: `PLATFORM_URL` (default `http://127.0.0.1:8000`), `SMOKE_TIMEOUT_SECONDS` (default 45), and `SMOKE_OUTPUT` (default writes a Markdown report in the current directory). The script submits a fresh offline-demo task and verifies its persisted checkpoints, completion event and downloadable report. It uses only Python's standard library and does not call a model or external service.
+
+A successful script run verifies the demo vertical slice only. Docker startup, native installation and model-backed inference must still be checked separately on the target machine. These checks are manual; this repository intentionally has no GitHub Actions CI workflow or required CI status checks.
 
 ## Safety and operational limits
 
@@ -104,6 +114,7 @@ Tests use temporary SQLite databases and do not require a live model. Docker/mod
 - Pull the default model with `docker compose exec ollama ollama pull qwen3:4b`.
 - Ensure text files are under `workspace/`; binary formats are ignored.
 - For native runs, confirm `OLLAMA_BASE_URL` points to the OpenAI-compatible `/v1` endpoint.
+- If the smoke script cannot connect, start the app first and verify `PLATFORM_URL`. If it times out, inspect `docker compose logs app` or the native server terminal.
 
 ## Architecture
 
