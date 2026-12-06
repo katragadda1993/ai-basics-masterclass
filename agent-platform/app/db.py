@@ -133,10 +133,13 @@ def fail_step(task_id: str, step_key: str, error: str, claim_token: str | None =
 
 def list_steps(task_id: str) -> list[dict[str, Any]]:
     with connect() as db:
-        return [dict(row) for row in db.execute(
+        steps = [dict(row) for row in db.execute(
             "SELECT * FROM workflow_steps WHERE task_id=? ORDER BY position", (task_id,)
         ).fetchall()]
-
+        # Claim tokens are execution capabilities; never expose them through inspection APIs.
+        for step in steps:
+            step.pop("claim_token", None)
+        return steps
 
 def reset_interrupted_steps(task_id: str) -> int:
     now = utc_now()
