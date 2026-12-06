@@ -41,3 +41,8 @@ Alternatives: API-only unit tests are fast but do not prove routing/artifact dow
 ## Verification discipline
 
 No test suite or runtime smoke test was executed from this session because the repository is accessible through GitHub but no runnable local checkout/container was available. The new script is committed for a manual run. Do not label a feature complete until its success and failure paths are exercised. There are deliberately no GitHub Actions CI workflows or required CI checks.
+
+## Latest scheduled maintenance
+
+- [x] Corrected a literal escaped newline in the dashboard script that made the final JavaScript statement syntactically invalid. Verified the committed file now contains a real line break between the cancel handler and refresh-button binding.
+- [ ] Browser execution and UI smoke verification remain pending; GitHub file inspection is not a substitute for running the dashboard.
