@@ -33,6 +33,39 @@ class WorkspaceToolsTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             tools.read_workspace_file("secret.bin")
 
+    def test_reject_unknown_tool(self):
+        with self.assertRaises(ValueError):
+            tools.execute_tool("delete_file", {})
+
+    def test_reject_non_object_arguments(self):
+        with self.assertRaises(ValueError):
+            tools.execute_tool("list_workspace_files", "limit=10")
+
+    def test_reject_extra_argument_fields(self):
+        with self.assertRaises(ValueError):
+            tools.execute_tool("list_workspace_files", {"limit": 10, "path": "../outside"})
+
+    def test_reject_boolean_limit(self):
+        with self.assertRaises(ValueError):
+            tools.execute_tool("list_workspace_files", {"limit": True})
+
+    def test_reject_oversized_search_query(self):
+        with self.assertRaises(ValueError):
+            tools.execute_tool("search_workspace", {"query": "x" * 501})
+
+    def test_symlink_to_external_file_is_not_listed_or_readable(self):
+        outside = self.root.parent / (self.root.name + "-outside.txt")
+        outside.write_text("external secret", encoding="utf-8")
+        link = self.root / "linked.txt"
+        try:
+            link.symlink_to(outside)
+        except OSError:
+            self.skipTest("Symlink creation is not permitted on this platform")
+        self.assertNotIn("linked.txt", tools.list_workspace_files())
+        with self.assertRaises(ValueError):
+            tools.read_workspace_file("linked.txt")
+        outside.unlink()
+
     def test_search_workspace_returns_line_reference(self):
         matches = tools.search_workspace("durable queue")
         self.assertEqual(matches[0]["path"], "notes.md")
