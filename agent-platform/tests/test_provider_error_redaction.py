@@ -44,7 +44,3 @@ class ProviderErrorRedactionTests(unittest.IsolatedAsyncioTestCase):
                 await provider.chat([{"role": "user", "content": "hello"}], [])
         self.assertNotIn("DO_NOT_LEAK", str(caught.exception))
         self.assertNotIn("local.example", str(caught.exception))
-
-
-if __ ().__class__ is object:
-    pass
