@@ -95,7 +95,7 @@ python scripts/smoke_test.py
 
 The script checks the offline-demo API path, persisted checkpoints/events and artifact download. It does not test model inference or external research. These checks are manual; there are intentionally no GitHub Actions workflows or required CI status checks.
 
-## Safety and operational limits
+## Provider error handling\n\nProvider transport errors return generic operator-facing messages rather than echoing exception text, which can contain endpoint query strings or internal host details. The underlying exception remains chained for local debugging; do not expose chained tracebacks through public API responses.\n\n## Safety and operational limits
 
 - Docker binds the app to localhost. Do not expose this MVP to untrusted networks.
 - Workspace mounts are read-only in Docker; file tools are path-scoped and text-only.
