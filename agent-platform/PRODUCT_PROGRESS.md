@@ -38,7 +38,15 @@ Branch: `agent-platform/local-first-mvp`
 
 A host allowlist is a useful configuration guard but not a complete network sandbox. DNS rebinding and compromised local services require OS/container egress controls. A separate cloud adapter, credential vault and per-task egress approval are still planned. A deterministic endpoint policy was chosen over model-based routing because privacy enforcement must not depend on model behavior.
 
-## Provider error redaction\n\n- [x] Provider transport failures no longer echo raw HTTP client exception text into API-facing error messages.\n- [x] Added asynchronous regression tests for model-list and chat transport failures containing a sentinel query secret and internal hostname.\n- [ ] Runtime execution remains pending.\n\nThree cases considered: failed model discovery, failed inference, and endpoint URLs containing sensitive query values. Generic public errors reduce accidental disclosure; chained exceptions remain useful only in protected local logs.\n\n## Verification discipline
+## Provider error redaction
+
+- [x] Provider transport failures no longer echo raw HTTP client exception text into API-facing error messages.
+- [x] Added asynchronous regression tests for model-list and chat transport failures containing a sentinel query secret and internal hostname.
+- [ ] Runtime execution remains pending.
+
+Three cases considered: failed model discovery, failed inference, and endpoint URLs containing sensitive query values. Generic public errors reduce accidental disclosure; chained exceptions remain useful only in protected local logs.
+
+## Verification discipline
 
 Repository files and commits are verified through GitHub. Unit tests, Docker startup, browser execution, model inference and offline end-to-end smoke tests have not been run in this session because no runnable local checkout/runtime was available. The new tests are committed for manual execution. There are deliberately no GitHub Actions workflows or required CI status checks.
 
