@@ -28,6 +28,7 @@ Branch: `agent-platform/local-first-mvp`
 - [x] Added regression tests for unknown tools, malformed argument types, extra fields, boolean-as-integer limits, oversized search strings and external symlink escape.
 - [x] Reject malformed model tool-call JSON and non-object decoded values; never coerce malformed payloads to `{}` and accidentally invoke a default operation.
 - [x] Added focused parser tests for malformed JSON, arrays, scalars, missing arguments and valid objects.
+- [x] Contain unexpected adapter exceptions at the tool boundary; do not expose local exception details or filesystem paths back to the model.
 
 ## Design checks considered this session
 
