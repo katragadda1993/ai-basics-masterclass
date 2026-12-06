@@ -33,8 +33,8 @@ class CheckpointRecoveryTests(unittest.IsolatedAsyncioTestCase):
         db.claim_next_task(3)
 
         report = "# Persisted report\n\nThis output must be reused."
-        db.start_step(task_id, "build_report", 1, json.dumps({"workflow": "workspace_research", "prompt": prompt}))
-        db.complete_step(task_id, "build_report", json.dumps({"report": report}))
+        report_claim = db.start_step(task_id, "build_report", 1, json.dumps({"workflow": "workspace_research", "prompt": prompt}))
+        db.complete_step(task_id, "build_report", json.dumps({"report": report}), report_claim["claim_token"])
         db.start_step(task_id, "write_artifact", 2, json.dumps({"task_id": task_id}))
 
         self.assertEqual(db.recover_interrupted_tasks(3), 1)
@@ -54,11 +54,11 @@ class CheckpointRecoveryTests(unittest.IsolatedAsyncioTestCase):
 
     def test_completed_checkpoint_is_not_reopened(self):
         db.create_task("step-once", "workspace_research", "A sufficiently long request.", "offline-demo")
-        db.start_step("step-once", "first", 1)
-        self.assertTrue(db.complete_step("step-once", "first", '{"ok":true}'))
+        claim = db.start_step("step-once", "first", 1)
+        self.assertTrue(db.complete_step("step-once", "first", '{"ok":true}', claim["claim_token"]))
         step = db.start_step("step-once", "first", 1)
         self.assertEqual(step["status"], "completed")
-        self.assertFalse(db.complete_step("step-once", "first", '{"ok":false}'))
+        self.assertFalse(db.complete_step("step-once", "first", '{"ok":false}', claim["claim_token"]))
         self.assertEqual(json.loads(db.list_steps("step-once")[0]["output_json"]), {"ok": True})
 
 
