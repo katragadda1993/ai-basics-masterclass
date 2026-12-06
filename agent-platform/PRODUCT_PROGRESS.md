@@ -41,3 +41,12 @@ A host allowlist is a useful configuration guard but not a complete network sand
 ## Provider error redaction\n\n- [x] Provider transport failures no longer echo raw HTTP client exception text into API-facing error messages.\n- [x] Added asynchronous regression tests for model-list and chat transport failures containing a sentinel query secret and internal hostname.\n- [ ] Runtime execution remains pending.\n\nThree cases considered: failed model discovery, failed inference, and endpoint URLs containing sensitive query values. Generic public errors reduce accidental disclosure; chained exceptions remain useful only in protected local logs.\n\n## Verification discipline
 
 Repository files and commits are verified through GitHub. Unit tests, Docker startup, browser execution, model inference and offline end-to-end smoke tests have not been run in this session because no runnable local checkout/runtime was available. The new tests are committed for manual execution. There are deliberately no GitHub Actions workflows or required CI status checks.
+
+
+## API-visible workflow failure redaction
+
+- [x] Failed workflow records and SSE events now use a generic public error instead of persisting raw exception text.
+- [x] Added a regression test with a sentinel secret and internal hostname in the simulated exception.
+- [ ] Runtime execution remains pending.
+
+Three cases considered: endpoint credentials in transport exceptions, local filesystem paths in tool failures, and untrusted content accidentally included in exception messages. Since task detail and event APIs expose persisted strings, redaction must happen before database writes—not only at the HTTP response layer. Protected server-side diagnostic logging is still needed for actionable debugging; it is not yet implemented.
