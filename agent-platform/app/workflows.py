@@ -111,6 +111,10 @@ async def run_task(task_id: str, workflow: str, prompt: str, model: str) -> None
     except WorkflowCancelled as exc:
         db.update_task(task_id, status="cancelled", error=str(exc))
         db.add_event(task_id, "cancelled", str(exc))
-    except Exception as exc:
-        db.update_task(task_id, status="failed", error=str(exc))
-        db.add_event(task_id, "failed", str(exc))
+    except Exception:
+        # Task records and event streams are API-visible. Never persist raw
+        # exception text here: it can contain endpoint URLs, local paths,
+        # credentials, or excerpts from untrusted tool output.
+        public_error = "Workflow failed. Inspect protected local server logs for details."
+        db.update_task(task_id, status="failed", error=public_error)
+        db.add_event(task_id, "failed", public_error)
