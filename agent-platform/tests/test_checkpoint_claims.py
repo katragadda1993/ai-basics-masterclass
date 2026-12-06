@@ -42,10 +42,11 @@ class CheckpointClaimTests(unittest.TestCase):
             db.start_step("claim-task", "collect", 2, '{"scope":"workspace"}')
 
     def test_failed_step_can_be_reclaimed_but_completed_step_cannot(self):
-        db.start_step("claim-task", "collect", 1, '{"scope":"workspace"}')
+        first = db.start_step("claim-task", "collect", 1, '{"scope":"workspace"}')
         self.assertTrue(db.fail_step("claim-task", "collect", "transient", first["claim_token"]))
         retry = db.start_step("claim-task", "collect", 1, '{"scope":"workspace"}')
         self.assertTrue(retry["claimed"])
+        self.assertFalse(db.fail_step("claim-task", "collect", "stale failure", first["claim_token"]))
         self.assertTrue(db.complete_step("claim-task", "collect", '{"count":2}', retry["claim_token"]))
         completed = db.start_step("claim-task", "collect", 1, '{"scope":"workspace"}')
         self.assertFalse(completed["claimed"])
