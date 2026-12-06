@@ -50,3 +50,12 @@ Repository files and commits are verified through GitHub. Unit tests, Docker sta
 - [ ] Runtime execution remains pending.
 
 Three cases considered: endpoint credentials in transport exceptions, local filesystem paths in tool failures, and untrusted content accidentally included in exception messages. Since task detail and event APIs expose persisted strings, redaction must happen before database writes—not only at the HTTP response layer. Protected server-side diagnostic logging is still needed for actionable debugging; it is not yet implemented.
+
+## Retry and offline-demo error redaction
+
+- [x] Worker retry finalization stores a generic public error rather than caller-supplied exception text.
+- [x] Offline demo failures no longer persist raw exception messages in task records, events, or failed checkpoint metadata.
+- [x] Added regression tests for retry persistence and offline-demo task/event redaction.
+- [ ] Runtime execution remains pending.
+
+Three failure paths considered: a model transport error reaching retry finalization, an offline workspace read/write error reaching demo finalization, and an exception containing an endpoint secret or local hostname. The database is the trust boundary because task history and event streams expose persisted values. Raw exception logging remains a separate protected-logging requirement; this patch intentionally favors privacy over diagnostic detail.
