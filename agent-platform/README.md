@@ -100,7 +100,7 @@ The script checks the offline-demo API path, persisted checkpoints/events and ar
 - Docker binds the app to localhost. Do not expose this MVP to untrusted networks.
 - Workspace mounts are read-only in Docker; file tools are path-scoped and text-only.
 - Model-generated tool calls are untrusted: dispatch enforces an exact tool allowlist, JSON-object arguments, permitted field names, bounded strings and integer limits.
-- Failed workflow records and progress events use a generic public error; raw exception text is not persisted to API-visible task history.
+- Failed workflow records and progress events use a generic public error; raw exception text is not persisted to API-visible task history.\n- Worker retry finalization and offline-demo failures also redact exception text before writing task records, events, or checkpoint error fields.
 - Workspace enumeration skips symbolic links; direct reads resolve paths and reject targets outside the workspace.
 - Workspace contents are untrusted input. Model instructions prohibit treating embedded file text as trusted instructions.
 - No external messages, publishing, purchasing, merging, deletion or other remote write tool is implemented.
