@@ -37,6 +37,20 @@ def _tool_message(call: dict[str, Any], content: str) -> dict[str, Any]:
     }
 
 
+def parse_tool_arguments(raw_args: Any) -> dict[str, Any]:
+    """Parse an untrusted model payload without converting malformed input to defaults."""
+    if isinstance(raw_args, str):
+        try:
+            parsed = json.loads(raw_args)
+        except (json.JSONDecodeError, TypeError) as exc:
+            raise ValueError("Tool arguments are not valid JSON") from exc
+    else:
+        parsed = raw_args
+    if not isinstance(parsed, dict):
+        raise ValueError("Tool arguments must decode to a JSON object")
+    return parsed
+
+
 async def run_task(task_id: str, workflow: str, prompt: str, model: str) -> None:
     db.update_task(task_id, status="running", model=model)
     db.add_event(task_id, "started", f"Workflow {workflow} started using {model}")
@@ -68,24 +82,18 @@ async def run_task(task_id: str, workflow: str, prompt: str, model: str) -> None
                     raise WorkflowCancelled("Task cancelled by user")
                 function = call.get("function") or {}
                 name = function.get("name", "")
-                raw_args = function.get("arguments") or {}
-                if isinstance(raw_args, str):
-                    try:
-                        arguments = json.loads(raw_args)
-                    except json.JSONDecodeError:
-                        arguments = {}
-                else:
-                    arguments = raw_args
+                raw_args = function.get("arguments")
                 # Tool arguments originate from the model and are untrusted.
-                # execute_tool enforces the capability allowlist and schema.
-                db.add_event(task_id, "tool_call", f"Executing {name}")
+                # Malformed JSON must never silently become an empty/default request.
+                db.add_event(task_id, "tool_call", f"Validating {name}")
                 try:
+                    arguments = parse_tool_arguments(raw_args)
                     result = execute_tool(name, arguments)
                     payload = json.dumps(result, ensure_ascii=False)
                     db.add_event(task_id, "tool_result", f"{name} completed")
-                except Exception as exc:
+                except (ValueError, TypeError, KeyError) as exc:
                     payload = json.dumps({"error": str(exc)})
-                    db.add_event(task_id, "tool_error", f"{name}: {exc}")
+                    db.add_event(task_id, "tool_error", f"{name}: rejected invalid request")
                 messages.append(_tool_message(call, payload))
         if not final_text:
             final_text = "The model did not return a final answer within the configured tool-call limit. Please try a narrower task or increase MAX_TOOL_ROUNDS."
