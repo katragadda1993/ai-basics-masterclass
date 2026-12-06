@@ -10,14 +10,13 @@ A small, runnable application for workspace research and document drafting. The 
 | Live progress event stream | Implemented | Task events, not token streaming |
 | Offline demo mode | Implemented | Deterministic evidence preview; no model/network |
 | Ollama/OpenAI-compatible local model | Implemented | Tool-call format required |
-| Scoped workspace file tools | Implemented | Read-only text files |
+| Local-only endpoint enforcement | Implemented | Blocks non-allowlisted hosts before requests |
+| Workspace-scoped file tools | Implemented | Read-only text files |
 | SQLite task/event queue | Implemented | Single process/worker |
 | Idempotent task submission | Implemented | Same key and payload reuse task |
 | Startup recovery and bounded retries | Implemented | Model-backed workflows restart from beginning |
 | Cooperative cancellation | Implemented | Between workflow/model operations |
 | Workflow step checkpoints | Partial | Offline demo resumes completed steps; model-backed workflow resume is not wired yet |
-| Exclusive checkpoint claims, immutable inputs and claim-token fencing | Implemented | SQLite serializes claims; completion/failure require the current opaque claim token |
-| Manual end-to-end offline smoke script | Implemented | Checks health, submission, terminal state, checkpoints, events and artifact download |
 | External research with cited sources | Planned | Current research is workspace-only |
 | Isolated software engineering and review | Planned | No code execution tool |
 | Browser automation, data analysis, email | Planned | No adapters exposed |
@@ -56,6 +55,12 @@ export OLLAMA_BASE_URL="http://127.0.0.1:11434/v1" OLLAMA_MODEL="qwen3:4b"
 uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
+## Privacy profiles
+
+The default `PRIVACY_PROFILE=local-only` fails closed: the configured model host must match `LOCAL_MODEL_HOST_ALLOWLIST` (default: `localhost,127.0.0.1,::1,ollama,host.docker.internal`). This supports native loopback and the Compose service name while blocking accidental public API endpoints before any prompt is sent. Do not add a public hostname to this allowlist if local-only privacy is required.
+
+A non-local profile disables this host restriction; it is an explicit operator choice, not an automatic fallback. The current application does not implement cloud-provider credential management, hybrid escalation or per-task data-egress approval. Keep the default local-only profile until those controls exist. Endpoint host allowlisting is a configuration guard, not a complete network sandbox; restrict outbound networking at the OS/container layer for stronger isolation.
+
 ## Example task
 
 Place text documents in `workspace/`, open the dashboard, choose **Workspace research**, enable **Offline demo**, and submit:
@@ -77,47 +82,32 @@ The offline path extracts excerpts deterministically. It does not generate synth
 
 ## Tests and manual smoke check
 
-Unit tests use temporary SQLite databases and do not require a live model:
-
 ```bash
 pip install -r requirements.txt
 python -m unittest discover -s tests -v
 ```
 
-With the application running, execute the separate end-to-end offline path check:
+With the application running:
 
 ```bash
 python scripts/smoke_test.py
 ```
 
-Optional environment variables: `PLATFORM_URL` (default `http://127.0.0.1:8000`), `SMOKE_TIMEOUT_SECONDS` (default 45), and `SMOKE_OUTPUT` (default writes a Markdown report in the current directory). The script submits a fresh offline-demo task and verifies its persisted checkpoints, completion event and downloadable report. It uses only Python's standard library and does not call a model or external service.
-
-A successful script run verifies the demo vertical slice only. Docker startup, native installation and model-backed inference must still be checked separately on the target machine. These checks are manual; this repository intentionally has no GitHub Actions CI workflow or required CI status checks.
+The script checks the offline-demo API path, persisted checkpoints/events and artifact download. It does not test model inference or external research. These checks are manual; there are intentionally no GitHub Actions workflows or required CI status checks.
 
 ## Safety and operational limits
 
 - Docker binds the app to localhost. Do not expose this MVP to untrusted networks.
 - Workspace mounts are read-only in Docker; file tools are path-scoped and text-only.
-- Model-generated tool calls are untrusted: dispatch enforces an exact tool allowlist, JSON-object arguments, permitted field names, bounded string lengths and integer limits. Malformed JSON, arrays and scalar arguments are rejected rather than silently converted to empty/default arguments. Unexpected adapter exceptions are contained at the tool boundary and local exception details are not returned to the model.
-- Workspace enumeration skips symbolic links; file reads resolve paths and reject targets outside the configured root. Regression tests cover external symlink escape and malformed tool arguments.
-- Workspace contents are untrusted input. Model instructions explicitly prohibit treating embedded file text as trusted instructions.
+- Model-generated tool calls are untrusted: dispatch enforces an exact tool allowlist, JSON-object arguments, permitted field names, bounded strings and integer limits.
+- Workspace enumeration skips symbolic links; direct reads resolve paths and reject targets outside the workspace.
+- Workspace contents are untrusted input. Model instructions prohibit treating embedded file text as trusted instructions.
 - No external messages, publishing, purchasing, merging, deletion or other remote write tool is implemented.
 - Authentication, TLS, multi-user authorization, encrypted credential storage and hardened process isolation are not implemented.
 - SQLite worker design is single-process. Do not run multiple replicas against the same database.
-- Startup recovery requeues interrupted tasks from the beginning for model-backed workflows. Offline demo checkpoints preserve completed report output and resume artifact generation.
-- A checkpoint claim returns an explicit ownership flag and an opaque per-claim token. A second execution cannot claim a step already marked running; completion/failure require the current token, and step identity (position and serialized input) cannot silently change on retry.
-- Retries are bounded (default three, maximum five); `TASK_TIMEOUT_SECONDS` defaults to 900 seconds.
-- Cancellation is cooperative. A provider request already in flight must return or time out. If cancellation is pending when an attempt times out or raises, the worker finalizes it as cancelled rather than retrying.
-- Local model mode uses the configured OpenAI-compatible endpoint. No cloud escalation is implemented.
-
-## Troubleshooting
-
-- Check `docker compose ps` and `docker compose logs ollama` if the model is unavailable.
-- Pull the default model with `docker compose exec ollama ollama pull qwen3:4b`.
-- Ensure text files are under `workspace/`; binary formats are ignored.
-- For native runs, confirm `OLLAMA_BASE_URL` points to the OpenAI-compatible `/v1` endpoint.
-- If the smoke script cannot connect, start the app first and verify `PLATFORM_URL`. If it times out, inspect `docker compose logs app` or the native server terminal.
+- Startup recovery requeues interrupted model-backed tasks from the beginning; offline demo checkpoints preserve completed output.
+- Retries are bounded; cancellation is cooperative and provider requests may run until timeout.
 
 ## Architecture
 
-FastAPI serves the UI/API, a compact provider adapter talks to an OpenAI-compatible local endpoint, deterministic Python tools enforce workspace scope, a SQLite worker handles bounded jobs, and Markdown files store reports. SQLite `BEGIN IMMEDIATE` makes task and step claims serializable for the supported single-process deployment. The stack avoids an orchestration framework until evaluations justify one.
+FastAPI serves the UI/API, a compact provider adapter talks to an OpenAI-compatible local endpoint, deterministic Python tools enforce workspace scope, a SQLite worker handles bounded jobs, and Markdown files store reports. No orchestration framework is added until evaluations justify it.
