@@ -67,3 +67,12 @@ Three cases considered: endpoint credentials in transport exceptions, local file
 - [ ] Runtime execution remains pending.
 
 Three failure paths considered: a model transport error reaching retry finalization, an offline workspace read/write error reaching demo finalization, and an exception containing an endpoint secret or local hostname. The database is the trust boundary because task history and event streams expose persisted values. Raw exception logging remains a separate protected-logging requirement; this patch intentionally favors privacy over diagnostic detail.
+
+
+## Retry finalization correctness fix
+
+- [x] Fixed an undefined-variable defect in `fail_or_retry`: the sanitized error value is now assigned directly before the task update.
+- [x] Extended regression coverage for both retry scheduling and terminal failure, asserting that exception URLs and sentinel secrets never enter task records or events.
+- [ ] Runtime execution remains pending in this repository-only session.
+
+The defect affected two paths: a transient failure scheduled for retry and a final failure after the attempt limit. Both now persist the same safe public message; detailed exception text is deliberately not stored. A worker-level regression should also verify that retry finalization itself cannot crash while handling an exception.
