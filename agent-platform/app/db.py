@@ -125,11 +125,11 @@ def fail_step(task_id: str, step_key: str, error: str, claim_token: str | None =
     now = utc_now()
     with connect() as db:
         changed = db.execute(
-            "UPDATE workflow_steps SET status='failed',error=?,updated_at=? WHERE task_id=? AND step_key=? AND status='running'",
-            (error[:2000], now, task_id, step_key),
+            "UPDATE workflow_steps SET status='failed',error=?,updated_at=? "
+            "WHERE task_id=? AND step_key=? AND status='running' AND claim_token=?",
+            (error[:2000], now, task_id, step_key, claim_token),
         ).rowcount
         return changed == 1
-
 
 def list_steps(task_id: str) -> list[dict[str, Any]]:
     with connect() as db:
