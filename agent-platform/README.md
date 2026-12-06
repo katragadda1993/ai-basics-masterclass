@@ -6,17 +6,18 @@ A small, runnable application for workspace research and document drafting. The 
 
 | Capability | Status | Boundary |
 |---|---|---|
-| Browser dashboard, task submission, history and results | Implemented | Two workflows |
+| Browser dashboard, task submission, history, results and step timeline | Implemented | Two workflows; timeline shows persisted steps |
 | Live progress event stream | Implemented | Task events, not token streaming |
 | Offline demo mode | Implemented | Deterministic evidence preview; no model/network |
 | Ollama/OpenAI-compatible local model | Implemented | Tool-call format required |
 | Scoped workspace file tools | Implemented | Read-only text files |
 | SQLite task/event queue | Implemented | Single process/worker |
 | Idempotent task submission | Implemented | Same key and payload reuse task |
-| Startup recovery and bounded retries | Implemented | Restarts work from beginning |
+| Startup recovery and bounded retries | Implemented | Model-backed workflows restart from beginning |
 | Cooperative cancellation | Implemented | Between workflow/model operations |
-| Cancellation finalization after timeout/error | Implemented | Cancellation is rechecked transactionally during retry/failure finalization |
-| Workflow step checkpoints | Partial | Offline demo resumes completed steps; model-backed workflow resume is not wired yet; dashboard displays persisted step records |
+| Cancellation finalization after timeout/error | Implemented | Cancellation rechecked transactionally during retry/failure finalization |
+| Workflow step checkpoints | Partial | Offline demo resumes completed steps; model-backed workflow resume is not wired yet |
+| Exclusive checkpoint claims and immutable step inputs | Implemented | SQLite serializes claims; conflicting input/position reuse is rejected |
 | External research with cited sources | Planned | Current research is workspace-only |
 | Isolated software engineering and review | Planned | No code execution tool |
 | Browser automation, data analysis, email | Planned | No adapters exposed |
@@ -91,7 +92,8 @@ Tests use temporary SQLite databases and do not require a live model. Docker/mod
 - No external messages, publishing, purchasing, merging, deletion or other remote write tool is implemented.
 - Authentication, TLS, multi-user authorization, encrypted credential storage and hardened process isolation are not implemented.
 - SQLite worker design is single-process. Do not run multiple replicas against the same database.
-- Startup recovery requeues interrupted tasks from the beginning. Step checkpoints are not yet implemented.
+- Startup recovery requeues interrupted tasks from the beginning for model-backed workflows. Offline demo checkpoints preserve completed report output and resume artifact generation.
+- A checkpoint claim returns an explicit ownership flag. A second execution cannot claim a step already marked running; step identity (position and serialized input) cannot silently change on retry.
 - Retries are bounded (default three, maximum five); `TASK_TIMEOUT_SECONDS` defaults to 900 seconds.
 - Cancellation is cooperative. A provider request already in flight must return or time out. If cancellation is pending when an attempt times out or raises, the worker finalizes it as cancelled rather than retrying.
 - Local model mode uses the configured OpenAI-compatible endpoint. No cloud escalation is implemented.
@@ -105,4 +107,4 @@ Tests use temporary SQLite databases and do not require a live model. Docker/mod
 
 ## Architecture
 
-FastAPI serves the UI/API, a compact provider adapter talks to an OpenAI-compatible local endpoint, deterministic Python tools enforce workspace scope, a SQLite worker handles bounded jobs, and Markdown files store reports. The stack avoids an orchestration framework until evaluations justify one.
+FastAPI serves the UI/API, a compact provider adapter talks to an OpenAI-compatible local endpoint, deterministic Python tools enforce workspace scope, a SQLite worker handles bounded jobs, and Markdown files store reports. SQLite `BEGIN IMMEDIATE` makes task and step claims serializable for the supported single-process deployment. The stack avoids an orchestration framework until evaluations justify one.
