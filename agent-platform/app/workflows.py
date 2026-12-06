@@ -76,6 +76,8 @@ async def run_task(task_id: str, workflow: str, prompt: str, model: str) -> None
                         arguments = {}
                 else:
                     arguments = raw_args
+                # Tool arguments originate from the model and are untrusted.
+                # execute_tool enforces the capability allowlist and schema.
                 db.add_event(task_id, "tool_call", f"Executing {name}")
                 try:
                     result = execute_tool(name, arguments)
