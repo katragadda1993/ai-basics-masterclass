@@ -30,6 +30,8 @@ class CheckpointClaimTests(unittest.TestCase):
         self.assertTrue(first["claimed"])
         self.assertEqual(first["status"], "running")
         self.assertFalse(second["claimed"])
+        self.assertIsNone(second["claim_token"])
+        self.assertFalse(db.complete_step("claim-task", "collect", '{"forged":true}', "not-the-owner"))
         self.assertEqual(second["status"], "running")
 
     def test_checkpoint_identity_cannot_change_on_retry(self):
@@ -41,10 +43,10 @@ class CheckpointClaimTests(unittest.TestCase):
 
     def test_failed_step_can_be_reclaimed_but_completed_step_cannot(self):
         db.start_step("claim-task", "collect", 1, '{"scope":"workspace"}')
-        self.assertTrue(db.fail_step("claim-task", "collect", "transient"))
+        self.assertTrue(db.fail_step("claim-task", "collect", "transient", first["claim_token"]))
         retry = db.start_step("claim-task", "collect", 1, '{"scope":"workspace"}')
         self.assertTrue(retry["claimed"])
-        self.assertTrue(db.complete_step("claim-task", "collect", '{"count":2}'))
+        self.assertTrue(db.complete_step("claim-task", "collect", '{"count":2}', retry["claim_token"]))
         completed = db.start_step("claim-task", "collect", 1, '{"scope":"workspace"}')
         self.assertFalse(completed["claimed"])
         self.assertEqual(completed["status"], "completed")
