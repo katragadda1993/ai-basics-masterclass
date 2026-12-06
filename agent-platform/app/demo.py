@@ -81,6 +81,7 @@ async def run_demo_task(task_id: str, workflow: str, prompt: str) -> None:
         active_step = locals().get("artifact_step") or locals().get("report_step")
         if active_step and active_step.get("claimed"):
             step_key = "write_artifact" if "artifact_step" in locals() and active_step is locals().get("artifact_step") else "build_report"
-            db.fail_step(task_id, step_key, str(exc), active_step.get("claim_token"))
-        db.update_task(task_id, status="failed", error=str(exc))
-        db.add_event(task_id, "failed", str(exc))
+            db.fail_step(task_id, step_key, "Offline workflow step failed", active_step.get("claim_token"))
+        public_error = "Offline workflow failed. Inspect protected local server logs for details."
+        db.update_task(task_id, status="failed", error=public_error)
+        db.add_event(task_id, "failed", public_error)
