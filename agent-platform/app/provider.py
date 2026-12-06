@@ -55,7 +55,7 @@ class OpenAICompatibleLocalProvider:
                 payload = response.json()
             return [item.get("id", "") for item in payload.get("data", []) if item.get("id")]
         except (httpx.HTTPError, ValueError) as exc:
-            raise ModelProviderError(f"Cannot reach configured model endpoint: {exc}") from exc
+            raise ModelProviderError("Cannot reach configured model endpoint; check its address and service status.") from exc
 
     async def chat(self, messages: list[dict[str, Any]], tools: list[dict[str, Any]]) -> dict[str, Any]:
         body: dict[str, Any] = {
@@ -82,4 +82,4 @@ class OpenAICompatibleLocalProvider:
         except httpx.HTTPStatusError as exc:
             raise ModelProviderError(f"Model endpoint returned HTTP {exc.response.status_code}") from exc
         except (httpx.HTTPError, ValueError) as exc:
-            raise ModelProviderError(f"Model request failed: {exc}") from exc
+            raise ModelProviderError("Model request failed due to a transport or response-format error.") from exc
