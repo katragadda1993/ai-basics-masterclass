@@ -33,6 +33,7 @@ class CheckpointClaimTests(unittest.TestCase):
         self.assertIsNone(second["claim_token"])
         self.assertFalse(db.complete_step("claim-task", "collect", '{"forged":true}', "not-the-owner"))
         self.assertEqual(second["status"], "running")
+        self.assertNotIn("claim_token", db.list_steps("claim-task")[0])
 
     def test_checkpoint_identity_cannot_change_on_retry(self):
         db.start_step("claim-task", "collect", 1, '{"scope":"workspace"}')
