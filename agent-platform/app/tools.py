@@ -29,7 +29,8 @@ def _eligible(path: Path) -> bool:
     except ValueError:
         return False
     return (
-        path.is_file()
+        not path.is_symlink()
+        and path.is_file()
         and path.suffix.lower() in ALLOWED_SUFFIXES
         and not any(part in IGNORED_PARTS or part.startswith(".") for part in relative_parts)
     )
@@ -81,7 +82,36 @@ def search_workspace(query: str, limit: int = 30) -> list[dict[str, Any]]:
     return matches
 
 
+def validate_tool_arguments(name: str, arguments: Any) -> dict[str, Any]:
+    """Reject malformed model arguments before dispatching a workspace capability."""
+    if name not in {"list_workspace_files", "read_workspace_file", "search_workspace"}:
+        raise ValueError(f"Tool is not allowed: {name}")
+    if not isinstance(arguments, dict):
+        raise ValueError("Tool arguments must be a JSON object")
+    allowed = {
+        "list_workspace_files": {"limit"},
+        "read_workspace_file": {"path"},
+        "search_workspace": {"query", "limit"},
+    }[name]
+    if set(arguments) - allowed:
+        raise ValueError("Tool arguments contain unsupported fields")
+    if name == "read_workspace_file":
+        path = arguments.get("path")
+        if not isinstance(path, str) or not path or len(path) > 512:
+            raise ValueError("path must be a non-empty string of at most 512 characters")
+    if name == "search_workspace":
+        query = arguments.get("query")
+        if not isinstance(query, str) or not query.strip() or len(query) > 500:
+            raise ValueError("query must be a non-empty string of at most 500 characters")
+    if "limit" in arguments:
+        limit = arguments["limit"]
+        if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 200:
+            raise ValueError("limit must be an integer between 1 and 200")
+    return arguments
+
+
 def execute_tool(name: str, arguments: dict[str, Any]) -> Any:
+    arguments = validate_tool_arguments(name, arguments)
     if name == "list_workspace_files":
         return {"files": list_workspace_files(int(arguments.get("limit", 100)))}
     if name == "read_workspace_file":
