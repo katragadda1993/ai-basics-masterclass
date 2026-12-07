@@ -111,7 +111,6 @@ async def run_task(task_id: str, workflow: str, prompt: str, model: str) -> None
     ]
     final_text = ""
     fetched_sources: list[dict[str, Any]] = []
-    executed_tool_calls = 0
     try:
         for round_number in range(MAX_TOOL_ROUNDS + 1):
             if db.cancellation_requested(task_id):
@@ -119,8 +118,11 @@ async def run_task(task_id: str, workflow: str, prompt: str, model: str) -> None
             db.add_event(task_id, "model_request", f"Calling local model (tool round {round_number})")
             message = await provider.chat(messages, TOOL_SPECS if round_number < MAX_TOOL_ROUNDS else [])
             content = message.get("content") or ""
-            calls = validate_tool_call_budget(executed_tool_calls, message.get("tool_calls") or [])
-            executed_tool_calls += len(calls)
+            calls = validate_tool_call_batch(message.get("tool_calls") or [])
+            if calls:
+                # Persist before dispatch. Reservations survive retries/restarts,
+                # so replay cannot reset the aggregate task budget.
+                db.reserve_tool_call_budget(task_id, len(calls), MAX_TOOL_CALLS_PER_TASK)
             if not calls:
                 final_text = content.strip()
                 break
