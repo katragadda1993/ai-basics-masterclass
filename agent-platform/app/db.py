@@ -1,3 +1,5 @@
+import hashlib
+import json
 import os
 import sqlite3
 import uuid
@@ -55,6 +57,7 @@ def init_db() -> None:
             round_number INTEGER NOT NULL,
             call_index INTEGER NOT NULL,
             provider_call_id TEXT,
+            arguments_sha256 TEXT NOT NULL DEFAULT '',
             status TEXT NOT NULL CHECK(status IN ('reserved','started','succeeded','failed','interrupted')),
             created_at TEXT NOT NULL,
             started_at TEXT,
@@ -85,6 +88,9 @@ def init_db() -> None:
         ):
             if name not in columns:
                 db.execute(f"ALTER TABLE tasks ADD COLUMN {name} {declaration}")
+        execution_columns = {row["name"] for row in db.execute("PRAGMA table_info(tool_executions)")}
+        if "arguments_sha256" not in execution_columns:
+            db.execute("ALTER TABLE tool_executions ADD COLUMN arguments_sha256 TEXT NOT NULL DEFAULT ''")
         db.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_tasks_idempotency ON tasks(idempotency_key) WHERE idempotency_key IS NOT NULL")
         db.execute("CREATE INDEX IF NOT EXISTS idx_tasks_queue ON tasks(status,created_at)")
 
@@ -322,12 +328,18 @@ def reserve_tool_executions(task_id: str, calls: list[dict[str, Any]], round_num
             name = function.get("name") if isinstance(function, dict) else None
             if not isinstance(name, str) or not name:
                 raise ValueError("Tool call is missing a valid function name")
+            arguments = function.get("arguments")
+            if isinstance(arguments, str):
+                canonical_arguments = arguments
+            else:
+                canonical_arguments = json.dumps(arguments, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+            arguments_sha256 = hashlib.sha256(canonical_arguments.encode("utf-8")).hexdigest()
             existing = db.execute(
-                "SELECT execution_id,tool_name,status FROM tool_executions WHERE task_id=? AND round_number=? AND call_index=?",
+                "SELECT execution_id,tool_name,status,arguments_sha256 FROM tool_executions WHERE task_id=? AND round_number=? AND call_index=?",
                 (task_id, round_number, index),
             ).fetchone()
             if existing:
-                if existing["tool_name"] != name:
+                if existing["tool_name"] != name or existing["arguments_sha256"] != arguments_sha256:
                     raise ValueError("Tool execution identity mismatch")
                 if existing["status"] in ("succeeded", "started", "interrupted"):
                     raise ValueError("Tool execution already dispatched or completed")
@@ -336,9 +348,9 @@ def reserve_tool_executions(task_id: str, calls: list[dict[str, Any]], round_num
             execution_id = str(uuid.uuid4())
             db.execute(
                 """INSERT INTO tool_executions
-                   (execution_id,task_id,tool_name,round_number,call_index,provider_call_id,status,created_at)
-                   VALUES(?,?,?,?,?,?,'reserved',?)""",
-                (execution_id, task_id, name, round_number, index, call.get("id"), now),
+                   (execution_id,task_id,tool_name,round_number,call_index,provider_call_id,arguments_sha256,status,created_at)
+                   VALUES(?,?,?,?,?,?,?,'reserved',?)""",
+                (execution_id, task_id, name, round_number, index, call.get("id"), arguments_sha256, now),
             )
             ids.append(execution_id)
         db.execute(
