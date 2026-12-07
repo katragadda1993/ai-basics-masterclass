@@ -12,7 +12,7 @@ A small, runnable application for workspace research and document drafting. The 
 | Ollama/OpenAI-compatible local model | Implemented | Tool-call format required |
 | Local-only endpoint enforcement | Implemented | Blocks non-allowlisted hosts before requests |
 | Workspace-scoped file tools | Implemented | Read-only text files; tool responses are byte-bounded |
-| Model tool-call batch budget | Implemented | Rejects an oversized batch before any requested tool in that response executes; default 4, maximum 8 |
+| Model tool-call batch budget | Implemented | Rejects an oversized batch before dispatch; default 4, maximum 8 |\n| Aggregate task tool-call budget | Implemented | Rejects batches that exceed remaining task budget; default 16, maximum 64 |
 | SQLite task/event queue | Implemented | Single process/worker |
 | Idempotent task submission | Implemented | Same key and payload reuse task |
 | Startup recovery and bounded retries | Implemented | Model-backed workflows restart from beginning |
@@ -121,7 +121,7 @@ Provider transport errors return generic operator-facing messages rather than ec
 FastAPI serves the UI/API, a compact provider adapter talks to an OpenAI-compatible local endpoint, deterministic Python tools enforce workspace scope, a SQLite worker handles bounded jobs, and Markdown files store reports. No orchestration framework is added until evaluations justify it.
 
 
-## External research citation integrity
+## Tool execution budgets\n\nThe workflow enforces both a per-response batch cap and an aggregate per-task cap. Defaults are 4 calls per model response and 16 calls per task (maximum configurable values: 8 and 64). A batch that would exceed the remaining task budget is rejected before any call in that batch executes. This bounds repeated model requests, not wall-clock duration or total tool output bytes; those have separate limits.\n\n## External research citation integrity
 
 External research reports now pass through a deterministic citation-link check. Markdown links are retained only when their exact URL was fetched during the current task. The report also receives a source registry containing the retrieved title and SHA-256 digest. Unfetched citation links are converted to plain labels and flagged for manual sourcing.
 
