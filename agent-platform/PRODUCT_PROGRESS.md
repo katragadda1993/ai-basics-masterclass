@@ -162,3 +162,14 @@ Three cases considered: a model emits many parallel read requests and creates ex
 - [ ] Runtime execution remains pending.
 
 Three cases considered: repeated small batches exhausting a task, a final batch that only partially fits (rejected atomically), and malformed internal counters. This is a deterministic guard independent of model behavior. It does not replace task timeouts, cancellation checks, per-tool limits, or approval gates for future consequential actions.
+
+
+## Durable aggregate tool-call budget (2026-12-08)
+
+- [x] Added a migrated SQLite task counter (tool_calls_used).
+- [x] Added atomic all-or-nothing budget reservations before tool dispatch.
+- [x] Reservations persist across worker retries and application restarts.
+- [x] Added focused tests for retry persistence, all-or-nothing rejection, invalid reservations and unknown tasks.
+- [ ] Runtime execution remains pending because this session could not resolve github.com for a local checkout.
+
+Design cases: repeated batches across retries cannot reset the counter; an oversized batch is rejected without partial reservation; a crash after reservation conservatively consumes the reservation to prevent duplicate replay. The trade-off is that a crash can charge calls that were not actually dispatched. This is intentional fail-closed accounting; a future per-call ledger can distinguish reserved, started and completed calls without releasing uncertain reservations.
