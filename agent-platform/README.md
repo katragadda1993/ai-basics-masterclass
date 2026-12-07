@@ -11,7 +11,7 @@ A small, runnable application for workspace research and document drafting. The 
 | Offline demo mode | Implemented | Deterministic evidence preview; no model/network |
 | Ollama/OpenAI-compatible local model | Implemented | Tool-call format required |
 | Local-only endpoint enforcement | Implemented | Blocks non-allowlisted hosts before requests |
-| Workspace-scoped file tools | Implemented | Read-only text files |
+| Workspace-scoped file tools | Implemented | Read-only text files; tool responses are byte-bounded |
 | SQLite task/event queue | Implemented | Single process/worker |
 | Idempotent task submission | Implemented | Same key and payload reuse task |
 | Startup recovery and bounded retries | Implemented | Model-backed workflows restart from beginning |
@@ -103,7 +103,7 @@ Provider transport errors return generic operator-facing messages rather than ec
 
 - Docker binds the app to localhost. Do not expose this MVP to untrusted networks.
 - Workspace mounts are read-only in Docker; file tools are path-scoped and text-only.
-- Model-generated tool calls are untrusted: dispatch enforces an exact tool allowlist, JSON-object arguments, permitted field names, bounded strings and integer limits.
+- Model-generated tool calls are untrusted: dispatch enforces an exact tool allowlist, JSON-object arguments, permitted field names, bounded strings and integer limits. Tool results are serialized as valid JSON and capped by `MAX_TOOL_OUTPUT_BYTES` (default 32 KiB, maximum 256 KiB); oversized results are explicitly marked as truncated previews.
 - Failed workflow records and progress events use a generic public error; raw exception text is not persisted to API-visible task history.
 - Worker retry finalization uses a defined generic error value for both retry scheduling and terminal failure; regression coverage checks both paths.
 - Worker retry finalization and offline-demo failures also redact exception text before writing task records, events, or checkpoint error fields.
