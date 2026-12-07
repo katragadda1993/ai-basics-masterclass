@@ -35,3 +35,26 @@ class ResearchSourcePolicyTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+    def test_citation_validator_keeps_only_exactly_fetched_urls(self):
+        sources = [{
+            "url": "https://docs.example.org/guide",
+            "title": "Guide",
+            "sha256": "abc123",
+        }]
+        report = (
+            "Supported [guide](https://docs.example.org/guide). "
+            "Unsupported [invented](https://evil.example/path)."
+        )
+        result = research.validate_report_citations(report, sources)
+        self.assertIn("[guide](https://docs.example.org/guide)", result)
+        self.assertNotIn("[invented](https://evil.example/path)", result)
+        self.assertIn("Removed 1 unverified citation link", result)
+        self.assertIn("SHA-256: `abc123`", result)
+
+    def test_citation_validator_reports_no_sources(self):
+        result = research.validate_report_citations("A claim [fake](https://evil.example)", [])
+        self.assertNotIn("[fake](https://evil.example)", result)
+        self.assertIn("No external sources were successfully retrieved", result)
+        self.assertIn("No source-backed citation could be verified", result)
