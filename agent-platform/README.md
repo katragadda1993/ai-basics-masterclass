@@ -12,13 +12,15 @@ A small, runnable application for workspace research and document drafting. The 
 | Ollama/OpenAI-compatible local model | Implemented | Tool-call format required |
 | Local-only endpoint enforcement | Implemented | Blocks non-allowlisted hosts before requests |
 | Workspace-scoped file tools | Implemented | Read-only text files; tool responses are byte-bounded |
-| Model tool-call batch budget | Implemented | Rejects an oversized batch before dispatch; default 4, maximum 8 |\n| Aggregate task tool-call budget | Implemented | Rejects batches that exceed remaining task budget; default 16, maximum 64 |
+| Model tool-call batch budget | Implemented | Rejects an oversized batch before dispatch; default 4, maximum 8 |
+| Aggregate task tool-call budget | Implemented | Rejects batches that exceed remaining task budget; default 16, maximum 64 |
 | SQLite task/event queue | Implemented | Single process/worker |
 | Idempotent task submission | Implemented | Same key and payload reuse task |
 | Startup recovery and bounded retries | Implemented | Model-backed workflows restart from beginning |
 | Cooperative cancellation | Implemented | Between workflow/model operations |
 | Workflow step checkpoints | Partial | Offline demo resumes completed steps; model-backed workflow resume is not wired yet |
-| External research source retrieval | Implemented, opt-in | HTTPS only; exact host allowlist required; bounded response and timeout |\n| External research citation-link validation | Implemented | Retains only exact URLs fetched during the task; appends source titles and SHA-256 digests; does not prove claim entailment |
+| External research source retrieval | Implemented, opt-in | HTTPS only; exact host allowlist required; bounded response and timeout |
+| External research citation-link validation | Implemented | Retains only exact URLs fetched during the task; appends source titles and SHA-256 digests; does not prove claim entailment |
 | Isolated software engineering and review | Planned | No code execution tool |
 | Browser automation, data analysis, email | Planned | No adapters exposed |
 | Approval gates and secure settings | Planned | Consequential integrations not implemented |
