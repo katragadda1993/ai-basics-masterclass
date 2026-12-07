@@ -122,3 +122,35 @@ def fetch_research_source(url):
         "bytes": len(raw),
         "trust": "untrusted_source_content",
     }
+
+
+def validate_report_citations(report, fetched_sources):
+    """Remove unverified Markdown links and append a deterministic verified source list."""
+    import re
+
+    verified = {item.get("url"): item for item in fetched_sources if item.get("url")}
+    invalid = []
+
+    def replace_link(match):
+        label, target = match.group(1), match.group(2).strip()
+        if target in verified:
+            return match.group(0)
+        invalid.append(target[:300])
+        return label
+
+    cleaned = re.sub(r"\\[([^\\]]+)\\]\\((https?://[^\\s)]+)\\)", replace_link, report)
+    section = ["", "", "## Retrieved sources"]
+    if verified:
+        for url, item in verified.items():
+            title = (item.get("title") or url).replace("[", "\\[").replace("]", "\\]")
+            section.append(f"- [{title}]({url}) — SHA-256: `{item.get('sha256', 'unavailable')}`")
+    else:
+        section.append("No external sources were successfully retrieved.")
+    section.extend(["", "## Citation validation", "Only Markdown links whose exact URL was fetched during this run are retained as verified citations."])
+    if invalid:
+        section.append(f"Removed {len(invalid)} unverified citation link(s); their claims require manual sourcing.")
+    elif not verified:
+        section.append("No source-backed citation could be verified.")
+    else:
+        section.append(f"Verified {len(verified)} retrieved source URL(s). This validates source retrieval, not whether every factual claim is entailed by its cited page.")
+    return cleaned.rstrip() + "\\n" + "\\n".join(section) + "\\n"
