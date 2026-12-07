@@ -86,3 +86,12 @@ The defect affected two paths: a transient failure scheduled for retry and a fin
 - [ ] Runtime execution remains pending; no CI checks are enabled.
 
 Three cases considered: a large file read exhausting context, Unicode content exceeding a byte budget despite a short character count, and malformed/truncated tool output confusing the next model turn. Truncation is performed after JSON serialization and the wrapper is re-encoded until it fits the configured UTF-8 byte limit. This bounds each tool response, not total conversation context; total context budgeting and provider-specific token accounting remain future work. The single-agent loop remains preferable until evaluations show a supervisor improves reliability.
+
+
+## Local model proxy isolation
+
+- [x] Model-list and inference HTTP clients disable environment-derived proxy configuration with `trust_env=False`.
+- [x] Regression tests assert that both request paths do not inherit ambient proxy settings.
+- [ ] Runtime execution remains pending; no CI checks are enabled.
+
+Three cases considered: a developer machine with corporate proxy variables, a container inheriting proxy environment settings, and a future deployment where a proxy is configured globally. In local-only mode, ambient proxy configuration must not silently redirect prompt traffic. This is defense-in-depth alongside endpoint host validation, not a network sandbox: operating-system/container egress policy is still needed to guarantee isolation from compromised local services or DNS-level attacks.
