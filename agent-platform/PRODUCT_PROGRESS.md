@@ -110,3 +110,15 @@ Three cases considered: a developer machine with corporate proxy variables, a co
 - [ ] Independent claim-to-source citation validator and persistent source registry remain planned.
 
 Three design cases considered: a redirect to an unapproved host (rejected at each hop), a permitted hostname resolving to a private address (rejected), and an oversized or slow response (bounded by byte and time limits). The exact-host allowlist is deliberately opt-in and empty by default. DNS validation and the subsequent HTTP connection are separate operations, so DNS rebinding is not fully eliminated; OS/container egress restrictions are still required. Retrieved page content is always untrusted. The current workflow can ask the model to cite fetched sources, but does not yet independently prove each claim against a source span.
+
+
+## External research citation integrity — second delivery
+
+- [x] Added deterministic report citation validation against the exact URLs retrieved during the current task.
+- [x] Remove model-generated Markdown citation links whose targets were not fetched.
+- [x] Append a retrieved-source registry with titles and SHA-256 content digests.
+- [x] Explicitly distinguish URL retrieval verification from claim-entailment verification.
+- [x] Added regression tests for invented links and empty source sets.
+- [ ] Runtime tests and end-to-end citation evaluation remain pending.
+
+Three cases considered: a model invents a plausible source URL (link removed), a valid fetched source is cited (link retained and included in the source registry), and no source retrieval succeeds (report explicitly says no citations were verified). This deterministic validator does not prove that a cited page supports the adjacent claim; claim-to-span entailment scoring remains a separate planned evaluation and must not be represented as completed.
