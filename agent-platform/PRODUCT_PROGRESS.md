@@ -152,3 +152,13 @@ Three failure cases considered: an approved source redirects to an unapproved de
 - [ ] Runtime execution remains pending; no CI checks are enabled.
 
 Three cases considered: a model emits many parallel read requests and creates excessive local work; a malformed provider response mixes objects and strings; and a valid response uses exactly the configured budget. The batch is rejected as a whole rather than partially executed, avoiding ambiguous partial side effects if a future adapter gains write capabilities. The current tools are read-only, but the same policy remains useful as adapters expand. This limit is per model response; the existing MAX_TOOL_ROUNDS separately bounds the number of model/tool cycles.
+
+
+## Aggregate tool execution budget
+
+- [x] Added a per-task aggregate tool-call ceiling in addition to the existing per-response batch cap.
+- [x] The workflow rejects an entire batch before dispatch if it would exceed the remaining task budget.
+- [x] Added tests for remaining-capacity acceptance, over-budget rejection, and invalid counters.
+- [ ] Runtime execution remains pending.
+
+Three cases considered: repeated small batches exhausting a task, a final batch that only partially fits (rejected atomically), and malformed internal counters. This is a deterministic guard independent of model behavior. It does not replace task timeouts, cancellation checks, per-tool limits, or approval gates for future consequential actions.
