@@ -14,6 +14,18 @@ class WorkflowCancelled(Exception):
 
 
 MAX_TOOL_ROUNDS = max(1, min(int(os.getenv("MAX_TOOL_ROUNDS", "6")), 10))
+MAX_TOOL_CALLS_PER_RESPONSE = max(1, min(int(os.getenv("MAX_TOOL_CALLS_PER_RESPONSE", "4")), 8))
+
+
+def validate_tool_call_batch(calls: Any, limit: int = MAX_TOOL_CALLS_PER_RESPONSE) -> list[dict[str, Any]]:
+    """Fail closed before executing an oversized model-requested tool batch."""
+    if not isinstance(calls, list):
+        raise ValueError("Model tool calls must be a list")
+    if len(calls) > limit:
+        raise ValueError(f"Model requested {len(calls)} tool calls; per-response limit is {limit}")
+    if any(not isinstance(call, dict) for call in calls):
+        raise ValueError("Every model tool call must be an object")
+    return calls
 MAX_TOOL_OUTPUT_BYTES = max(256, min(int(os.getenv("MAX_TOOL_OUTPUT_BYTES", "32768")), 262144))
 DATA_DIR = Path(os.getenv("DATA_DIR", "./data")).expanduser().resolve()
 REPORT_DIR = DATA_DIR / "reports"
@@ -94,7 +106,7 @@ async def run_task(task_id: str, workflow: str, prompt: str, model: str) -> None
             db.add_event(task_id, "model_request", f"Calling local model (tool round {round_number})")
             message = await provider.chat(messages, TOOL_SPECS if round_number < MAX_TOOL_ROUNDS else [])
             content = message.get("content") or ""
-            calls = message.get("tool_calls") or []
+            calls = validate_tool_call_batch(message.get("tool_calls") or [])
             if not calls:
                 final_text = content.strip()
                 break
