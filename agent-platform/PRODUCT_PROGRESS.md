@@ -173,3 +173,12 @@ Three cases considered: repeated small batches exhausting a task, a final batch 
 - [ ] Runtime execution remains pending because this session could not resolve github.com for a local checkout.
 
 Design cases: repeated batches across retries cannot reset the counter; an oversized batch is rejected without partial reservation; a crash after reservation conservatively consumes the reservation to prevent duplicate replay. The trade-off is that a crash can charge calls that were not actually dispatched. This is intentional fail-closed accounting; a future per-call ledger can distinguish reserved, started and completed calls without releasing uncertain reservations.
+
+
+## Persistent tool-budget concurrency and migration coverage
+
+- [x] Added a multi-threaded regression test that races eight independent reservations against a limit of three and asserts exactly three succeed.
+- [x] Added a legacy-schema migration test that verifies existing task data survives addition of the durable tool-call counter.
+- [ ] Runtime execution remains pending; these tests are committed, not yet demonstrated passing.
+
+The concurrency test targets SQLite write-transaction serialization; the migration test targets upgrades from a pre-budget tasks table. These are distinct failure modes from ordinary sequential budget tests. The current budget intentionally counts reservations rather than confirmed dispatches, so crashes can conservatively consume unused capacity.
