@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Any
 
 from . import db
+from .research import validate_report_citations
 from .provider import OpenAICompatibleLocalProvider
 from .tools import TOOL_SPECS, execute_tool
 
@@ -85,6 +86,7 @@ async def run_task(task_id: str, workflow: str, prompt: str, model: str) -> None
         {"role": "user", "content": prompt},
     ]
     final_text = ""
+    fetched_sources: list[dict[str, Any]] = []
     try:
         for round_number in range(MAX_TOOL_ROUNDS + 1):
             if db.cancellation_requested(task_id):
@@ -114,6 +116,8 @@ async def run_task(task_id: str, workflow: str, prompt: str, model: str) -> None
                 try:
                     arguments = parse_tool_arguments(raw_args)
                     result = execute_tool(name, arguments)
+                    if name == "fetch_research_source" and isinstance(result, dict):
+                        fetched_sources.append(result)
                     payload = serialize_tool_result(result)
                     db.add_event(task_id, "tool_result", f"{name} completed")
                 except (ValueError, TypeError, KeyError) as exc:
@@ -126,6 +130,8 @@ async def run_task(task_id: str, workflow: str, prompt: str, model: str) -> None
                 messages.append(_tool_message(call, payload))
         if not final_text:
             final_text = "The model did not return a final answer within the configured tool-call limit. Please try a narrower task or increase MAX_TOOL_ROUNDS."
+        if workflow == "external_research":
+            final_text = validate_report_citations(final_text, fetched_sources)
         if db.cancellation_requested(task_id):
             raise WorkflowCancelled("Task cancelled by user")
         REPORT_DIR.mkdir(parents=True, exist_ok=True)
