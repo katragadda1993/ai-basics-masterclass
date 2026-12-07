@@ -154,3 +154,16 @@ Run the focused regression test with:
 ```bash
 python -m unittest discover -s tests -p 'test_persistent_tool_budget.py' -v
 ```
+
+
+## Durable tool execution ledger
+
+Every model-requested tool call is recorded before dispatch with a task/round/index identity, tool name, canonical-arguments SHA-256, and lifecycle status. The API exposes sanitized records at `GET /api/tasks/{id}/tool-executions`; raw arguments, provider call IDs, and claim capabilities are not returned. A process restart marks calls that were already started as `interrupted` rather than silently replaying them. A retry cannot reuse the same logical position with different arguments.
+
+This is conservative at the external-side-effect boundary: an interrupted operation has an uncertain outcome and requires inspection rather than automatic replay. Current built-in tools are read-only; future write-capable adapters must add explicit approval and adapter-level idempotency before use. The ledger records execution state, not proof that a remote operation did or did not take effect.
+
+Run the focused ledger tests:
+
+```bash
+python -m unittest discover -s tests -p 'test_tool_execution_ledger.py' -v
+```
