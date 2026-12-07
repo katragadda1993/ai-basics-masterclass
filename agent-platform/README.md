@@ -17,7 +17,7 @@ A small, runnable application for workspace research and document drafting. The 
 | Startup recovery and bounded retries | Implemented | Model-backed workflows restart from beginning |
 | Cooperative cancellation | Implemented | Between workflow/model operations |
 | Workflow step checkpoints | Partial | Offline demo resumes completed steps; model-backed workflow resume is not wired yet |
-| External research with cited sources | Planned | Current research is workspace-only |
+| External research source retrieval | Implemented, opt-in | HTTPS only; exact host allowlist required; bounded response and timeout; citations still require model verification |
 | Isolated software engineering and review | Planned | No code execution tool |
 | Browser automation, data analysis, email | Planned | No adapters exposed |
 | Approval gates and secure settings | Planned | Consequential integrations not implemented |
@@ -73,7 +73,7 @@ The offline path extracts excerpts deterministically. It does not generate synth
 
 - `GET /api/health` — API/model endpoint health
 - `GET /api/models` — configured endpoint models
-- `POST /api/tasks` — submit `workspace_research` or `document_draft`; `demo: true` selects offline mode
+- `POST /api/tasks` — submit `workspace_research`, `document_draft` or `external_research`; `demo: true` selects offline mode
 - `GET /api/tasks` and `GET /api/tasks/{id}` — history/details
 - `GET /api/tasks/{id}/events` — Server-Sent Events
 - `GET /api/tasks/{id}/steps` — ordered workflow-step records, checkpoint status and stored outputs
