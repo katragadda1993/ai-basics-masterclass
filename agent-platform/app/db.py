@@ -65,6 +65,7 @@ def init_db() -> None:
             ("request_hash", "TEXT"),
             ("attempts", "INTEGER NOT NULL DEFAULT 0"),
             ("cancel_requested", "INTEGER NOT NULL DEFAULT 0"),
+            ("tool_calls_used", "INTEGER NOT NULL DEFAULT 0"),
         ):
             if name not in columns:
                 db.execute(f"ALTER TABLE tasks ADD COLUMN {name} {declaration}")
@@ -283,3 +284,38 @@ def cancellation_requested(task_id: str) -> bool:
     with connect() as db:
         row = db.execute("SELECT cancel_requested FROM tasks WHERE id=?", (task_id,)).fetchone()
         return bool(row and row["cancel_requested"])
+
+
+def reserve_tool_call_budget(task_id: str, requested: int, limit: int) -> int:
+    """Durably reserve a whole tool batch against the task-wide budget.
+
+    Reservations survive worker retries and process restarts. A batch is
+    all-or-nothing; after a crash, reserved calls remain charged deliberately
+    so replay cannot reset the safety budget or duplicate unbounded work.
+    """
+    if isinstance(requested, bool) or not isinstance(requested, int) or requested < 0:
+        raise ValueError("Requested tool-call count must be a non-negative integer")
+    if isinstance(limit, bool) or not isinstance(limit, int) or limit < 1:
+        raise ValueError("Tool-call limit must be a positive integer")
+    with connect() as db:
+        db.execute("BEGIN IMMEDIATE")
+        row = db.execute(
+            "SELECT tool_calls_used FROM tasks WHERE id=?", (task_id,)
+        ).fetchone()
+        if row is None:
+            raise KeyError(f"Unknown task: {task_id}")
+        used = int(row["tool_calls_used"])
+        if used + requested > limit:
+            raise ValueError(
+                f"Task tool-call budget exceeded: {used + requested} requested; limit is {limit}"
+            )
+        if requested:
+            db.execute(
+                "UPDATE tasks SET tool_calls_used=tool_calls_used+?,updated_at=? WHERE id=?",
+                (requested, utc_now(), task_id),
+            )
+            db.execute(
+                "INSERT INTO events(task_id,event_type,detail,created_at) VALUES(?,?,?,?)",
+                (task_id, "tool_budget_reserved", f"Reserved {requested} tool calls ({used + requested}/{limit})", utc_now()),
+            )
+        return used + requested
