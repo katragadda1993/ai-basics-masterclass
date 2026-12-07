@@ -57,7 +57,7 @@ uvicorn app.main:app --host 127.0.0.1 --port 8000
 
 ## Privacy profiles
 
-The default `PRIVACY_PROFILE=local-only` fails closed: the configured model host must match `LOCAL_MODEL_HOST_ALLOWLIST` (default: `localhost,127.0.0.1,::1,ollama,host.docker.internal`). This supports native loopback and the Compose service name while blocking accidental public API endpoints before any prompt is sent. Do not add a public hostname to this allowlist if local-only privacy is required.
+The default `PRIVACY_PROFILE=local-only` fails closed: the configured model host must match `LOCAL_MODEL_HOST_ALLOWLIST` (default: `localhost,127.0.0.1,::1,ollama,host.docker.internal`). This supports native loopback and the Compose service name while blocking accidental public API endpoints before any prompt is sent. Model HTTP clients also set `trust_env=False`, so ambient `HTTP_PROXY`, `HTTPS_PROXY`, and related proxy variables cannot silently route local prompts through an external proxy. Redirect following is not enabled by the HTTP client defaults. Do not add a public hostname to this allowlist if local-only privacy is required.
 
 A non-local profile disables this host restriction; it is an explicit operator choice, not an automatic fallback. The current application does not implement cloud-provider credential management, hybrid escalation or per-task data-egress approval. Keep the default local-only profile until those controls exist. Endpoint host allowlisting is a configuration guard, not a complete network sandbox; restrict outbound networking at the OS/container layer for stronger isolation.
 
