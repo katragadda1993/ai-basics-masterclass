@@ -1,0 +1,66 @@
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from app import db
+
+
+class ToolExecutionLedgerTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        root = Path(self.temp.name)
+        self.patches = [
+            patch.object(db, "DATA_DIR", root),
+            patch.object(db, "DB_PATH", root / "ledger.sqlite3"),
+        ]
+        for item in self.patches:
+            item.start()
+        db.init_db()
+        db.create_task("ledger-task", "workspace_research", "Summarize files", "local")
+
+    def tearDown(self):
+        for item in reversed(self.patches):
+            item.stop()
+        self.temp.cleanup()
+
+    def batch(self):
+        return [
+            {"id": "call-1", "function": {"name": "list_workspace_files"}},
+            {"id": "call-2", "function": {"name": "read_workspace_file"}},
+        ]
+
+    def test_batch_is_recorded_before_dispatch_and_transitions(self):
+        ids = db.reserve_tool_executions("ledger-task", self.batch(), 0)
+        self.assertEqual(len(ids), 2)
+        rows = db.list_tool_executions("ledger-task")
+        self.assertEqual([row["status"] for row in rows], ["reserved", "reserved"])
+        self.assertTrue(db.transition_tool_execution(ids[0], "started"))
+        self.assertTrue(db.transition_tool_execution(ids[0], "succeeded", result_bytes=42))
+        self.assertFalse(db.transition_tool_execution(ids[0], "started"))
+        row = db.list_tool_executions("ledger-task")[0]
+        self.assertEqual(row["status"], "succeeded")
+        self.assertEqual(row["result_bytes"], 42)
+
+    def test_started_execution_is_interrupted_on_recovery_and_not_replayable(self):
+        ids = db.reserve_tool_executions("ledger-task", self.batch()[:1], 0)
+        self.assertTrue(db.transition_tool_execution(ids[0], "started"))
+        db.update_task("ledger-task", status="running")
+        db.recover_interrupted_tasks()
+        row = db.list_tool_executions("ledger-task")[0]
+        self.assertEqual(row["status"], "interrupted")
+        with self.assertRaises(ValueError):
+            db.reserve_tool_executions("ledger-task", self.batch()[:1], 0)
+
+    def test_reserved_but_not_started_execution_can_be_claimed_once(self):
+        ids = db.reserve_tool_executions("ledger-task", self.batch()[:1], 0)
+        self.assertTrue(db.transition_tool_execution(ids[0], "started"))
+        self.assertFalse(db.transition_tool_execution(ids[0], "started"))
+
+    def test_unknown_task_batch_is_rejected(self):
+        with self.assertRaises(Exception):
+            db.reserve_tool_executions("missing", self.batch(), 0)
+
+
+if __name__ == "__main__":
+    unittest.main()
