@@ -48,6 +48,22 @@ def init_db() -> None:
             PRIMARY KEY(task_id, step_key), UNIQUE(task_id, position)
         );
         CREATE INDEX IF NOT EXISTS idx_workflow_steps_task ON workflow_steps(task_id, position);
+        CREATE TABLE IF NOT EXISTS tool_executions (
+            execution_id TEXT PRIMARY KEY,
+            task_id TEXT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+            tool_name TEXT NOT NULL,
+            round_number INTEGER NOT NULL,
+            call_index INTEGER NOT NULL,
+            provider_call_id TEXT,
+            status TEXT NOT NULL CHECK(status IN ('reserved','started','succeeded','failed','interrupted')),
+            created_at TEXT NOT NULL,
+            started_at TEXT,
+            finished_at TEXT,
+            result_bytes INTEGER,
+            error_code TEXT,
+            UNIQUE(task_id, round_number, call_index)
+        );
+        CREATE INDEX IF NOT EXISTS idx_tool_executions_task ON tool_executions(task_id, created_at);
         CREATE TABLE IF NOT EXISTS events (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             task_id TEXT NOT NULL REFERENCES tasks(id),
@@ -284,6 +300,83 @@ def cancellation_requested(task_id: str) -> bool:
     with connect() as db:
         row = db.execute("SELECT cancel_requested FROM tasks WHERE id=?", (task_id,)).fetchone()
         return bool(row and row["cancel_requested"])
+
+
+
+def reserve_tool_executions(task_id: str, calls: list[dict[str, Any]], round_number: int) -> list[str]:
+    """Persist an entire model tool batch before dispatch; stable round/index keys prevent duplicate reservations."""
+    if not isinstance(calls, list) or isinstance(round_number, bool) or not isinstance(round_number, int) or round_number < 0:
+        raise ValueError("Invalid tool execution batch")
+    now = utc_now()
+    ids: list[str] = []
+    with connect() as db:
+        db.execute("BEGIN IMMEDIATE")
+        for index, call in enumerate(calls):
+            function = call.get("function") if isinstance(call, dict) else None
+            name = function.get("name") if isinstance(function, dict) else None
+            if not isinstance(name, str) or not name:
+                raise ValueError("Tool call is missing a valid function name")
+            existing = db.execute(
+                "SELECT execution_id,tool_name,status FROM tool_executions WHERE task_id=? AND round_number=? AND call_index=?",
+                (task_id, round_number, index),
+            ).fetchone()
+            if existing:
+                if existing["tool_name"] != name:
+                    raise ValueError("Tool execution identity mismatch")
+                if existing["status"] in ("succeeded", "started", "interrupted"):
+                    raise ValueError("Tool execution already dispatched or completed")
+                ids.append(existing["execution_id"])
+                continue
+            execution_id = str(uuid.uuid4())
+            db.execute(
+                """INSERT INTO tool_executions
+                   (execution_id,task_id,tool_name,round_number,call_index,provider_call_id,status,created_at)
+                   VALUES(?,?,?,?,?,?,'reserved',?)""",
+                (execution_id, task_id, name, round_number, index, call.get("id"), now),
+            )
+            ids.append(execution_id)
+        db.execute(
+            "INSERT INTO events(task_id,event_type,detail,created_at) VALUES(?,?,?,?)",
+            (task_id, "tool_batch_reserved", f"Reserved {len(calls)} tool execution records", now),
+        )
+    return ids
+
+
+def transition_tool_execution(execution_id: str, status: str, *, result_bytes: int | None = None, error_code: str | None = None) -> bool:
+    """Enforce one-way execution transitions; started calls are never silently replayed."""
+    allowed = {"started": ("reserved",), "succeeded": ("started",), "failed": ("started",)}
+    if status not in allowed:
+        raise ValueError("Unsupported tool execution transition")
+    now = utc_now()
+    with connect() as db:
+        changed = db.execute(
+            f"""UPDATE tool_executions SET status=?, started_at=CASE WHEN ?='started' THEN ? ELSE started_at END,
+                finished_at=CASE WHEN ? IN ('succeeded','failed') THEN ? ELSE finished_at END,
+                result_bytes=?,error_code=?
+                WHERE execution_id=? AND status IN ({','.join('?' for _ in allowed[status])})""",
+            (status, status, now, status, now, result_bytes, error_code, execution_id, *allowed[status]),
+        ).rowcount
+        return changed == 1
+
+
+def interrupt_started_tool_executions(task_id: str) -> int:
+    """Mark uncertain in-flight calls after restart; never automatically replay them."""
+    now = utc_now()
+    with connect() as db:
+        return db.execute(
+            "UPDATE tool_executions SET status='interrupted',finished_at=?,error_code='worker_interrupted' WHERE task_id=? AND status='started'",
+            (now, task_id),
+        ).rowcount
+
+
+def list_tool_executions(task_id: str) -> list[dict[str, Any]]:
+    with connect() as db:
+        return [dict(row) for row in db.execute(
+            """SELECT execution_id,task_id,tool_name,round_number,call_index,status,created_at,
+                      started_at,finished_at,result_bytes,error_code
+               FROM tool_executions WHERE task_id=? ORDER BY round_number,call_index""",
+            (task_id,),
+        ).fetchall()]
 
 
 def reserve_tool_call_budget(task_id: str, requested: int, limit: int) -> int:
