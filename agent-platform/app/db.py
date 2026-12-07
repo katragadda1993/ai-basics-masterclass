@@ -223,6 +223,12 @@ def recover_interrupted_tasks(max_attempts: int = 3) -> int:
     with connect() as db:
         rows = db.execute("SELECT id, attempts, cancel_requested FROM tasks WHERE status='running'").fetchall()
         for row in rows:
+            # A started tool call has an uncertain outcome after process death.
+            # Mark it interrupted; never silently replay it on task recovery.
+            db.execute(
+                "UPDATE tool_executions SET status='interrupted',finished_at=?,error_code='worker_interrupted' WHERE task_id=? AND status='started'",
+                (now, row["id"]),
+            )
             if row["cancel_requested"]:
                 status, detail = "cancelled", "Cancellation completed during startup recovery"
             elif row["attempts"] >= max_attempts:
