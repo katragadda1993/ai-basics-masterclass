@@ -11,7 +11,8 @@ A small, runnable application for workspace research and document drafting. The 
 | Offline demo mode | Implemented | Deterministic evidence preview; no model/network |
 | Ollama/OpenAI-compatible local model | Implemented | Tool-call format required |
 | Local-only endpoint enforcement | Implemented | Blocks non-allowlisted hosts before requests |
-| Workspace-scoped file tools | Implemented | Read-only text files; tool responses are byte-bounded |\n| Model tool-call batch budget | Implemented | Rejects an oversized batch before any requested tool in that response executes; default 4, maximum 8 |
+| Workspace-scoped file tools | Implemented | Read-only text files; tool responses are byte-bounded |
+| Model tool-call batch budget | Implemented | Rejects an oversized batch before any requested tool in that response executes; default 4, maximum 8 |
 | SQLite task/event queue | Implemented | Single process/worker |
 | Idempotent task submission | Implemented | Same key and payload reuse task |
 | Startup recovery and bounded retries | Implemented | Model-backed workflows restart from beginning |
