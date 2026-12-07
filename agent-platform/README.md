@@ -17,7 +17,7 @@ A small, runnable application for workspace research and document drafting. The 
 | Startup recovery and bounded retries | Implemented | Model-backed workflows restart from beginning |
 | Cooperative cancellation | Implemented | Between workflow/model operations |
 | Workflow step checkpoints | Partial | Offline demo resumes completed steps; model-backed workflow resume is not wired yet |
-| External research source retrieval | Implemented, opt-in | HTTPS only; exact host allowlist required; bounded response and timeout; citations still require model verification |
+| External research source retrieval | Implemented, opt-in | HTTPS only; exact host allowlist required; bounded response and timeout |\n| External research citation-link validation | Implemented | Retains only exact URLs fetched during the task; appends source titles and SHA-256 digests; does not prove claim entailment |
 | Isolated software engineering and review | Planned | No code execution tool |
 | Browser automation, data analysis, email | Planned | No adapters exposed |
 | Approval gates and secure settings | Planned | Consequential integrations not implemented |
