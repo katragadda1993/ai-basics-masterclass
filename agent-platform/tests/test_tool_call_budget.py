@@ -1,6 +1,6 @@
 import unittest
 
-from app.workflows import validate_tool_call_batch
+from app.workflows import validate_tool_call_batch, validate_tool_call_budget
 
 
 class ToolCallBudgetTests(unittest.TestCase):
@@ -12,6 +12,18 @@ class ToolCallBudgetTests(unittest.TestCase):
         calls = [{"id": str(i)} for i in range(5)]
         with self.assertRaisesRegex(ValueError, "per-response limit is 4"):
             validate_tool_call_batch(calls, limit=4)
+
+    def test_task_budget_allows_remaining_capacity(self):
+        calls = [{"id": "1"}, {"id": "2"}]
+        self.assertEqual(validate_tool_call_budget(3, calls, limit=5), calls)
+
+    def test_task_budget_rejects_before_dispatch(self):
+        with self.assertRaisesRegex(ValueError, "Task tool-call budget exceeded"):
+            validate_tool_call_budget(4, [{"id": "1"}, {"id": "2"}], limit=5)
+
+    def test_task_budget_rejects_invalid_counter(self):
+        with self.assertRaisesRegex(ValueError, "non-negative integer"):
+            validate_tool_call_budget(True, [], limit=5)
 
     def test_rejects_non_list_payload(self):
         with self.assertRaisesRegex(ValueError, "must be a list"):
