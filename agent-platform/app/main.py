@@ -67,6 +67,8 @@ async def models():
 @app.post("/api/tasks", status_code=202)
 async def submit_task(request: TaskRequest,
                       idempotency_key: str | None = Header(default=None, alias="Idempotency-Key", max_length=128)):
+    if request.demo and request.workflow == "external_research":
+        raise HTTPException(status_code=400, detail="External research requires the live model and allowlisted source retrieval; offline demo does not access the network.")
     if idempotency_key is not None and (not idempotency_key.strip() or len(idempotency_key) < 8):
         raise HTTPException(status_code=400, detail="Idempotency-Key must contain 8–128 non-whitespace characters")
     request_hash = hashlib.sha256(request.model_dump_json().encode("utf-8")).hexdigest()
