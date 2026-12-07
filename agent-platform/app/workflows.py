@@ -120,9 +120,11 @@ async def run_task(task_id: str, workflow: str, prompt: str, model: str) -> None
             content = message.get("content") or ""
             calls = validate_tool_call_batch(message.get("tool_calls") or [])
             if calls:
-                # Persist before dispatch. Reservations survive retries/restarts,
-                # so replay cannot reset the aggregate task budget.
+                # Reserve aggregate capacity and durable execution records before dispatch.
                 db.reserve_tool_call_budget(task_id, len(calls), MAX_TOOL_CALLS_PER_TASK)
+                execution_ids = db.reserve_tool_executions(task_id, calls, round_number)
+            else:
+                execution_ids = []
             if not calls:
                 final_text = content.strip()
                 break
@@ -132,9 +134,12 @@ async def run_task(task_id: str, workflow: str, prompt: str, model: str) -> None
                 "content": content or None,
                 "tool_calls": calls,
             })
-            for call in calls:
+            for call_index, call in enumerate(calls):
                 if db.cancellation_requested(task_id):
                     raise WorkflowCancelled("Task cancelled by user")
+                execution_id = execution_ids[call_index]
+                if not db.transition_tool_execution(execution_id, "started"):
+                    raise RuntimeError("Tool execution reservation is no longer dispatchable")
                 function = call.get("function") or {}
                 name = function.get("name", "")
                 raw_args = function.get("arguments")
@@ -147,13 +152,16 @@ async def run_task(task_id: str, workflow: str, prompt: str, model: str) -> None
                     if name == "fetch_research_source" and isinstance(result, dict):
                         fetched_sources.append(result)
                     payload = serialize_tool_result(result)
+                    db.transition_tool_execution(execution_id, "succeeded", result_bytes=len(payload.encode("utf-8")))
                     db.add_event(task_id, "tool_result", f"{name} completed")
                 except (ValueError, TypeError, KeyError) as exc:
                     payload = json.dumps({"error": str(exc)})
+                    db.transition_tool_execution(execution_id, "failed", error_code="invalid_request")
                     db.add_event(task_id, "tool_error", f"{name}: rejected invalid request")
                 except Exception:
                     # Do not expose local exception details or paths to the model.
                     payload = json.dumps({"error": "Tool execution failed; retry with a narrower request."})
+                    db.transition_tool_execution(execution_id, "failed", error_code="execution_failed")
                     db.add_event(task_id, "tool_error", f"{name}: execution failed")
                 messages.append(_tool_message(call, payload))
         if not final_text:
