@@ -13,6 +13,7 @@ class WorkflowCancelled(Exception):
 
 
 MAX_TOOL_ROUNDS = max(1, min(int(os.getenv("MAX_TOOL_ROUNDS", "6")), 10))
+MAX_TOOL_OUTPUT_BYTES = max(256, min(int(os.getenv("MAX_TOOL_OUTPUT_BYTES", "32768")), 262144))
 DATA_DIR = Path(os.getenv("DATA_DIR", "./data")).expanduser().resolve()
 REPORT_DIR = DATA_DIR / "reports"
 
@@ -49,6 +50,29 @@ def parse_tool_arguments(raw_args: Any) -> dict[str, Any]:
     if not isinstance(parsed, dict):
         raise ValueError("Tool arguments must decode to a JSON object")
     return parsed
+
+
+def serialize_tool_result(result: Any, max_bytes: int = MAX_TOOL_OUTPUT_BYTES) -> str:
+    """Serialize a tool result while bounding model-context growth.
+
+    Oversized outputs become an explicitly marked preview, never malformed JSON.
+    The limit applies to UTF-8 bytes, including JSON escaping.
+    """
+    limit = max(256, int(max_bytes))
+    raw = json.dumps(result, ensure_ascii=True)
+    if len(raw.encode("utf-8")) <= limit:
+        return raw
+    preview = raw
+    while preview:
+        envelope = json.dumps({
+            "truncated": True,
+            "original_bytes": len(raw.encode("utf-8")),
+            "preview": preview,
+        }, ensure_ascii=True)
+        if len(envelope.encode("utf-8")) <= limit:
+            return envelope
+        preview = preview[: max(0, len(preview) * 3 // 4)]
+    return json.dumps({"truncated": True, "original_bytes": len(raw.encode("utf-8")), "preview": ""})
 
 
 async def run_task(task_id: str, workflow: str, prompt: str, model: str) -> None:
@@ -89,7 +113,7 @@ async def run_task(task_id: str, workflow: str, prompt: str, model: str) -> None
                 try:
                     arguments = parse_tool_arguments(raw_args)
                     result = execute_tool(name, arguments)
-                    payload = json.dumps(result, ensure_ascii=False)
+                    payload = serialize_tool_result(result)
                     db.add_event(task_id, "tool_result", f"{name} completed")
                 except (ValueError, TypeError, KeyError) as exc:
                     payload = json.dumps({"error": str(exc)})
