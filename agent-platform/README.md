@@ -118,3 +118,10 @@ Provider transport errors return generic operator-facing messages rather than ec
 ## Architecture
 
 FastAPI serves the UI/API, a compact provider adapter talks to an OpenAI-compatible local endpoint, deterministic Python tools enforce workspace scope, a SQLite worker handles bounded jobs, and Markdown files store reports. No orchestration framework is added until evaluations justify it.
+
+
+## External research citation integrity
+
+External research reports now pass through a deterministic citation-link check. Markdown links are retained only when their exact URL was fetched during the current task. The report also receives a source registry containing the retrieved title and SHA-256 digest. Unfetched citation links are converted to plain labels and flagged for manual sourcing.
+
+This verifies source retrieval and link provenance only; it does **not** prove that every claim is entailed by the cited page. Claim-to-evidence-span validation remains planned.
