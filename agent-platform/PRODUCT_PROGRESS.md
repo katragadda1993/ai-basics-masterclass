@@ -76,3 +76,13 @@ Three failure paths considered: a model transport error reaching retry finalizat
 - [ ] Runtime execution remains pending in this repository-only session.
 
 The defect affected two paths: a transient failure scheduled for retry and a final failure after the attempt limit. Both now persist the same safe public message; detailed exception text is deliberately not stored. A worker-level regression should also verify that retry finalization itself cannot crash while handling an exception.
+
+
+## Bounded model tool-output budget
+
+- [x] Added UTF-8 byte-bounded JSON serialization for tool results before they are appended to model context.
+- [x] Oversized results are represented as valid JSON with an explicit `truncated` marker, original byte count, and bounded preview.
+- [x] Added tests for preserved small results, oversized results, multibyte text, and minimum-limit handling.
+- [ ] Runtime execution remains pending; no CI checks are enabled.
+
+Three cases considered: a large file read exhausting context, Unicode content exceeding a byte budget despite a short character count, and malformed/truncated tool output confusing the next model turn. Truncation is performed after JSON serialization and the wrapper is re-encoded until it fits the configured UTF-8 byte limit. This bounds each tool response, not total conversation context; total context budgeting and provider-specific token accounting remain future work. The single-agent loop remains preferable until evaluations show a supervisor improves reliability.
