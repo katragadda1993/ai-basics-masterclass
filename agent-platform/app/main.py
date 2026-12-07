@@ -38,7 +38,7 @@ app = FastAPI(title="Local-first Agentic Workflow Platform", version="0.4.0", li
 
 
 class TaskRequest(BaseModel):
-    workflow: Literal["workspace_research", "document_draft"] = "workspace_research"
+    workflow: Literal["workspace_research", "document_draft", "external_research"] = "workspace_research"
     prompt: str = Field(min_length=8, max_length=12000)
     demo: bool = False
 
