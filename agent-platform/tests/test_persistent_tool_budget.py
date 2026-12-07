@@ -1,5 +1,8 @@
 import tempfile
 import unittest
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
+import sqlite3
 from pathlib import Path
 from unittest.mock import patch
 
@@ -43,6 +46,50 @@ class PersistentToolBudgetTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 db.reserve_tool_call_budget("budget-task", requested, 4)
         self.assertEqual(db.get_task("budget-task")["tool_calls_used"], 0)
+
+    def test_concurrent_reservations_never_exceed_limit(self):
+        barrier = Barrier(8)
+
+        def reserve_one(_):
+            barrier.wait()
+            try:
+                db.reserve_tool_call_budget("budget-task", 1, 3)
+                return True
+            except ValueError:
+                return False
+
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            outcomes = list(pool.map(reserve_one, range(8)))
+
+        self.assertEqual(sum(outcomes), 3)
+        self.assertEqual(db.get_task("budget-task")["tool_calls_used"], 3)
+
+    def test_legacy_database_migration_adds_budget_without_losing_tasks(self):
+        legacy_path = Path(self.temp.name) / "legacy.sqlite3"
+        with sqlite3.connect(legacy_path) as legacy:
+            legacy.execute("""
+                CREATE TABLE tasks (
+                    id TEXT PRIMARY KEY, workflow TEXT NOT NULL, prompt TEXT NOT NULL,
+                    status TEXT NOT NULL, model TEXT NOT NULL, result TEXT,
+                    artifact_path TEXT, error TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+                )
+            """)
+            legacy.execute(
+                "INSERT INTO tasks VALUES(?,?,?,?,?,?,?,?,?,?)",
+                ("legacy-task", "workspace_research", "existing prompt", "queued",
+                 "local", None, None, None, "2026-01-01T00:00:00+00:00",
+                 "2026-01-01T00:00:00+00:00"),
+            )
+
+        with patch.object(db, "DB_PATH", legacy_path):
+            db.init_db()
+            with db.connect() as migrated:
+                row = migrated.execute(
+                    "SELECT prompt,tool_calls_used FROM tasks WHERE id='legacy-task'"
+                ).fetchone()
+
+        self.assertEqual(row["prompt"], "existing prompt")
+        self.assertEqual(row["tool_calls_used"], 0)
 
     def test_unknown_task_is_rejected(self):
         with self.assertRaises(KeyError):
