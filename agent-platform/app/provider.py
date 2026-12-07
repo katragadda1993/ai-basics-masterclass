@@ -46,7 +46,7 @@ class OpenAICompatibleLocalProvider:
 
     async def list_models(self) -> list[str]:
         try:
-            async with httpx.AsyncClient(timeout=10) as client:
+            async with httpx.AsyncClient(timeout=10, trust_env=False) as client:
                 response = await client.get(
                     f"{self.base_url}/models",
                     headers={"Authorization": f"Bearer {self.api_key}"},
@@ -67,7 +67,7 @@ class OpenAICompatibleLocalProvider:
             body["tools"] = tools
             body["tool_choice"] = "auto"
         try:
-            async with httpx.AsyncClient(timeout=self.timeout) as client:
+            async with httpx.AsyncClient(timeout=self.timeout, trust_env=False) as client:
                 response = await client.post(
                     f"{self.base_url}/chat/completions",
                     headers={"Authorization": f"Bearer {self.api_key}"},
