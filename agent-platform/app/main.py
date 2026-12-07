@@ -135,6 +135,13 @@ async def cancel_task(task_id: str):
     return {"id": task_id, "status": status}
 
 
+@app.get("/api/tasks/{task_id}/tool-executions")
+async def task_tool_executions(task_id: str):
+    if db.get_task(task_id) is None:
+        raise HTTPException(status_code=404, detail="Task not found")
+    return {"executions": db.list_tool_executions(task_id)}
+
+
 @app.get("/api/tasks/{task_id}/steps")
 async def task_steps(task_id: str):
     if db.get_task(task_id) is None:
