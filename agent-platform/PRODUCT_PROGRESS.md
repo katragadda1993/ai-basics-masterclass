@@ -142,3 +142,13 @@ Three cases considered: a hostile page title attempting to inject a Markdown lin
 - [ ] Test execution and live HTTP retrieval remain unverified in this repository-only session.
 
 Three failure cases considered: an approved source redirects to an unapproved destination; a server omits or lies about Content-Length and streams beyond the byte budget; and a response ends exactly at the configured budget. The implementation streams and counts actual bytes, so Content-Length is not trusted. Redirect validation remains per-hop. Residual DNS time-of-check/time-of-use risk remains because the HTTP client performs its own resolution; enforce outbound network policy outside the process for strong isolation.
+
+
+## Model tool-call batch budget
+
+- [x] Added a configurable per-response model tool-call limit (default 4, hard maximum 8).
+- [x] Reject an oversized or malformed tool-call batch before dispatching any tool from that response.
+- [x] Added four regression tests for exact-limit acceptance, oversized-batch rejection, non-list payloads and non-object entries.
+- [ ] Runtime execution remains pending; no CI checks are enabled.
+
+Three cases considered: a model emits many parallel read requests and creates excessive local work; a malformed provider response mixes objects and strings; and a valid response uses exactly the configured budget. The batch is rejected as a whole rather than partially executed, avoiding ambiguous partial side effects if a future adapter gains write capabilities. The current tools are read-only, but the same policy remains useful as adapters expand. This limit is per model response; the existing MAX_TOOL_ROUNDS separately bounds the number of model/tool cycles.
