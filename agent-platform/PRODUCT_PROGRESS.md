@@ -122,3 +122,14 @@ Three design cases considered: a redirect to an unapproved host (rejected at eac
 - [ ] Runtime tests and end-to-end citation evaluation remain pending.
 
 Three cases considered: a model invents a plausible source URL (link removed), a valid fetched source is cited (link retained and included in the source registry), and no source retrieval succeeds (report explicitly says no citations were verified). This deterministic validator does not prove that a cited page supports the adjacent claim; claim-to-span entailment scoring remains a separate planned evaluation and must not be represented as completed.
+
+
+## Untrusted research metadata hardening
+
+- [x] Escape retrieved page titles before inserting them into Markdown source registries.
+- [x] Percent-encode parentheses in report source-link destinations.
+- [x] Reject whitespace and control characters in URLs before retrieval.
+- [x] Add regression tests for hostile source titles and malformed URLs.
+- [ ] Runtime test execution and external retrieval smoke tests remain pending.
+
+Three cases considered: a hostile page title attempting to inject a Markdown link, a legitimate URL containing parentheses, and a URL containing whitespace/control characters. Retrieved metadata is untrusted just like page body text; report rendering must escape it independently of the network allowlist.
