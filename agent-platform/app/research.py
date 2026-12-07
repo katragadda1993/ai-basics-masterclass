@@ -138,7 +138,7 @@ def validate_report_citations(report, fetched_sources):
         invalid.append(target[:300])
         return label
 
-    cleaned = re.sub(r"\\[([^\\]]+)\\]\\((https?://[^\\s)]+)\\)", replace_link, report)
+    cleaned = re.sub(r"\[([^\]]+)\]\((https?://[^\s)]+)\)", replace_link, report)
     section = ["", "", "## Retrieved sources"]
     if verified:
         for url, item in verified.items():
@@ -153,4 +153,4 @@ def validate_report_citations(report, fetched_sources):
         section.append("No source-backed citation could be verified.")
     else:
         section.append(f"Verified {len(verified)} retrieved source URL(s). This validates source retrieval, not whether every factual claim is entailed by its cited page.")
-    return cleaned.rstrip() + "\\n" + "\\n".join(section) + "\\n"
+    return cleaned.rstrip() + "\n" + "\n".join(section) + "\n"
