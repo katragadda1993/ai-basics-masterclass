@@ -130,3 +130,8 @@ This verifies source retrieval and link provenance only; it does **not** prove t
 ## Research report rendering safety
 
 Retrieved page titles are untrusted metadata. The report generator encodes Markdown metacharacters and percent-encodes parentheses in source-link destinations. Source URLs containing whitespace or control characters are rejected before retrieval. This protects report structure from hostile metadata but does not prove factual entailment between a cited page and a report claim.
+
+
+## Research retrieval regression coverage
+
+The research source-policy suite also covers two boundary cases: every redirect destination is validated before another request is made, and streamed response bytes are counted as received rather than trusting a server-provided Content-Length. Run the full test command above after installing dependencies. These tests are committed but were not executed in the latest repository-only maintenance session; do not interpret committed tests as passing tests.
