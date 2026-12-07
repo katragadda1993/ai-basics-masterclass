@@ -39,6 +39,7 @@ class ProviderErrorRedactionTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("DO_NOT_LEAK", str(caught.exception))
         self.assertNotIn("local.example", str(caught.exception))
         self.assertFalse(BrokenClient.instances[-1].get("trust_env", True))
+        self.assertFalse(BrokenClient.instances[-1].get("trust_env", True))
 
     async def test_chat_transport_error_does_not_echo_url_or_query(self):
         provider = OpenAICompatibleLocalProvider()
