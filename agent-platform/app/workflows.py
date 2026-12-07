@@ -15,6 +15,7 @@ class WorkflowCancelled(Exception):
 
 MAX_TOOL_ROUNDS = max(1, min(int(os.getenv("MAX_TOOL_ROUNDS", "6")), 10))
 MAX_TOOL_CALLS_PER_RESPONSE = max(1, min(int(os.getenv("MAX_TOOL_CALLS_PER_RESPONSE", "4")), 8))
+MAX_TOOL_CALLS_PER_TASK = max(1, min(int(os.getenv("MAX_TOOL_CALLS_PER_TASK", "16")), 64))
 
 
 def validate_tool_call_batch(calls: Any, limit: int = MAX_TOOL_CALLS_PER_RESPONSE) -> list[dict[str, Any]]:
@@ -26,6 +27,17 @@ def validate_tool_call_batch(calls: Any, limit: int = MAX_TOOL_CALLS_PER_RESPONS
     if any(not isinstance(call, dict) for call in calls):
         raise ValueError("Every model tool call must be an object")
     return calls
+
+
+def validate_tool_call_budget(executed: int, calls: Any, limit: int = MAX_TOOL_CALLS_PER_TASK) -> list[dict[str, Any]]:
+    """Validate both per-response shape and the remaining per-task execution budget."""
+    if isinstance(executed, bool) or not isinstance(executed, int) or executed < 0:
+        raise ValueError("Executed tool-call count must be a non-negative integer")
+    batch = validate_tool_call_batch(calls)
+    if executed + len(batch) > limit:
+        raise ValueError(f"Task tool-call budget exceeded: {executed + len(batch)} requested; limit is {limit}")
+    return batch
+
 MAX_TOOL_OUTPUT_BYTES = max(256, min(int(os.getenv("MAX_TOOL_OUTPUT_BYTES", "32768")), 262144))
 DATA_DIR = Path(os.getenv("DATA_DIR", "./data")).expanduser().resolve()
 REPORT_DIR = DATA_DIR / "reports"
@@ -99,6 +111,7 @@ async def run_task(task_id: str, workflow: str, prompt: str, model: str) -> None
     ]
     final_text = ""
     fetched_sources: list[dict[str, Any]] = []
+    executed_tool_calls = 0
     try:
         for round_number in range(MAX_TOOL_ROUNDS + 1):
             if db.cancellation_requested(task_id):
@@ -106,7 +119,8 @@ async def run_task(task_id: str, workflow: str, prompt: str, model: str) -> None
             db.add_event(task_id, "model_request", f"Calling local model (tool round {round_number})")
             message = await provider.chat(messages, TOOL_SPECS if round_number < MAX_TOOL_ROUNDS else [])
             content = message.get("content") or ""
-            calls = validate_tool_call_batch(message.get("tool_calls") or [])
+            calls = validate_tool_call_budget(executed_tool_calls, message.get("tool_calls") or [])
+            executed_tool_calls += len(calls)
             if not calls:
                 final_text = content.strip()
                 break
