@@ -49,6 +49,17 @@ class ResearchSourcePolicyTests(unittest.TestCase):
         self.assertIn("Removed 1 unverified citation link", result)
         self.assertIn("SHA-256: `abc123`", result)
 
+    def test_source_title_is_escaped_as_untrusted_markdown(self):
+        source = {"url": "https://docs.example.org/page(test)", "title": "Guide](https://attacker.example)", "sha256": "abc123"}
+        result = research.validate_report_citations("Report", [source])
+        self.assertNotIn("](https://attacker.example)", result)
+        self.assertIn("https://docs.example.org/page%28test%29", result)
+
+    def test_rejects_whitespace_in_url(self):
+        with patch.dict(os.environ, {"RESEARCH_ALLOWED_HOSTS": "docs.example.org"}):
+            with self.assertRaises(ValueError):
+                research._validate_url("https://docs.example.org/a b")
+
     def test_citation_validator_reports_no_sources(self):
         result = research.validate_report_citations("A claim [fake](https://evil.example)", [])
         self.assertNotIn("[fake](https://evil.example)", result)
