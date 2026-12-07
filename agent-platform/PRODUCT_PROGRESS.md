@@ -182,3 +182,16 @@ Design cases: repeated batches across retries cannot reset the counter; an overs
 - [ ] Runtime execution remains pending; these tests are committed, not yet demonstrated passing.
 
 The concurrency test targets SQLite write-transaction serialization; the migration test targets upgrades from a pre-budget tasks table. These are distinct failure modes from ordinary sequential budget tests. The current budget intentionally counts reservations rather than confirmed dispatches, so crashes can conservatively consume unused capacity.
+
+
+## Durable per-call execution ledger
+
+- [x] Persist each tool call before dispatch with task, round, batch index, tool name, and provider call reference.
+- [x] Bind retry identity to a SHA-256 digest of canonical tool arguments; changed arguments cannot reuse an existing execution slot.
+- [x] Record reserved, started, succeeded, failed, and interrupted states with timestamps and bounded result-byte metadata.
+- [x] On startup recovery, mark started-but-unfinished calls interrupted instead of silently replaying them.
+- [x] Expose sanitized execution records through `GET /api/tasks/{id}/tool-executions`; raw arguments and provider call IDs are not returned.
+- [x] Add focused tests for lifecycle transitions, recovery, and argument-identity mismatch.
+- [ ] Runtime test execution, concurrent worker stress and end-to-end UI inspection remain pending.
+
+Three failure cases considered: a worker dies after dispatch begins (mark outcome uncertain and do not replay), a retry proposes different arguments at the same logical position (reject identity mismatch), and an observer inspects execution history (omit raw arguments and provider call IDs). This ledger improves auditability but cannot prove whether an external side effect completed when a process dies after sending a request. Any future write-capable adapter must implement approval and adapter-level idempotency; the current built-in tools remain read-only.
