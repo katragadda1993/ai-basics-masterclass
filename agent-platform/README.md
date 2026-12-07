@@ -125,3 +125,8 @@ FastAPI serves the UI/API, a compact provider adapter talks to an OpenAI-compati
 External research reports now pass through a deterministic citation-link check. Markdown links are retained only when their exact URL was fetched during the current task. The report also receives a source registry containing the retrieved title and SHA-256 digest. Unfetched citation links are converted to plain labels and flagged for manual sourcing.
 
 This verifies source retrieval and link provenance only; it does **not** prove that every claim is entailed by the cited page. Claim-to-evidence-span validation remains planned.
+
+
+## Research report rendering safety
+
+Retrieved page titles are untrusted metadata. The report generator encodes Markdown metacharacters and percent-encodes parentheses in source-link destinations. Source URLs containing whitespace or control characters are rejected before retrieval. This protects report structure from hostile metadata but does not prove factual entailment between a cited page and a report claim.
