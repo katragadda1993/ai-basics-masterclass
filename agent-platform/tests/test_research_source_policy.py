@@ -33,10 +33,6 @@ class ResearchSourcePolicyTests(unittest.TestCase):
                     research._validate_url("https://docs.example.org/page")
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
     def test_citation_validator_keeps_only_exactly_fetched_urls(self):
         sources = [{
             "url": "https://docs.example.org/guide",
@@ -58,3 +54,7 @@ if __name__ == "__main__":
         self.assertNotIn("[fake](https://evil.example)", result)
         self.assertIn("No external sources were successfully retrieved", result)
         self.assertIn("No source-backed citation could be verified", result)
+
+
+if __name__ == "__main__":
+    unittest.main()
