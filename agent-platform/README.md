@@ -143,3 +143,14 @@ Retrieved page titles are untrusted metadata. The report generator encodes Markd
 ## Research retrieval regression coverage
 
 The research source-policy suite also covers two boundary cases: every redirect destination is validated before another request is made, and streamed response bytes are counted as received rather than trusting a server-provided Content-Length. Run the full test command above after installing dependencies. These tests are committed but were not executed in the latest repository-only maintenance session; do not interpret committed tests as passing tests.
+
+
+## Durable task-wide tool budget
+
+The aggregate tool-call budget is persisted in SQLite (tasks.tool_calls_used), not held only in worker memory. Before dispatching a model-generated batch, the worker reserves the entire batch atomically. Reservations survive retries and process restarts. If a process stops after reservation but before all calls execute, the unused portion remains charged; this conservative behavior prevents replay from resetting the budget. The default remains 16 calls per task (maximum configurable value 64), with a separate per-response limit.
+
+Run the focused regression test with:
+
+```bash
+python -m unittest discover -s tests -p 'test_persistent_tool_budget.py' -v
+```
