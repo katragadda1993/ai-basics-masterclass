@@ -107,7 +107,7 @@ Three cases considered: a developer machine with corporate proxy variables, a co
 - [x] Exposed the fetch capability through strict model tool argument validation and added the `external_research` task workflow.
 - [x] Added policy regression tests for HTTPS, URL credentials, exact allowlisting, port restrictions and private DNS.
 - [ ] Runtime tests, end-to-end fetch, and citation precision evaluation not yet run.
-- [ ] Independent claim-to-source citation validator and persistent source registry remain planned.
+- [x] Deterministic exact-URL citation-link validator and per-report retrieved-source registry implemented.\n- [ ] Persistent cross-task source registry and claim-to-evidence-span entailment validation remain planned.
 
 Three design cases considered: a redirect to an unapproved host (rejected at each hop), a permitted hostname resolving to a private address (rejected), and an oversized or slow response (bounded by byte and time limits). The exact-host allowlist is deliberately opt-in and empty by default. DNS validation and the subsequent HTTP connection are separate operations, so DNS rebinding is not fully eliminated; OS/container egress restrictions are still required. Retrieved page content is always untrusted. The current workflow can ask the model to cite fetched sources, but does not yet independently prove each claim against a source span.
 
