@@ -48,6 +48,8 @@ def _allowed_hosts():
 
 
 def _validate_url(url):
+    if not isinstance(url, str) or any(ch.isspace() or ord(ch) < 32 for ch in url):
+        raise ValueError('Research source URL contains invalid characters')
     parsed = urlsplit(url)
     if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password:
         raise ValueError("Research sources must use credential-free HTTPS URLs")
@@ -142,7 +144,13 @@ def validate_report_citations(report, fetched_sources):
     section = ["", "", "## Retrieved sources"]
     if verified:
         for url, item in verified.items():
-            title = (item.get("title") or url).replace("[", "\\[").replace("]", "\\]")
+            title = str(item.get("title") or url)
+            for char, entity in [("&", "&amp;"), ("[", "&#91;"), ("]", "&#93;"), ("(", "&#40;"), (")", "&#41;"), ("<", "&lt;"), (">", "&gt;"), ("`", "&#96;"), ("#", "&#35;")]:
+                title = title.replace(char, entity)
+            title = " ".join(title.split())[:300]
+            safe_url = url.replace("(", "%28").replace(")", "%29")
+            digest = str(item.get("sha256", "unavailable")).replace("`", "")
+            section.append(f"- [{title}]({safe_url}) — SHA-256: `{digest}`")
             section.append(f"- [{title}]({url}) — SHA-256: `{item.get('sha256', 'unavailable')}`")
     else:
         section.append("No external sources were successfully retrieved.")
