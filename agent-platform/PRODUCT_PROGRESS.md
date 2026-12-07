@@ -133,3 +133,12 @@ Three cases considered: a model invents a plausible source URL (link removed), a
 - [ ] Runtime test execution and external retrieval smoke tests remain pending.
 
 Three cases considered: a hostile page title attempting to inject a Markdown link, a legitimate URL containing parentheses, and a URL containing whitespace/control characters. Retrieved metadata is untrusted just like page body text; report rendering must escape it independently of the network allowlist.
+
+
+## Research retrieval boundary regression coverage — follow-up
+
+- [x] Added a mocked redirect test asserting that the redirect destination is revalidated before a subsequent request.
+- [x] Added a streamed-response test asserting that the byte budget rejects an over-limit chunk rather than returning a partial document as complete.
+- [ ] Test execution and live HTTP retrieval remain unverified in this repository-only session.
+
+Three failure cases considered: an approved source redirects to an unapproved destination; a server omits or lies about Content-Length and streams beyond the byte budget; and a response ends exactly at the configured budget. The implementation streams and counts actual bytes, so Content-Length is not trusted. Redirect validation remains per-hop. Residual DNS time-of-check/time-of-use risk remains because the HTTP client performs its own resolution; enforce outbound network policy outside the process for strong isolation.
