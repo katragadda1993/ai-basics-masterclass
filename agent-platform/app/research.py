@@ -151,7 +151,6 @@ def validate_report_citations(report, fetched_sources):
             safe_url = url.replace("(", "%28").replace(")", "%29")
             digest = str(item.get("sha256", "unavailable")).replace("`", "")
             section.append(f"- [{title}]({safe_url}) — SHA-256: `{digest}`")
-            section.append(f"- [{title}]({url}) — SHA-256: `{item.get('sha256', 'unavailable')}`")
     else:
         section.append("No external sources were successfully retrieved.")
     section.extend(["", "## Citation validation", "Only Markdown links whose exact URL was fetched during this run are retained as verified citations."])
