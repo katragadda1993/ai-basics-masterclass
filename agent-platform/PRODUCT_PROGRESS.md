@@ -95,3 +95,18 @@ Three cases considered: a large file read exhausting context, Unicode content ex
 - [ ] Runtime execution remains pending; no CI checks are enabled.
 
 Three cases considered: a developer machine with corporate proxy variables, a container inheriting proxy environment settings, and a future deployment where a proxy is configured globally. In local-only mode, ambient proxy configuration must not silently redirect prompt traffic. This is defense-in-depth alongside endpoint host validation, not a network sandbox: operating-system/container egress policy is still needed to guarantee isolation from compromised local services or DNS-level attacks.
+
+
+## External research vertical slice — first delivery
+
+- [x] Added a real HTTPS source-fetch adapter with exact operator-configured hostname allowlisting.
+- [x] Revalidate every redirect target and cap redirect count.
+- [x] Reject URL credentials, non-default ports, unsupported schemes, and DNS answers that are not globally routable.
+- [x] Disable environment proxy inheritance, cap response bytes and request timeout, and accept only HTML/plain text.
+- [x] Extract readable page text and retain URL, title, byte count, SHA-256 digest, and an explicit untrusted-content marker.
+- [x] Exposed the fetch capability through strict model tool argument validation and added the `external_research` task workflow.
+- [x] Added policy regression tests for HTTPS, URL credentials, exact allowlisting, port restrictions and private DNS.
+- [ ] Runtime tests, end-to-end fetch, and citation precision evaluation not yet run.
+- [ ] Independent claim-to-source citation validator and persistent source registry remain planned.
+
+Three design cases considered: a redirect to an unapproved host (rejected at each hop), a permitted hostname resolving to a private address (rejected), and an oversized or slow response (bounded by byte and time limits). The exact-host allowlist is deliberately opt-in and empty by default. DNS validation and the subsequent HTTP connection are separate operations, so DNS rebinding is not fully eliminated; OS/container egress restrictions are still required. Retrieved page content is always untrusted. The current workflow can ask the model to cite fetched sources, but does not yet independently prove each claim against a source span.
