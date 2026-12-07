@@ -57,6 +57,13 @@ class ToolExecutionLedgerTests(unittest.TestCase):
         self.assertTrue(db.transition_tool_execution(ids[0], "started"))
         self.assertFalse(db.transition_tool_execution(ids[0], "started"))
 
+    def test_retry_cannot_rebind_execution_identity_to_new_arguments(self):
+        original = [{"id": "call-1", "function": {"name": "read_workspace_file", "arguments": {"path": "notes.md"}}}]
+        changed = [{"id": "call-1", "function": {"name": "read_workspace_file", "arguments": {"path": "../outside.txt"}}}]
+        db.reserve_tool_executions("ledger-task", original, 2)
+        with self.assertRaises(ValueError):
+            db.reserve_tool_executions("ledger-task", changed, 2)
+
     def test_unknown_task_batch_is_rejected(self):
         with self.assertRaises(Exception):
             db.reserve_tool_executions("missing", self.batch(), 0)
