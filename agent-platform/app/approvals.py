@@ -88,11 +88,28 @@ def create_approval(task_id: str, action_type: str, summary: str,
     return get_approval(task_id, approval_id)
 
 
+def _verify_payload_integrity(row: Any) -> dict[str, Any]:
+    """Fail closed if persisted approval content no longer matches its approved digest."""
+    try:
+        payload = json.loads(row["payload_json"])
+        _validate_payload(payload)
+        canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False)
+    except (TypeError, ValueError, json.JSONDecodeError) as exc:
+        raise ValueError("Stored approval payload failed integrity validation") from exc
+    actual = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+    if not hashlib.compare_digest(actual, row["payload_sha256"]):
+        raise ValueError("Stored approval payload digest mismatch; approval is unusable")
+    return payload
+
+
 def get_approval(task_id: str, approval_id: str) -> dict[str, Any] | None:
     with db.connect() as conn:
         row = conn.execute("SELECT * FROM approvals WHERE task_id=? AND approval_id=?",
                            (task_id, approval_id)).fetchone()
-        return dict(row) if row else None
+        if row is None:
+            return None
+        _verify_payload_integrity(row)
+        return dict(row)
 
 
 def list_approvals(task_id: str) -> list[dict[str, Any]]:
@@ -100,6 +117,8 @@ def list_approvals(task_id: str) -> list[dict[str, Any]]:
         rows = [dict(row) for row in conn.execute(
             "SELECT * FROM approvals WHERE task_id=? ORDER BY created_at", (task_id,)
         ).fetchall()]
+    for row in rows:
+        _verify_payload_integrity(row)
     now = datetime.now(timezone.utc).isoformat()
     for row in rows:
         if row["status"] == "pending" and row["expires_at"] <= now:
@@ -125,6 +144,7 @@ def decide_approval(task_id: str, approval_id: str, decision: str,
         ).fetchone()
         if row is None:
             raise KeyError("Approval not found")
+        _verify_payload_integrity(row)
         if row["status"] != "pending":
             if row["status"] == decision and row["decision_note"] == note:
                 return dict(row)
