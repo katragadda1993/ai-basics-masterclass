@@ -5,6 +5,7 @@ Approvals are records only: this module never executes the approved action.
 from __future__ import annotations
 
 import hashlib
+import hmac
 import json
 import re
 import uuid
@@ -97,7 +98,7 @@ def _verify_payload_integrity(row: Any) -> dict[str, Any]:
     except (TypeError, ValueError, json.JSONDecodeError) as exc:
         raise ValueError("Stored approval payload failed integrity validation") from exc
     actual = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
-    if not hashlib.compare_digest(actual, row["payload_sha256"]):
+    if not hmac.compare_digest(actual, row["payload_sha256"]):
         raise ValueError("Stored approval payload digest mismatch; approval is unusable")
     return payload
 
