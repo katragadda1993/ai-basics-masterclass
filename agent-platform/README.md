@@ -117,7 +117,7 @@ Provider transport errors return generic operator-facing messages rather than ec
 - No external messages, publishing, purchasing, merging, deletion or other remote write tool is implemented.
 - Authentication, TLS, multi-user authorization, encrypted credential storage and hardened process isolation are not implemented.
 - SQLite worker design is single-process. Do not run multiple replicas against the same database.
-- Startup recovery requeues interrupted model-backed tasks from the beginning; offline demo checkpoints preserve completed output.
+- Startup recovery requeues tasks only when no tool call left the reserved state; dispatched or uncertain calls require operator inspection. Offline demo checkpoints preserve completed output.
 - Retries are bounded; cancellation is cooperative and provider requests may run until timeout.
 
 ## Architecture
@@ -177,3 +177,8 @@ Select a task in the dashboard and inspect **Tool execution ledger** beneath its
 ## Recovery after an uncertain tool execution
 
 On startup, tasks interrupted before any tool call started may be requeued within the retry limit. If at least one tool call had started, its outcome is uncertain: the task is marked failed for operator inspection and is **not** automatically replayed. Inspect `GET /api/tasks/{id}/tool-executions` and any external system involved before submitting a replacement task. This avoids duplicate operations when a process stops after dispatch but before recording completion. It is intentionally safer than automatic recovery; the current UI does not yet provide a reconciliation or resume control.
+
+
+## Retry boundary after tool dispatch
+
+Worker retries are limited to failures that occur before any tool execution leaves the reserved state. Once a tool call is started, succeeded, failed, or interrupted, the task is terminally failed for inspection rather than replayed from the beginning. This intentionally prevents duplicate operations when a tool reports an error after a remote system may already have accepted the request. It is conservative even for current read-only tools; finer retry safety belongs in adapter-specific idempotency contracts, not a blanket worker retry.
