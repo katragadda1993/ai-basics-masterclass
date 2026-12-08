@@ -25,7 +25,7 @@ A small, runnable application for workspace research and document drafting. The 
 | External research citation-link validation | Implemented | Retains only exact URLs fetched during the task; appends source titles and SHA-256 digests; does not prove claim entailment |
 | Isolated software engineering and review | Planned | No code execution tool |
 | Browser automation, data analysis, email | Planned | No adapters exposed |
-| Approval gates and secure settings | Planned | Consequential integrations not implemented |
+| Persistent action-bound approval records | Implemented | SQLite records bind exact canonical payload digest, expiry and immutable decision; recording a decision never executes the action |\n| Approval dashboard controls | Implemented | Inspect exact proposed payload; approve/reject pending records; no execution adapter is connected |\n| Secure settings and authenticated operators | Planned | No credential vault or multi-user authentication |
 | Multi-user/remote deployment | Not supported | Keep bound to localhost |
 
 ## Docker quick start
@@ -222,3 +222,8 @@ curl -X POST http://localhost:8000/api/tasks/TASK_ID/approvals/APPROVAL_ID/decis
 ```
 
 Both create and decision responses state `action_executed: false`. An approval is bound to the canonical payload digest; changing the payload creates a different request and does not inherit the earlier decision.
+
+
+## Operator approval review
+
+Select a task and open **Pending approvals** in Task details. Expand **Inspect exact proposed payload** before deciding. Approve or reject records are bound to the stored payload digest and expire automatically; a decision is an audit record only and does not dispatch the action. The current application has no authenticated multi-user identity, no secure credential vault and no action executor connected to approvals. Keep the service bound to localhost and do not treat this single-user operator label as strong authentication.
