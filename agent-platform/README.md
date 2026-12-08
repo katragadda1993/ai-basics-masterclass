@@ -197,3 +197,8 @@ curl -X POST http://localhost:8000/api/tasks/TASK_ID/tool-executions/EXECUTION_I
 ```
 
 The API returns `replay_performed: false`. A future UI may surface these decisions, but no automatic retry or resume control is provided.
+
+
+## Dashboard operator reconciliation
+
+Select a task and inspect **Operator reconciliation** beneath its tool execution ledger. For each interrupted execution, the single local operator can record one immutable decision: confirmed completed, confirmed not executed, or unresolved. Add a concise investigation note. The UI confirms before submission and then displays the stored actor and timestamp. Reconciliation is audit-only: it does not alter the original execution state, resume a task, or replay an operation. Verify the relevant external system before recording a conclusion. This MVP has no authentication or multi-user identity; the actor label is a local single-operator attribution, not cryptographic proof of identity.
