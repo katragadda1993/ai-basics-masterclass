@@ -229,18 +229,21 @@ def recover_interrupted_tasks(max_attempts: int = 3) -> int:
     with connect() as db:
         rows = db.execute("SELECT id, attempts, cancel_requested FROM tasks WHERE status='running'").fetchall()
         for row in rows:
-            # A started tool call has an uncertain outcome after process death.
-            # Mark it interrupted; never silently replay it on task recovery.
-            db.execute(
+            # Any started tool call has an uncertain outcome after process death.
+            # Mark it interrupted and require operator inspection; replaying the
+            # workflow from its beginning could duplicate an external operation.
+            interrupted = db.execute(
                 "UPDATE tool_executions SET status='interrupted',finished_at=?,error_code='worker_interrupted' WHERE task_id=? AND status='started'",
                 (now, row["id"]),
-            )
+            ).rowcount
             if row["cancel_requested"]:
                 status, detail = "cancelled", "Cancellation completed during startup recovery"
+            elif interrupted:
+                status, detail = "failed", "Execution outcome uncertain; inspect interrupted tool calls before creating a new task"
             elif row["attempts"] >= max_attempts:
                 status, detail = "failed", "Retry limit reached after interrupted execution"
             else:
-                status, detail = "queued", "Recovered after interrupted execution"
+                status, detail = "queued", "Recovered before any tool execution started"
             db.execute("UPDATE tasks SET status=?, error=?, updated_at=? WHERE id=?",
                        (status, None if status == "queued" else detail, now, row["id"]))
             if status == "queued":
