@@ -52,6 +52,21 @@ class ToolExecutionLedgerTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             db.reserve_tool_executions("ledger-task", self.batch()[:1], 0)
 
+    def test_task_with_uncertain_started_call_is_not_automatically_requeued(self):
+        ids = db.reserve_tool_executions("ledger-task", self.batch()[:1], 0)
+        self.assertTrue(db.transition_tool_execution(ids[0], "started"))
+        db.update_task("ledger-task", status="running")
+        self.assertEqual(db.recover_interrupted_tasks(), 1)
+        task = db.get_task("ledger-task")
+        self.assertEqual(task["status"], "failed")
+        self.assertIn("outcome uncertain", task["error"])
+        self.assertEqual(db.list_tool_executions("ledger-task")[0]["status"], "interrupted")
+
+    def test_task_without_started_tool_call_can_be_requeued(self):
+        db.update_task("ledger-task", status="running")
+        self.assertEqual(db.recover_interrupted_tasks(), 1)
+        self.assertEqual(db.get_task("ledger-task")["status"], "queued")
+
     def test_reserved_but_not_started_execution_can_be_claimed_once(self):
         ids = db.reserve_tool_executions("ledger-task", self.batch()[:1], 0)
         self.assertTrue(db.transition_tool_execution(ids[0], "started"))
