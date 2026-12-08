@@ -256,3 +256,15 @@ Three cases considered: operator confirms an operation completed (record only; d
 - [ ] Browser interaction, API integration and runtime smoke tests remain unrun in this repository-only session.
 
 Three cases considered: a task with no interrupted calls (clear empty state), an already reconciled call (decision is read-only in UI), and concurrent/repeated submissions (server-side immutable uniqueness/idempotency remains authoritative; conflicting decisions return HTTP 409). The UI deliberately does not offer a "retry" button because an operator's statement is not proof of external state and must not silently authorize a new operation. Actor attribution remains a fixed local-operator label until authentication and multi-user identity are implemented.
+
+
+## Action-bound approval record foundation (2026-12-08)
+
+- [x] Added persistent approval requests bound to a canonical JSON payload SHA-256 digest.
+- [x] Added bounded expiry (30–3600 seconds), pending/approved/rejected/expired states, and immutable terminal decisions.
+- [x] Reject credential-like payload keys and non-JSON values; cap nesting, list sizes, summary and notes.
+- [x] Added task-scoped create/list/decision API endpoints and audit events.
+- [x] Added five focused regression tests for payload binding, idempotent decisions, conflicting decisions, credential-field rejection and invalid task/expiry.
+- [ ] Runtime tests, API integration, UI integration and actual approval-gated adapter execution remain unimplemented/unverified.
+
+Design cases: approval payload modified after review (digest changes; prior approval cannot be reused), request expires while awaiting an operator (listing transitions it to expired), and a payload attempts to smuggle credentials (credential-like keys rejected). Approval is deliberately a record, not an execution capability: no tool adapter consumes an approval yet, and every API response explicitly says no action was executed. Authentication is not present, so the app must remain bound to localhost and must not be exposed to untrusted networks. Next work is to bind a single-use approval to an adapter dispatch that rechecks the exact digest immediately before execution, then add authenticated operator identity and UI controls.
