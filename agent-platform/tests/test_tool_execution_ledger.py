@@ -100,5 +100,28 @@ class ToolExecutionLedgerTests(unittest.TestCase):
             db.reserve_tool_executions("missing", self.batch(), 0)
 
 
+
+    def test_worker_failure_after_successful_tool_is_not_retried(self):
+        ids = db.reserve_tool_executions("ledger-task", self.batch()[:1], 0)
+        self.assertTrue(db.transition_tool_execution(ids[0], "started"))
+        self.assertTrue(db.transition_tool_execution(ids[0], "succeeded", result_bytes=12))
+        db.update_task("ledger-task", status="running")
+        db.fail_or_retry("ledger-task", "later workflow step failed", max_attempts=3)
+        task = db.get_task("ledger-task")
+        self.assertEqual(task["status"], "failed")
+        self.assertIn("inspect the execution ledger", task["error"])
+        self.assertEqual(db.list_tool_executions("ledger-task")[0]["status"], "succeeded")
+
+    def test_cancellation_wins_over_worker_retry_finalization(self):
+        db.update_task("ledger-task", status="running")
+        with db.connect() as conn:
+            conn.execute("UPDATE tasks SET cancel_requested=1 WHERE id='ledger-task'")
+        db.fail_or_retry("ledger-task", "provider unavailable", max_attempts=3)
+        task = db.get_task("ledger-task")
+        self.assertEqual(task["status"], "cancelled")
+        self.assertEqual(task["error"], "Task cancelled by user")
+        self.assertFalse(any(event["event_type"] == "retry" for event in task["events"]))
+
+
 if __name__ == "__main__":
     unittest.main()
