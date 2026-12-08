@@ -16,7 +16,7 @@ A small, runnable application for workspace research and document drafting. The 
 | Aggregate task tool-call budget | Implemented | Rejects batches that exceed remaining task budget; default 16, maximum 64 |
 | Aggregate task tool-call budget | Implemented | Rejects batches that exceed remaining task budget; default 16, maximum 64 |
 | SQLite task/event queue | Implemented | Single process/worker |
-| Tool execution ledger UI | Implemented | Shows sanitized lifecycle, timestamps, result bytes and error codes; no raw arguments or execution tokens |
+| Tool execution ledger UI | Implemented | Shows sanitized lifecycle, timestamps, result bytes and error codes; no raw arguments or execution tokens |\n| Operator reconciliation API | Implemented | Records one immutable decision for interrupted calls; never replays or changes execution state |
 | Idempotent task submission | Implemented | Same key and payload reuse task |
 | Startup recovery and bounded retries | Implemented | Model-backed workflows restart from beginning |
 | Cooperative cancellation | Implemented | Between workflow/model operations |
@@ -182,3 +182,18 @@ On startup, tasks interrupted before any tool call started may be requeued withi
 ## Retry boundary after tool dispatch
 
 Worker retries are limited to failures that occur before any tool execution leaves the reserved state. Once a tool call is started, succeeded, failed, or interrupted, the task is terminally failed for inspection rather than replayed from the beginning. This intentionally prevents duplicate operations when a tool reports an error after a remote system may already have accepted the request. It is conservative even for current read-only tools; finer retry safety belongs in adapter-specific idempotency contracts, not a blanket worker retry.
+
+
+## Operator reconciliation of uncertain executions
+
+An interrupted tool call can have an uncertain external outcome. The reconciliation API lets a local operator record whether they independently confirmed completion, confirmed non-execution, or could not determine the outcome. A decision is immutable; repeating the same decision is idempotent and a conflicting decision returns HTTP 409. Reconciliation is an audit record only: it does not change the execution lifecycle, resume the task, or replay a tool. Inspect the affected external system before recording a conclusion. This endpoint is intended for a localhost-only single-operator deployment; authentication and multi-user attribution are not implemented.
+
+Example:
+
+```bash
+curl -X POST http://localhost:8000/api/tasks/TASK_ID/tool-executions/EXECUTION_ID/reconciliation \
+  -H 'Content-Type: application/json' \
+  -d '{"decision":"unresolved","note":"External outcome could not be verified"}'
+```
+
+The API returns `replay_performed: false`. A future UI may surface these decisions, but no automatic retry or resume control is provided.
