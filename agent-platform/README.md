@@ -227,3 +227,8 @@ Both create and decision responses state `action_executed: false`. An approval i
 ## Operator approval review
 
 Select a task and open **Pending approvals** in Task details. Expand **Inspect exact proposed payload** before deciding. Approve or reject records are bound to the stored payload digest and expire automatically; a decision is an audit record only and does not dispatch the action. The current application has no authenticated multi-user identity, no secure credential vault and no action executor connected to approvals. Keep the service bound to localhost and do not treat this single-user operator label as strong authentication.
+
+
+## Approval payload integrity
+
+Approval payloads are re-canonicalized and SHA-256 verified whenever an approval is inspected, listed, or decided. A corrupted or modified persisted payload fails closed: it cannot be approved, and its status remains unchanged. This detects accidental or unauthorized payload mutation relative to the stored digest; it is not a defense against an attacker who can modify both the payload and digest in the SQLite database. Protect the data directory with operating-system permissions and backups. No approved action is dispatched by this feature.
