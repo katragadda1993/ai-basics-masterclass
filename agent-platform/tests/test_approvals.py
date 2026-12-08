@@ -92,6 +92,17 @@ class ApprovalTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "digest mismatch"):
             approvals.list_approvals("task-a")
 
+    def test_per_task_approval_quota_is_enforced(self):
+        for _ in range(approvals.MAX_APPROVALS_PER_TASK):
+            self.create()
+        with self.assertRaisesRegex(ValueError, "approval limit"):
+            self.create()
+        with db.connect() as conn:
+            count = conn.execute(
+                "SELECT COUNT(*) FROM approvals WHERE task_id='task-a'"
+            ).fetchone()[0]
+        self.assertEqual(count, approvals.MAX_APPROVALS_PER_TASK)
+
     def test_unknown_task_and_invalid_ttl_are_rejected(self):
         with self.assertRaises(KeyError):
             approvals.create_approval("missing", "message.send", "Send", {})
