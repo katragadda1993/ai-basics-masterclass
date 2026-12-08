@@ -1,0 +1,62 @@
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from app import approvals, db
+
+
+class ApprovalTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        root = Path(self.temp.name)
+        self.patches = [patch.object(db, "DATA_DIR", root), patch.object(db, "DB_PATH", root / "approvals.sqlite3")]
+        for item in self.patches:
+            item.start()
+        db.init_db()
+        approvals.init_approvals()
+        db.create_task("task-a", "workspace_research", "Prepare a report", "local")
+
+    def tearDown(self):
+        for item in reversed(self.patches):
+            item.stop()
+        self.temp.cleanup()
+
+    def create(self):
+        return approvals.create_approval("task-a", "message.send", "Send prepared message",
+                                          {"recipient": "person@example.test", "body": "Hello"})
+
+    def test_approval_binds_exact_payload_digest_and_does_not_execute(self):
+        row = self.create()
+        self.assertEqual(len(row["payload_sha256"]), 64)
+        self.assertEqual(row["status"], "pending")
+        decided = approvals.decide_approval("task-a", row["approval_id"], "approved")
+        self.assertEqual(decided["status"], "approved")
+        self.assertIn("was not executed", db.get_task("task-a")["events"][-1]["detail"])
+
+    def test_rejection_is_terminal_and_idempotent(self):
+        row = self.create()
+        first = approvals.decide_approval("task-a", row["approval_id"], "rejected", note="Not authorized")
+        second = approvals.decide_approval("task-a", row["approval_id"], "rejected", note="Not authorized")
+        self.assertEqual(first["approval_id"], second["approval_id"])
+        with self.assertRaises(FileExistsError):
+            approvals.decide_approval("task-a", row["approval_id"], "approved")
+
+    def test_credential_like_fields_are_rejected(self):
+        with self.assertRaises(ValueError):
+            approvals.create_approval("task-a", "message.send", "Send", {"api_key": "never store"})
+
+    def test_payload_is_canonical_and_bound(self):
+        first = approvals.create_approval("task-a", "document.publish", "Publish", {"b": 2, "a": 1})
+        second = approvals.create_approval("task-a", "document.publish", "Publish", {"a": 1, "b": 2})
+        self.assertEqual(first["payload_sha256"], second["payload_sha256"])
+
+    def test_unknown_task_and_invalid_ttl_are_rejected(self):
+        with self.assertRaises(KeyError):
+            approvals.create_approval("missing", "message.send", "Send", {})
+        with self.assertRaises(ValueError):
+            approvals.create_approval("task-a", "message.send", "Send", {}, ttl_seconds=5)
+
+
+if __name__ == "__main__":
+    unittest.main()
