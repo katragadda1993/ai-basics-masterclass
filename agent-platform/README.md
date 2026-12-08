@@ -137,3 +137,57 @@ python -m unittest discover -s tests -p 'test_approvals.py' -v
 ```
 
 This protects three distinct paths: one individually bounded value, a large aggregate of otherwise valid values, and non-standard numeric values. The digest still detects changes only relative to its stored digest; it is not an HMAC and does not defend against an attacker who can rewrite both payload and digest in the database. Keep the data directory private and do not expose the unauthenticated service beyond localhost.
+
+## Retry boundary after tool dispatch
+
+Worker retries are limited to failures that occur before any tool execution leaves the reserved state. Once a tool call is started, succeeded, failed, or interrupted, the task is terminally failed for inspection rather than replayed from the beginning. This intentionally prevents duplicate operations when a tool reports an error after a remote system may already have accepted the request. It is conservative even for current read-only tools; finer retry safety belongs in adapter-specific idempotency contracts, not a blanket worker retry.
+
+
+## Operator reconciliation of uncertain executions
+
+An interrupted tool call can have an uncertain external outcome. The reconciliation API lets a local operator record whether they independently confirmed completion, confirmed non-execution, or could not determine the outcome. A decision is immutable; repeating the same decision is idempotent and a conflicting decision returns HTTP 409. Reconciliation is an audit record only: it does not change the execution lifecycle, resume the task, or replay a tool. Inspect the affected external system before recording a conclusion. This endpoint is intended for a localhost-only single-operator deployment; authentication and multi-user attribution are not implemented.
+
+Example:
+
+```bash
+curl -X POST http://localhost:8000/api/tasks/TASK_ID/tool-executions/EXECUTION_ID/reconciliation \
+  -H 'Content-Type: application/json' \
+  -d '{"decision":"unresolved","note":"External outcome could not be verified"}'
+```
+
+The API returns `replay_performed: false`. A future UI may surface these decisions, but no automatic retry or resume control is provided.
+
+
+## Dashboard operator reconciliation
+
+Select a task and inspect **Operator reconciliation** beneath its tool execution ledger. For each interrupted execution, the single local operator can record one immutable decision: confirmed completed, confirmed not executed, or unresolved. Add a concise investigation note. The UI confirms before submission and then displays the stored actor and timestamp. Reconciliation is audit-only: it does not alter the original execution state, resume a task, or replay an operation. Verify the relevant external system before recording a conclusion. This MVP has no authentication or multi-user identity; the actor label is a local single-operator attribution, not cryptographic proof of identity.
+
+
+## Persistent action approval records
+
+The API can create an approval request tied to a canonical SHA-256 digest of the exact JSON action payload, list requests, and record one terminal decision (`approved` or `rejected`). Requests expire after a bounded interval (30–3600 seconds; default 10 minutes). Credential-like payload keys are rejected. Decisions are immutable and audited. **This is an approval-record foundation only: it does not execute the action, and no current workflow adapter consumes approvals to authorize a side effect.** The app remains single-user/local-only without authentication; do not expose these endpoints to an untrusted network.
+
+API examples:
+
+```bash
+curl -X POST http://localhost:8000/api/tasks/TASK_ID/approvals \
+  -H 'Content-Type: application/json' \
+  -d '{"action_type":"message.send","summary":"Send prepared message","payload":{"recipient":"person@example.test","body":"Hello"}}'
+
+curl http://localhost:8000/api/tasks/TASK_ID/approvals
+curl -X POST http://localhost:8000/api/tasks/TASK_ID/approvals/APPROVAL_ID/decision \
+  -H 'Content-Type: application/json' \
+  -d '{"decision":"rejected","note":"Please revise first"}'
+```
+
+Both create and decision responses state `action_executed: false`. An approval is bound to the canonical payload digest; changing the payload creates a different request and does not inherit the earlier decision.
+
+
+## Operator approval review
+
+Select a task and open **Pending approvals** in Task details. Expand **Inspect exact proposed payload** before deciding. Approve or reject records are bound to the stored payload digest and expire automatically; a decision is an audit record only and does not dispatch the action. The current application has no authenticated multi-user identity, no secure credential vault and no action executor connected to approvals. Keep the service bound to localhost and do not treat this single-user operator label as strong authentication.
+
+
+## Approval payload integrity
+
+Approval payloads are re-canonicalized and SHA-256 verified whenever an approval is inspected, listed, or decided. A corrupted or modified persisted payload fails closed: it cannot be approved, and its status remains unchanged. This detects accidental or unauthorized payload mutation relative to the stored digest; it is not a defense against an attacker who can modify both the payload and digest in the SQLite database. Protect the data directory with operating-system permissions and backups. No approved action is dispatched by this feature.
