@@ -232,3 +232,15 @@ Three cases considered: provider failure before tools (bounded retry remains ava
 - [ ] Runtime execution remains pending; tests are committed but have not been run in this environment.
 
 Three failure cases considered: a completed operation followed by a later model/workflow failure (do not replay the parent task), cancellation racing with retry finalization (cancellation wins), and a transient provider failure before any tool dispatch (existing bounded retry remains valid). This confirms the intended conservative policy at both sides of the dispatch boundary. It does not provide exactly-once external effects or operator reconciliation.
+
+
+## Operator reconciliation audit records
+
+- [x] Added a separate SQLite reconciliation table for interrupted tool executions.
+- [x] Added immutable decisions: confirmed completed, confirmed not executed, and unresolved.
+- [x] Added idempotent same-decision submission and conflict rejection for a different decision.
+- [x] Added task-scoped list and record APIs; reconciliation never changes execution state or dispatches/replays work.
+- [x] Added five focused regression tests for valid decisions, idempotency, conflicts, non-interrupted calls, and invalid/missing inputs.
+- [ ] Runtime tests, API integration tests, and dashboard controls remain unverified/planned.
+
+Three cases considered: operator confirms an operation completed (record only; do not repeat it), confirms it did not execute (record only; a replacement task still requires a separate deliberate action), and cannot determine outcome (record unresolved and preserve the no-replay boundary). A separate audit table was chosen over changing the tool execution status enum because the original lifecycle facts must remain immutable. The API is local single-operator functionality; authentication and multi-user actor attribution remain absent.
