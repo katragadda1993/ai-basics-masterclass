@@ -244,3 +244,15 @@ Three failure cases considered: a completed operation followed by a later model/
 - [ ] Runtime tests, API integration tests, and dashboard controls remain unverified/planned.
 
 Three cases considered: operator confirms an operation completed (record only; do not repeat it), confirms it did not execute (record only; a replacement task still requires a separate deliberate action), and cannot determine outcome (record unresolved and preserve the no-replay boundary). A separate audit table was chosen over changing the tool execution status enum because the original lifecycle facts must remain immutable. The API is local single-operator functionality; authentication and multi-user actor attribution remain absent.
+
+
+## Dashboard operator reconciliation controls (2026-12-08)
+
+- [x] Added an operator reconciliation panel beneath the per-task execution ledger.
+- [x] Displays interrupted executions and existing immutable decisions.
+- [x] Offers the three supported decisions with a bounded investigation note and a confirmation step.
+- [x] Refreshes the panel after task selection, progress events, and successful/failed submissions.
+- [x] Clearly states that reconciliation is audit-only and never replays or resumes work.
+- [ ] Browser interaction, API integration and runtime smoke tests remain unrun in this repository-only session.
+
+Three cases considered: a task with no interrupted calls (clear empty state), an already reconciled call (decision is read-only in UI), and concurrent/repeated submissions (server-side immutable uniqueness/idempotency remains authoritative; conflicting decisions return HTTP 409). The UI deliberately does not offer a "retry" button because an operator's statement is not proof of external state and must not silently authorize a new operation. Actor attribution remains a fixed local-operator label until authentication and multi-user identity are implemented.
