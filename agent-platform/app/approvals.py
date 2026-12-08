@@ -15,6 +15,7 @@ from typing import Any
 from . import db
 
 SENSITIVE_KEY = re.compile(r"(password|secret|token|api[_-]?key|authorization|cookie)", re.I)
+MAX_PAYLOAD_BYTES = 64 * 1024
 
 
 def _validate_payload(value: Any, depth: int = 0) -> None:
@@ -34,6 +35,16 @@ def _validate_payload(value: Any, depth: int = 0) -> None:
         raise ValueError("Approval payload must contain JSON values only")
     elif isinstance(value, str) and len(value) > 4000:
         raise ValueError("Approval payload string is too long")
+
+
+def _canonical_payload(payload: Any) -> str:
+    """Validate and serialize a bounded canonical payload for durable review."""
+    _validate_payload(payload)
+    canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"),
+                           ensure_ascii=False, allow_nan=False)
+    if len(canonical.encode("utf-8")) > MAX_PAYLOAD_BYTES:
+        raise ValueError(f"Approval payload exceeds {MAX_PAYLOAD_BYTES} bytes")
+    return canonical
 
 
 def init_approvals() -> None:
@@ -67,8 +78,7 @@ def create_approval(task_id: str, action_type: str, summary: str,
         raise ValueError("Approval payload must be a JSON object")
     if isinstance(ttl_seconds, bool) or not isinstance(ttl_seconds, int) or not 30 <= ttl_seconds <= 3600:
         raise ValueError("Approval expiry must be between 30 and 3600 seconds")
-    _validate_payload(payload)
-    canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False)
+    canonical = _canonical_payload(payload)
     digest = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
     now = datetime.now(timezone.utc)
     approval_id = str(uuid.uuid4())
@@ -93,8 +103,7 @@ def _verify_payload_integrity(row: Any) -> dict[str, Any]:
     """Fail closed if persisted approval content no longer matches its approved digest."""
     try:
         payload = json.loads(row["payload_json"])
-        _validate_payload(payload)
-        canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False)
+        canonical = _canonical_payload(payload)
     except (TypeError, ValueError, json.JSONDecodeError) as exc:
         raise ValueError("Stored approval payload failed integrity validation") from exc
     actual = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
@@ -125,9 +134,12 @@ def list_approvals(task_id: str) -> list[dict[str, Any]]:
         if row["status"] == "pending" and row["expires_at"] <= now:
             decide_approval(task_id, row["approval_id"], "expired", "system")
     with db.connect() as conn:
-        return [dict(row) for row in conn.execute(
+        rows = [dict(row) for row in conn.execute(
             "SELECT * FROM approvals WHERE task_id=? ORDER BY created_at", (task_id,)
         ).fetchall()]
+    for row in rows:
+        _verify_payload_integrity(row)
+    return rows
 
 
 def decide_approval(task_id: str, approval_id: str, decision: str,
