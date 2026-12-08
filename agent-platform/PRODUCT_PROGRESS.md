@@ -299,3 +299,13 @@ Three cases considered: accidental database payload corruption, an attempted pay
 - [ ] Runtime test execution remains pending.
 
 Three cases considered: repeated submissions against one task, concurrent submissions near the limit, and attempts to bypass the quota by allowing older records to expire. The quota counts all records and is not reset by expiry, keeping list responses predictably bounded. This does not replace global rate limiting, authentication or database storage quotas.
+
+
+## Approval quota concurrency regression (2026-12-09)
+
+- [x] Added an eight-worker barrier race against a task with four remaining approval slots.
+- [x] Assert exactly four submissions succeed and four receive the quota error.
+- [x] Assert the final persisted approval count is exactly 100.
+- [ ] Runtime execution remains pending; test is committed but not run in this repository-only session.
+
+This test exercises the actual contention window rather than merely checking sequential quota behavior. It covers the near-capacity concurrent case; a lock timeout or unrelated SQLite operational error is deliberately not treated as a quota rejection. SQLite's immediate write transaction remains the serialization mechanism. This does not add global throttling or authenticated operator identity.
