@@ -14,9 +14,9 @@ A small, runnable application for workspace research and document drafting. The 
 | Workspace-scoped file tools | Implemented | Read-only text files; tool responses are byte-bounded |
 | Model tool-call batch budget | Implemented | Rejects an oversized batch before dispatch; default 4, maximum 8 |
 | Aggregate task tool-call budget | Implemented | Rejects batches that exceed remaining task budget; default 16, maximum 64 |
-| Aggregate task tool-call budget | Implemented | Rejects batches that exceed remaining task budget; default 16, maximum 64 |
 | SQLite task/event queue | Implemented | Single process/worker |
-| Tool execution ledger UI | Implemented | Shows sanitized lifecycle, timestamps, result bytes and error codes; no raw arguments or execution tokens |\n| Operator reconciliation API | Implemented | Records one immutable decision for interrupted calls; never replays or changes execution state |
+| Tool execution ledger UI | Implemented | Shows sanitized lifecycle, timestamps, result bytes and error codes; no raw arguments or execution tokens |
+| Operator reconciliation API | Implemented | Records one immutable decision for interrupted calls; never replays or changes execution state |
 | Idempotent task submission | Implemented | Same key and payload reuse task |
 | Startup recovery and bounded retries | Implemented | Model-backed workflows restart from beginning |
 | Cooperative cancellation | Implemented | Between workflow/model operations |
@@ -25,7 +25,9 @@ A small, runnable application for workspace research and document drafting. The 
 | External research citation-link validation | Implemented | Retains only exact URLs fetched during the task; appends source titles and SHA-256 digests; does not prove claim entailment |
 | Isolated software engineering and review | Planned | No code execution tool |
 | Browser automation, data analysis, email | Planned | No adapters exposed |
-| Persistent action-bound approval records | Implemented | SQLite records bind exact canonical payload digest, expiry and immutable decision; recording a decision never executes the action |\n| Approval dashboard controls | Implemented | Inspect exact proposed payload; approve/reject pending records; no execution adapter is connected |\n| Secure settings and authenticated operators | Planned | No credential vault or multi-user authentication |
+| Persistent action-bound approval records | Implemented | SQLite records bind exact canonical payload digest, expiry and immutable decision; recording a decision never executes the action |
+| Approval dashboard controls | Implemented | Inspect exact proposed payload; approve/reject pending records; no execution adapter is connected |
+| Secure settings and authenticated operators | Planned | No credential vault or multi-user authentication |
 | Multi-user/remote deployment | Not supported | Keep bound to localhost |
 
 ## Docker quick start
@@ -124,111 +126,14 @@ Provider transport errors return generic operator-facing messages rather than ec
 
 FastAPI serves the UI/API, a compact provider adapter talks to an OpenAI-compatible local endpoint, deterministic Python tools enforce workspace scope, a SQLite worker handles bounded jobs, and Markdown files store reports. No orchestration framework is added until evaluations justify it.
 
+## Approval payload storage limits
 
-## Tool execution budgets\n\nThe workflow enforces both a per-response batch cap and an aggregate per-task cap. Defaults are 4 calls per model response and 16 calls per task (maximum configurable values: 8 and 64). A batch that would exceed the remaining task budget is rejected before any call in that batch executes. This bounds repeated model requests, not wall-clock duration or total tool output bytes; those have separate limits.\n\n## Tool execution budgets
+Approval requests now enforce a 64 KiB maximum on the complete canonical UTF-8 JSON payload, in addition to per-string, nesting and list limits. The bound is checked after serialization, so many individually valid fields cannot create an oversized approval row or inspection response. Non-finite numbers (NaN and infinities) are rejected by strict JSON serialization. Existing persisted approval payloads are rechecked against the same limits during inspection and decision; malformed, oversized or digest-mismatched records fail closed.
 
-The workflow enforces both a per-response batch cap and an aggregate per-task cap. Defaults are 4 calls per model response and 16 calls per task (maximum configurable values: 8 and 64). A batch that would exceed the remaining task budget is rejected before any call in that batch executes. This bounds repeated model requests, not wall-clock duration or total tool output bytes; those have separate limits.
-
-## External research citation integrity
-
-External research reports now pass through a deterministic citation-link check. Markdown links are retained only when their exact URL was fetched during the current task. The report also receives a source registry containing the retrieved title and SHA-256 digest. Unfetched citation links are converted to plain labels and flagged for manual sourcing.
-
-This verifies source retrieval and link provenance only; it does **not** prove that every claim is entailed by the cited page. Claim-to-evidence-span validation remains planned.
-
-
-## Research report rendering safety
-
-Retrieved page titles are untrusted metadata. The report generator encodes Markdown metacharacters and percent-encodes parentheses in source-link destinations. Source URLs containing whitespace or control characters are rejected before retrieval. This protects report structure from hostile metadata but does not prove factual entailment between a cited page and a report claim.
-
-
-## Research retrieval regression coverage
-
-The research source-policy suite also covers two boundary cases: every redirect destination is validated before another request is made, and streamed response bytes are counted as received rather than trusting a server-provided Content-Length. Run the full test command above after installing dependencies. These tests are committed but were not executed in the latest repository-only maintenance session; do not interpret committed tests as passing tests.
-
-
-## Durable task-wide tool budget
-
-The aggregate tool-call budget is persisted in SQLite (tasks.tool_calls_used), not held only in worker memory. Before dispatching a model-generated batch, the worker reserves the entire batch atomically. Reservations survive retries and process restarts. If a process stops after reservation but before all calls execute, the unused portion remains charged; this conservative behavior prevents replay from resetting the budget. The default remains 16 calls per task (maximum configurable value 64), with a separate per-response limit.
-
-Run the focused regression test with:
+Focused test:
 
 ```bash
-python -m unittest discover -s tests -p 'test_persistent_tool_budget.py' -v
+python -m unittest discover -s tests -p 'test_approvals.py' -v
 ```
 
-
-## Durable tool execution ledger
-
-Every model-requested tool call is recorded before dispatch with a task/round/index identity, tool name, canonical-arguments SHA-256, and lifecycle status. The API exposes sanitized records at `GET /api/tasks/{id}/tool-executions`; raw arguments, provider call IDs, and claim capabilities are not returned. A process restart marks calls that were already started as `interrupted` rather than silently replaying them. A retry cannot reuse the same logical position with different arguments.
-
-This is conservative at the external-side-effect boundary: an interrupted operation has an uncertain outcome and requires inspection rather than automatic replay. Current built-in tools are read-only; future write-capable adapters must add explicit approval and adapter-level idempotency before use. The ledger records execution state, not proof that a remote operation did or did not take effect.
-
-Run the focused ledger tests:
-
-```bash
-python -m unittest discover -s tests -p 'test_tool_execution_ledger.py' -v
-```
-
-
-## Inspecting tool executions
-
-Select a task in the dashboard and inspect **Tool execution ledger** beneath its workflow steps. Each record shows the tool name, model round/call index, lifecycle status, timestamps, result byte count and a sanitized error code. Raw arguments, provider call IDs and execution capabilities are deliberately excluded. The same records are available from `GET /api/tasks/{id}/tool-executions`.
-
-## Recovery after an uncertain tool execution
-
-On startup, tasks interrupted before any tool call started may be requeued within the retry limit. If at least one tool call had started, its outcome is uncertain: the task is marked failed for operator inspection and is **not** automatically replayed. Inspect `GET /api/tasks/{id}/tool-executions` and any external system involved before submitting a replacement task. This avoids duplicate operations when a process stops after dispatch but before recording completion. It is intentionally safer than automatic recovery; the current UI does not yet provide a reconciliation or resume control.
-
-
-## Retry boundary after tool dispatch
-
-Worker retries are limited to failures that occur before any tool execution leaves the reserved state. Once a tool call is started, succeeded, failed, or interrupted, the task is terminally failed for inspection rather than replayed from the beginning. This intentionally prevents duplicate operations when a tool reports an error after a remote system may already have accepted the request. It is conservative even for current read-only tools; finer retry safety belongs in adapter-specific idempotency contracts, not a blanket worker retry.
-
-
-## Operator reconciliation of uncertain executions
-
-An interrupted tool call can have an uncertain external outcome. The reconciliation API lets a local operator record whether they independently confirmed completion, confirmed non-execution, or could not determine the outcome. A decision is immutable; repeating the same decision is idempotent and a conflicting decision returns HTTP 409. Reconciliation is an audit record only: it does not change the execution lifecycle, resume the task, or replay a tool. Inspect the affected external system before recording a conclusion. This endpoint is intended for a localhost-only single-operator deployment; authentication and multi-user attribution are not implemented.
-
-Example:
-
-```bash
-curl -X POST http://localhost:8000/api/tasks/TASK_ID/tool-executions/EXECUTION_ID/reconciliation \
-  -H 'Content-Type: application/json' \
-  -d '{"decision":"unresolved","note":"External outcome could not be verified"}'
-```
-
-The API returns `replay_performed: false`. A future UI may surface these decisions, but no automatic retry or resume control is provided.
-
-
-## Dashboard operator reconciliation
-
-Select a task and inspect **Operator reconciliation** beneath its tool execution ledger. For each interrupted execution, the single local operator can record one immutable decision: confirmed completed, confirmed not executed, or unresolved. Add a concise investigation note. The UI confirms before submission and then displays the stored actor and timestamp. Reconciliation is audit-only: it does not alter the original execution state, resume a task, or replay an operation. Verify the relevant external system before recording a conclusion. This MVP has no authentication or multi-user identity; the actor label is a local single-operator attribution, not cryptographic proof of identity.
-
-
-## Persistent action approval records
-
-The API can create an approval request tied to a canonical SHA-256 digest of the exact JSON action payload, list requests, and record one terminal decision (`approved` or `rejected`). Requests expire after a bounded interval (30–3600 seconds; default 10 minutes). Credential-like payload keys are rejected. Decisions are immutable and audited. **This is an approval-record foundation only: it does not execute the action, and no current workflow adapter consumes approvals to authorize a side effect.** The app remains single-user/local-only without authentication; do not expose these endpoints to an untrusted network.
-
-API examples:
-
-```bash
-curl -X POST http://localhost:8000/api/tasks/TASK_ID/approvals \\
-  -H 'Content-Type: application/json' \\
-  -d '{"action_type":"message.send","summary":"Send prepared message","payload":{"recipient":"person@example.test","body":"Hello"}}'
-
-curl http://localhost:8000/api/tasks/TASK_ID/approvals
-curl -X POST http://localhost:8000/api/tasks/TASK_ID/approvals/APPROVAL_ID/decision \\
-  -H 'Content-Type: application/json' \\
-  -d '{"decision":"rejected","note":"Please revise first"}'
-```
-
-Both create and decision responses state `action_executed: false`. An approval is bound to the canonical payload digest; changing the payload creates a different request and does not inherit the earlier decision.
-
-
-## Operator approval review
-
-Select a task and open **Pending approvals** in Task details. Expand **Inspect exact proposed payload** before deciding. Approve or reject records are bound to the stored payload digest and expire automatically; a decision is an audit record only and does not dispatch the action. The current application has no authenticated multi-user identity, no secure credential vault and no action executor connected to approvals. Keep the service bound to localhost and do not treat this single-user operator label as strong authentication.
-
-
-## Approval payload integrity
-
-Approval payloads are re-canonicalized and SHA-256 verified whenever an approval is inspected, listed, or decided. A corrupted or modified persisted payload fails closed: it cannot be approved, and its status remains unchanged. This detects accidental or unauthorized payload mutation relative to the stored digest; it is not a defense against an attacker who can modify both the payload and digest in the SQLite database. Protect the data directory with operating-system permissions and backups. No approved action is dispatched by this feature.
+This protects three distinct paths: one individually bounded value, a large aggregate of otherwise valid values, and non-standard numeric values. The digest still detects changes only relative to its stored digest; it is not an HMAC and does not defend against an attacker who can rewrite both payload and digest in the database. Keep the data directory private and do not expose the unauthenticated service beyond localhost.
