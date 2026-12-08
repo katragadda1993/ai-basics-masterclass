@@ -110,5 +110,37 @@ class ApprovalTests(unittest.TestCase):
             approvals.create_approval("task-a", "message.send", "Send", {}, ttl_seconds=5)
 
 
+    def test_concurrent_approval_submissions_cannot_exceed_task_quota(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from threading import Barrier
+
+        for _ in range(approvals.MAX_APPROVALS_PER_TASK - 4):
+            self.create()
+        barrier = Barrier(8)
+
+        def submit(index):
+            barrier.wait()
+            try:
+                approvals.create_approval(
+                    "task-a", "message.send", f"Concurrent request {index}",
+                    {"body": f"message {index}"},
+                )
+                return "created"
+            except ValueError as exc:
+                if "approval limit" in str(exc):
+                    return "limited"
+                raise
+
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            outcomes = list(pool.map(submit, range(8)))
+        self.assertEqual(outcomes.count("created"), 4)
+        self.assertEqual(outcomes.count("limited"), 4)
+        with db.connect() as conn:
+            count = conn.execute(
+                "SELECT COUNT(*) FROM approvals WHERE task_id='task-a'"
+            ).fetchone()[0]
+        self.assertEqual(count, approvals.MAX_APPROVALS_PER_TASK)
+
+
 if __name__ == "__main__":
     unittest.main()
