@@ -206,3 +206,10 @@ Three failure cases considered: a worker dies after dispatch begins (mark outcom
 - [ ] Browser end-to-end test and runtime smoke test remain pending.
 
 Three cases considered: a task with no tool calls (clear empty state), an operation that becomes interrupted after restart (visible terminal state), and a task whose tool calls progress while selected (event-driven refresh). The UI consumes the existing inspection API rather than creating a second persistence path; this keeps the database as the source of truth and avoids exposing execution credentials.
+
+## Recovery safety for uncertain tool outcomes
+
+- [x] Startup recovery now distinguishes tasks interrupted before tool dispatch from tasks with a started tool execution.
+- [x] Tasks with uncertain started-call outcomes are marked for inspection instead of automatically requeued from the beginning.
+- [x] Added regression tests for both safe pre-dispatch requeue and uncertain post-dispatch non-replay.
+- [ ] Operator reconciliation/resume UI remains planned; no external side effect is automatically retried.
