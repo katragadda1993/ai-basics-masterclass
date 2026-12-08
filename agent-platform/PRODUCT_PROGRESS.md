@@ -213,3 +213,13 @@ Three cases considered: a task with no tool calls (clear empty state), an operat
 - [x] Tasks with uncertain started-call outcomes are marked for inspection instead of automatically requeued from the beginning.
 - [x] Added regression tests for both safe pre-dispatch requeue and uncertain post-dispatch non-replay.
 - [ ] Operator reconciliation/resume UI remains planned; no external side effect is automatically retried.
+
+
+## Retry safety after tool dispatch
+
+- [x] Worker finalization now retries only failures that occur before any tool execution leaves the reserved state.
+- [x] Any started, succeeded, failed, or interrupted tool execution prevents automatic whole-task replay.
+- [x] Added regression tests for pre-dispatch retry eligibility and post-dispatch terminal failure.
+- [ ] Runtime execution remains pending; no CI checks are enabled.
+
+Three cases considered: provider failure before tools (bounded retry remains available), a tool error after dispatch (terminal inspection avoids possible duplicate effects), and timeout/process interruption during a tool (uncertain state is not replayed). This deliberately trades some retry availability for at-most-once dispatch behavior at the worker level; it does not guarantee exactly-once external effects.
