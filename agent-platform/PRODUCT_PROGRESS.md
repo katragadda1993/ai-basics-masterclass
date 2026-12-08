@@ -195,3 +195,14 @@ The concurrency test targets SQLite write-transaction serialization; the migrati
 - [ ] Runtime test execution, concurrent worker stress and end-to-end UI inspection remain pending.
 
 Three failure cases considered: a worker dies after dispatch begins (mark outcome uncertain and do not replay), a retry proposes different arguments at the same logical position (reject identity mismatch), and an observer inspects execution history (omit raw arguments and provider call IDs). This ledger improves auditability but cannot prove whether an external side effect completed when a process dies after sending a request. Any future write-capable adapter must implement approval and adapter-level idempotency; the current built-in tools remain read-only.
+
+
+## Dashboard tool execution visibility
+
+- [x] Added a per-task tool execution ledger panel to the dashboard.
+- [x] Displays tool name, round/call index, lifecycle status, timestamps, result byte count and sanitized error code.
+- [x] Refreshes ledger records when progress events arrive and when a task is selected.
+- [x] Keeps raw arguments, provider call IDs, and execution capabilities out of the UI.
+- [ ] Browser end-to-end test and runtime smoke test remain pending.
+
+Three cases considered: a task with no tool calls (clear empty state), an operation that becomes interrupted after restart (visible terminal state), and a task whose tool calls progress while selected (event-driven refresh). The UI consumes the existing inspection API rather than creating a second persistence path; this keeps the database as the source of truth and avoids exposing execution credentials.
