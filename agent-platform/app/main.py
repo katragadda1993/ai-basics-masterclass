@@ -12,7 +12,7 @@ from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import db
+from . import db, reconciliation
 from .demo import run_demo_task
 from .provider import ModelProviderError, OpenAICompatibleLocalProvider
 from .tools import ensure_workspace
@@ -26,6 +26,7 @@ async def lifespan(app: FastAPI):
     ensure_workspace()
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     db.init_db()
+    reconciliation.init_reconciliation()
     db.recover_interrupted_tasks()
     stop = asyncio.Event()
     worker = asyncio.create_task(worker_loop(stop))
@@ -35,6 +36,11 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="Local-first Agentic Workflow Platform", version="0.4.0", lifespan=lifespan)
+
+
+class ReconciliationRequest(BaseModel):
+    decision: Literal["confirmed_completed", "confirmed_not_executed", "unresolved"]
+    note: str = Field(default="", max_length=1000)
 
 
 class TaskRequest(BaseModel):
@@ -140,6 +146,30 @@ async def task_tool_executions(task_id: str):
     if db.get_task(task_id) is None:
         raise HTTPException(status_code=404, detail="Task not found")
     return {"executions": db.list_tool_executions(task_id)}
+
+
+@app.get("/api/tasks/{task_id}/reconciliations")
+async def task_reconciliations(task_id: str):
+    if db.get_task(task_id) is None:
+        raise HTTPException(status_code=404, detail="Task not found")
+    return {"reconciliations": reconciliation.list_reconciliations(task_id)}
+
+
+@app.post("/api/tasks/{task_id}/tool-executions/{execution_id}/reconciliation", status_code=201)
+async def reconcile_tool_execution(task_id: str, execution_id: str, request: ReconciliationRequest):
+    if db.get_task(task_id) is None:
+        raise HTTPException(status_code=404, detail="Task not found")
+    try:
+        record = reconciliation.record_reconciliation(
+            task_id, execution_id, request.decision, request.note
+        )
+        return {"reconciliation": record, "replay_performed": False}
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail="Tool execution not found") from exc
+    except FileExistsError as exc:
+        raise HTTPException(status_code=409, detail="A different decision is already recorded") from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
 
 
 @app.get("/api/tasks/{task_id}/steps")
