@@ -173,3 +173,7 @@ python -m unittest discover -s tests -p 'test_tool_execution_ledger.py' -v
 ## Inspecting tool executions
 
 Select a task in the dashboard and inspect **Tool execution ledger** beneath its workflow steps. Each record shows the tool name, model round/call index, lifecycle status, timestamps, result byte count and a sanitized error code. Raw arguments, provider call IDs and execution capabilities are deliberately excluded. The same records are available from `GET /api/tasks/{id}/tool-executions`.
+
+## Recovery after an uncertain tool execution
+
+On startup, tasks interrupted before any tool call started may be requeued within the retry limit. If at least one tool call had started, its outcome is uncertain: the task is marked failed for operator inspection and is **not** automatically replayed. Inspect `GET /api/tasks/{id}/tool-executions` and any external system involved before submitting a replacement task. This avoids duplicate operations when a process stops after dispatch but before recording completion. It is intentionally safer than automatic recovery; the current UI does not yet provide a reconciliation or resume control.
