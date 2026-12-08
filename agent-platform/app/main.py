@@ -12,7 +12,7 @@ from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import db, reconciliation
+from . import approvals, db, reconciliation
 from .demo import run_demo_task
 from .provider import ModelProviderError, OpenAICompatibleLocalProvider
 from .tools import ensure_workspace
@@ -27,6 +27,7 @@ async def lifespan(app: FastAPI):
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     db.init_db()
     reconciliation.init_reconciliation()
+    approvals.init_approvals()
     db.recover_interrupted_tasks()
     stop = asyncio.Event()
     worker = asyncio.create_task(worker_loop(stop))
@@ -42,6 +43,16 @@ class ReconciliationRequest(BaseModel):
     decision: Literal["confirmed_completed", "confirmed_not_executed", "unresolved"]
     note: str = Field(default="", max_length=1000)
 
+
+class ApprovalRequest(BaseModel):
+    action_type: str = Field(min_length=2, max_length=64)
+    summary: str = Field(min_length=1, max_length=500)
+    payload: dict
+    ttl_seconds: int = Field(default=600, ge=30, le=3600)
+
+class ApprovalDecisionRequest(BaseModel):
+    decision: Literal["approved", "rejected"]
+    note: str = Field(default="", max_length=1000)
 
 class TaskRequest(BaseModel):
     workflow: Literal["workspace_research", "document_draft", "external_research"] = "workspace_research"
@@ -171,6 +182,36 @@ async def reconcile_tool_execution(task_id: str, execution_id: str, request: Rec
     except ValueError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
 
+
+@app.get("/api/tasks/{task_id}/approvals")
+async def task_approvals(task_id: str):
+    if db.get_task(task_id) is None:
+        raise HTTPException(status_code=404, detail="Task not found")
+    return {"approvals": approvals.list_approvals(task_id)}
+
+@app.post("/api/tasks/{task_id}/approvals", status_code=201)
+async def create_task_approval(task_id: str, request: ApprovalRequest):
+    if db.get_task(task_id) is None:
+        raise HTTPException(status_code=404, detail="Task not found")
+    try:
+        record = approvals.create_approval(task_id, request.action_type, request.summary, request.payload, request.ttl_seconds)
+        return {"approval": record, "action_executed": False}
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+@app.post("/api/tasks/{task_id}/approvals/{approval_id}/decision")
+async def decide_task_approval(task_id: str, approval_id: str, request: ApprovalDecisionRequest):
+    if db.get_task(task_id) is None:
+        raise HTTPException(status_code=404, detail="Task not found")
+    try:
+        record = approvals.decide_approval(task_id, approval_id, request.decision, note=request.note)
+        return {"approval": record, "action_executed": False}
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail="Approval not found") from exc
+    except FileExistsError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 @app.get("/api/tasks/{task_id}/steps")
 async def task_steps(task_id: str):
