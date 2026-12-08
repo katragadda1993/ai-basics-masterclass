@@ -19,7 +19,7 @@ Branch: `agent-platform/local-first-mvp`
 - [ ] Dependency lockfile and broader installation reproducibility
 - [ ] External evidence-backed research with citation validation
 - [ ] Sandboxed software engineering workflow and review
-- [ ] Approval gates and settings/credential management
+- [x] Persistent action-bound approval records and task-scoped API\n- [x] Dashboard approval inspection and approve/reject controls (decision records only; no action execution)\n- [ ] Authenticated operators, secure settings/credential management and approval-to-executor integration
 - [ ] Browser and data-analysis workflows
 
 ## Latest privacy hardening
@@ -268,3 +268,14 @@ Three cases considered: a task with no interrupted calls (clear empty state), an
 - [ ] Runtime tests, API integration, UI integration and actual approval-gated adapter execution remain unimplemented/unverified.
 
 Design cases: approval payload modified after review (digest changes; prior approval cannot be reused), request expires while awaiting an operator (listing transitions it to expired), and a payload attempts to smuggle credentials (credential-like keys rejected). Approval is deliberately a record, not an execution capability: no tool adapter consumes an approval yet, and every API response explicitly says no action was executed. Authentication is not present, so the app must remain bound to localhost and must not be exposed to untrusted networks. Next work is to bind a single-use approval to an adapter dispatch that rechecks the exact digest immediately before execution, then add authenticated operator identity and UI controls.
+
+
+## Operator approval dashboard
+
+- [x] Task detail view lists persistent approval requests, exact payload, digest, expiry and terminal decision metadata.
+- [x] Pending requests expose explicit approve/reject controls with a confirmation prompt and optional decision note.
+- [x] Refreshes approval state after decisions and progress events.
+- [ ] Browser interaction and API integration tests not run; no runnable checkout was available in this automation session.
+- [ ] Approval records do not authorize or execute side effects. Authenticated operator identity, exact-digest revalidation at dispatch, atomic one-time consumption and adapter idempotency are required before connecting any consequential executor.
+
+Three cases considered: reviewing a pending request before expiry; reloading a task after a decision; and racing duplicate UI submissions. The database remains authoritative for expiry and immutable decisions, while the UI disables controls during submission and reloads server state. A single deterministic approval panel is preferred over agent-generated approval summaries because the operator must inspect the exact stored payload.
