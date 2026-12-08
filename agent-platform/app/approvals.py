@@ -16,6 +16,7 @@ from . import db
 
 SENSITIVE_KEY = re.compile(r"(password|secret|token|api[_-]?key|authorization|cookie)", re.I)
 MAX_PAYLOAD_BYTES = 64 * 1024
+MAX_APPROVALS_PER_TASK = 100
 
 
 def _validate_payload(value: Any, depth: int = 0) -> None:
@@ -83,8 +84,16 @@ def create_approval(task_id: str, action_type: str, summary: str,
     now = datetime.now(timezone.utc)
     approval_id = str(uuid.uuid4())
     with db.connect() as conn:
+        # Serialize the per-task quota check with insertion so concurrent requests
+        # cannot each observe spare capacity and exceed the bound.
+        conn.execute("BEGIN IMMEDIATE")
         if conn.execute("SELECT 1 FROM tasks WHERE id=?", (task_id,)).fetchone() is None:
             raise KeyError("Task not found")
+        count = conn.execute(
+            "SELECT COUNT(*) FROM approvals WHERE task_id=?", (task_id,)
+        ).fetchone()[0]
+        if count >= MAX_APPROVALS_PER_TASK:
+            raise ValueError(f"Task approval limit of {MAX_APPROVALS_PER_TASK} reached")
         conn.execute(
             """INSERT INTO approvals
                (approval_id,task_id,action_type,summary,payload_json,payload_sha256,status,created_at,expires_at)
