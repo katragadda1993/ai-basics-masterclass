@@ -223,3 +223,12 @@ Three cases considered: a task with no tool calls (clear empty state), an operat
 - [ ] Runtime execution remains pending; no CI checks are enabled.
 
 Three cases considered: provider failure before tools (bounded retry remains available), a tool error after dispatch (terminal inspection avoids possible duplicate effects), and timeout/process interruption during a tool (uncertain state is not replayed). This deliberately trades some retry availability for at-most-once dispatch behavior at the worker level; it does not guarantee exactly-once external effects.
+
+
+## Retry finalization edge-case coverage (2026-12-08)
+
+- [x] Added regression coverage proving a successful tool call also blocks whole-task retry when a later workflow step fails.
+- [x] Added regression coverage proving a recorded cancellation wins over provider retry finalization.
+- [ ] Runtime execution remains pending; tests are committed but have not been run in this environment.
+
+Three failure cases considered: a completed operation followed by a later model/workflow failure (do not replay the parent task), cancellation racing with retry finalization (cancellation wins), and a transient provider failure before any tool dispatch (existing bounded retry remains valid). This confirms the intended conservative policy at both sides of the dispatch boundary. It does not provide exactly-once external effects or operator reconciliation.
