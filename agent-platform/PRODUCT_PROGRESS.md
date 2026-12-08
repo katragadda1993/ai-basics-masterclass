@@ -289,3 +289,13 @@ Three cases considered: reviewing a pending request before expiry; reloading a t
 - [ ] Runtime test execution remains pending; repository-only changes were committed without a runnable checkout.
 
 Three cases considered: accidental database payload corruption, an attempted payload substitution before approval, and tampering discovered while listing task approvals. The digest detects payload changes relative to the stored digest, but cannot protect against an attacker who can modify both columns; filesystem permissions and stronger database integrity controls remain necessary. This feature deliberately strengthens approval records without introducing execution semantics or pretending a recorded approval is an execution capability.
+
+
+## Approval request resource quota
+
+- [x] Enforced a maximum of 100 approval records per task.
+- [x] Quota check and insert execute under SQLite `BEGIN IMMEDIATE`, preventing concurrent requests from exceeding the cap.
+- [x] Added regression coverage that fills the quota and verifies the next request is rejected without inserting an extra row.
+- [ ] Runtime test execution remains pending.
+
+Three cases considered: repeated submissions against one task, concurrent submissions near the limit, and attempts to bypass the quota by allowing older records to expire. The quota counts all records and is not reset by expiry, keeping list responses predictably bounded. This does not replace global rate limiting, authentication or database storage quotas.
