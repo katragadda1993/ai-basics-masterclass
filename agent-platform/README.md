@@ -16,6 +16,7 @@ A small, runnable application for workspace research and document drafting. The 
 | Aggregate task tool-call budget | Implemented | Rejects batches that exceed remaining task budget; default 16, maximum 64 |
 | Aggregate task tool-call budget | Implemented | Rejects batches that exceed remaining task budget; default 16, maximum 64 |
 | SQLite task/event queue | Implemented | Single process/worker |
+| Tool execution ledger UI | Implemented | Shows sanitized lifecycle, timestamps, result bytes and error codes; no raw arguments or execution tokens |
 | Idempotent task submission | Implemented | Same key and payload reuse task |
 | Startup recovery and bounded retries | Implemented | Model-backed workflows restart from beginning |
 | Cooperative cancellation | Implemented | Between workflow/model operations |
@@ -167,3 +168,8 @@ Run the focused ledger tests:
 ```bash
 python -m unittest discover -s tests -p 'test_tool_execution_ledger.py' -v
 ```
+
+
+## Inspecting tool executions
+
+Select a task in the dashboard and inspect **Tool execution ledger** beneath its workflow steps. Each record shows the tool name, model round/call index, lifecycle status, timestamps, result byte count and a sanitized error code. Raw arguments, provider call IDs and execution capabilities are deliberately excluded. The same records are available from `GET /api/tasks/{id}/tool-executions`.
