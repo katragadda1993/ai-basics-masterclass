@@ -202,3 +202,23 @@ The API returns `replay_performed: false`. A future UI may surface these decisio
 ## Dashboard operator reconciliation
 
 Select a task and inspect **Operator reconciliation** beneath its tool execution ledger. For each interrupted execution, the single local operator can record one immutable decision: confirmed completed, confirmed not executed, or unresolved. Add a concise investigation note. The UI confirms before submission and then displays the stored actor and timestamp. Reconciliation is audit-only: it does not alter the original execution state, resume a task, or replay an operation. Verify the relevant external system before recording a conclusion. This MVP has no authentication or multi-user identity; the actor label is a local single-operator attribution, not cryptographic proof of identity.
+
+
+## Persistent action approval records
+
+The API can create an approval request tied to a canonical SHA-256 digest of the exact JSON action payload, list requests, and record one terminal decision (`approved` or `rejected`). Requests expire after a bounded interval (30–3600 seconds; default 10 minutes). Credential-like payload keys are rejected. Decisions are immutable and audited. **This is an approval-record foundation only: it does not execute the action, and no current workflow adapter consumes approvals to authorize a side effect.** The app remains single-user/local-only without authentication; do not expose these endpoints to an untrusted network.
+
+API examples:
+
+```bash
+curl -X POST http://localhost:8000/api/tasks/TASK_ID/approvals \\
+  -H 'Content-Type: application/json' \\
+  -d '{"action_type":"message.send","summary":"Send prepared message","payload":{"recipient":"person@example.test","body":"Hello"}}'
+
+curl http://localhost:8000/api/tasks/TASK_ID/approvals
+curl -X POST http://localhost:8000/api/tasks/TASK_ID/approvals/APPROVAL_ID/decision \\
+  -H 'Content-Type: application/json' \\
+  -d '{"decision":"rejected","note":"Please revise first"}'
+```
+
+Both create and decision responses state `action_executed: false`. An approval is bound to the canonical payload digest; changing the payload creates a different request and does not inherit the earlier decision.
