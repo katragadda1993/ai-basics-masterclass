@@ -191,3 +191,15 @@ Select a task and open **Pending approvals** in Task details. Expand **Inspect e
 ## Approval payload integrity
 
 Approval payloads are re-canonicalized and SHA-256 verified whenever an approval is inspected, listed, or decided. A corrupted or modified persisted payload fails closed: it cannot be approved, and its status remains unchanged. This detects accidental or unauthorized payload mutation relative to the stored digest; it is not a defense against an attacker who can modify both the payload and digest in the SQLite database. Protect the data directory with operating-system permissions and backups. No approved action is dispatched by this feature.
+
+
+## Approval request quota
+
+A task may have at most 100 approval records, including expired and decided records. Creation checks the quota and inserts under one SQLite `BEGIN IMMEDIATE` transaction, so concurrent submissions cannot race past the per-task limit. This bounds approval-list response growth and prevents unbounded approval-row creation for a single task. The limit is intentionally not reset when requests expire: operators should create a new task for a new approval batch. This is a local single-process SQLite safeguard, not a substitute for API authentication or database-level storage quotas.
+
+Focused test:
+
+```bash
+python -m unittest discover -s tests -p 'test_approvals.py' -v
+```
+
