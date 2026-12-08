@@ -283,10 +283,20 @@ def fail_or_retry(task_id: str, error: str, max_attempts: int = 3) -> None:
             status, event_type = "cancelled", "cancelled"
             detail, stored_error = "Cancellation won race with retry/failure finalization", "Task cancelled by user"
         else:
-            status = "queued" if row["attempts"] < max_attempts else "failed"
-            event_type = "retry" if status == "queued" else "failed"
-            detail = "Worker retry scheduled" if status == "queued" else "Retry limit reached after repeated workflow failures"
-            stored_error = "Workflow attempt failed. Inspect protected local server logs for details."
+            # Once any tool call has left the reserved state, its effects may be
+            # uncertain. Do not restart the model loop and risk repeating it.
+            dispatched = db.execute(
+                "SELECT COUNT(*) FROM tool_executions WHERE task_id=? AND status IN ('started','succeeded','failed','interrupted')",
+                (task_id,),
+            ).fetchone()[0]
+            if dispatched:
+                status, event_type = "failed", "failed"
+                detail = "Workflow stopped after tool dispatch; inspect the execution ledger before retrying"
+            else:
+                status = "queued" if row["attempts"] < max_attempts else "failed"
+                event_type = "retry" if status == "queued" else "failed"
+                detail = "Worker retry scheduled before tool dispatch" if status == "queued" else "Retry limit reached before tool dispatch"
+            stored_error = "Workflow attempt failed. Inspect the execution ledger and protected local server logs for details."
         db.execute("UPDATE tasks SET status=?, error=?, updated_at=? WHERE id=? AND status='running'",
                    (status, stored_error, now, task_id))
         db.execute("INSERT INTO events(task_id,event_type,detail,created_at) VALUES(?,?,?,?)",
