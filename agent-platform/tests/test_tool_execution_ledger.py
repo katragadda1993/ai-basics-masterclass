@@ -79,6 +79,22 @@ class ToolExecutionLedgerTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             db.reserve_tool_executions("ledger-task", changed, 2)
 
+    def test_worker_failure_after_tool_dispatch_is_not_retried(self):
+        ids = db.reserve_tool_executions("ledger-task", self.batch()[:1], 0)
+        self.assertTrue(db.transition_tool_execution(ids[0], "started"))
+        self.assertTrue(db.transition_tool_execution(ids[0], "failed", error_code="tool_error"))
+        db.update_task("ledger-task", status="running")
+        db.fail_or_retry("ledger-task", "transient-looking failure", max_attempts=3)
+        task = db.get_task("ledger-task")
+        self.assertEqual(task["status"], "failed")
+        self.assertIn("inspect the execution ledger", task["error"])
+        self.assertEqual(db.list_tool_executions("ledger-task")[0]["status"], "failed")
+
+    def test_worker_failure_before_tool_dispatch_can_retry(self):
+        db.update_task("ledger-task", status="running")
+        db.fail_or_retry("ledger-task", "provider unavailable", max_attempts=3)
+        self.assertEqual(db.get_task("ledger-task")["status"], "queued")
+
     def test_unknown_task_batch_is_rejected(self):
         with self.assertRaises(Exception):
             db.reserve_tool_executions("missing", self.batch(), 0)
