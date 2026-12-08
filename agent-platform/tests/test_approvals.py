@@ -51,6 +51,35 @@ class ApprovalTests(unittest.TestCase):
         second = approvals.create_approval("task-a", "document.publish", "Publish", {"a": 1, "b": 2})
         self.assertEqual(first["payload_sha256"], second["payload_sha256"])
 
+
+    def test_tampered_payload_is_rejected_on_inspection(self):
+        row = self.create()
+        with db.connect() as conn:
+            conn.execute("UPDATE approvals SET payload_json=? WHERE approval_id=?",
+                         ('{"recipient":"attacker@example.test","body":"Changed"}', row["approval_id"]))
+        with self.assertRaisesRegex(ValueError, "digest mismatch"):
+            approvals.get_approval("task-a", row["approval_id"])
+
+    def test_tampered_payload_cannot_be_approved(self):
+        row = self.create()
+        with db.connect() as conn:
+            conn.execute("UPDATE approvals SET payload_json=? WHERE approval_id=?",
+                         ('{"recipient":"attacker@example.test","body":"Changed"}', row["approval_id"]))
+        with self.assertRaisesRegex(ValueError, "digest mismatch"):
+            approvals.decide_approval("task-a", row["approval_id"], "approved")
+        with db.connect() as conn:
+            status = conn.execute("SELECT status FROM approvals WHERE approval_id=?",
+                                  (row["approval_id"],)).fetchone()["status"]
+        self.assertEqual(status, "pending")
+
+    def test_tampered_payload_is_rejected_in_task_approval_list(self):
+        row = self.create()
+        with db.connect() as conn:
+            conn.execute("UPDATE approvals SET payload_json=? WHERE approval_id=?",
+                         ('{"recipient":"attacker@example.test"}', row["approval_id"]))
+        with self.assertRaisesRegex(ValueError, "digest mismatch"):
+            approvals.list_approvals("task-a")
+
     def test_unknown_task_and_invalid_ttl_are_rejected(self):
         with self.assertRaises(KeyError):
             approvals.create_approval("missing", "message.send", "Send", {})
