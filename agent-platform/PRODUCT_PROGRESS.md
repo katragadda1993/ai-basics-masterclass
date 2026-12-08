@@ -279,3 +279,13 @@ Design cases: approval payload modified after review (digest changes; prior appr
 - [ ] Approval records do not authorize or execute side effects. Authenticated operator identity, exact-digest revalidation at dispatch, atomic one-time consumption and adapter idempotency are required before connecting any consequential executor.
 
 Three cases considered: reviewing a pending request before expiry; reloading a task after a decision; and racing duplicate UI submissions. The database remains authoritative for expiry and immutable decisions, while the UI disables controls during submission and reloads server state. A single deterministic approval panel is preferred over agent-generated approval summaries because the operator must inspect the exact stored payload.
+
+
+## Approval payload integrity verification
+
+- [x] Re-canonicalize persisted approval payloads and verify SHA-256 before inspection, listing, or decision.
+- [x] Fail closed on malformed or modified payloads; approval status remains pending and no action is dispatched.
+- [x] Add regression tests for tampering through single-record inspection, task listing, and decision submission.
+- [ ] Runtime test execution remains pending; repository-only changes were committed without a runnable checkout.
+
+Three cases considered: accidental database payload corruption, an attempted payload substitution before approval, and tampering discovered while listing task approvals. The digest detects payload changes relative to the stored digest, but cannot protect against an attacker who can modify both columns; filesystem permissions and stronger database integrity controls remain necessary. This feature deliberately strengthens approval records without introducing execution semantics or pretending a recorded approval is an execution capability.
