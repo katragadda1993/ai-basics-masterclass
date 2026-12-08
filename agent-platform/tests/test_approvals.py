@@ -51,6 +51,18 @@ class ApprovalTests(unittest.TestCase):
         second = approvals.create_approval("task-a", "document.publish", "Publish", {"a": 1, "b": 2})
         self.assertEqual(first["payload_sha256"], second["payload_sha256"])
 
+    def test_oversized_serialized_payload_is_rejected(self):
+        with self.assertRaisesRegex(ValueError, "exceeds 65536 bytes"):
+            approvals.create_approval("task-a", "message.send", "Send", {"body": "x" * 65536})
+
+    def test_nested_payload_size_is_bounded_after_serialization(self):
+        payload = {"items": [{"value": "x" * 3000} for _ in range(30)]}
+        with self.assertRaisesRegex(ValueError, "exceeds 65536 bytes"):
+            approvals.create_approval("task-a", "message.send", "Send", payload)
+
+    def test_non_finite_numbers_are_rejected(self):
+        with self.assertRaises(ValueError):
+            approvals.create_approval("task-a", "message.send", "Send", {"amount": float("nan")})
 
     def test_tampered_payload_is_rejected_on_inspection(self):
         row = self.create()
