@@ -45,3 +45,21 @@ This source delivery has not been run in a target environment. No installation, 
 
 ### Trade-off
 The standard-library synchronous demo remains deliberately simple. A durable worker, lease/claim protocol, cancellation and restart recovery should be introduced together with real model execution, rather than simulating a queue that cannot execute.
+
+
+## Session 3 — idempotent task submission
+
+### Implemented in source
+- Added an additive SQLite column migration and partial unique index for non-null idempotency keys.
+- Submission acquires `BEGIN IMMEDIATE` before lookup and insertion, preventing concurrent check-then-insert races.
+- First submission returns HTTP 201; a replay returns the original task ID with HTTP 200.
+- Keys are restricted to 8–128 safe ASCII characters.
+- Added integration tests for duplicate replay and invalid keys.
+
+### Design review
+1. A client retries after losing a response: reuse the key and receive the original task.
+2. Two handlers race: the SQLite write reservation and unique index allow only one record.
+3. Malformed or oversized keys are rejected before database access.
+
+### Limitations
+Idempotency is opt-in and clients must persist their key. It protects task creation only; consequential external actions still require a separate execution ledger and reconciliation. Tests are committed but not run in this environment.
