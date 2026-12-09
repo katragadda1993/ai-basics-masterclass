@@ -1,6 +1,6 @@
 """Minimal local-first task dashboard. Python standard library only."""
 from __future__ import annotations
-import json, os, sqlite3, uuid
+import json, os, re, sqlite3, uuid
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -12,6 +12,7 @@ DB = DATA / "agent-platform.sqlite3"
 HOST = os.environ.get("HOST", "127.0.0.1")
 PORT = int(os.environ.get("PORT", "8787"))
 DEMO = os.environ.get("DEMO_MODE", "true").lower() == "true"
+WORKFLOWS = {"research", "software", "data", "planning"}
 
 def now():
     return datetime.now(timezone.utc).isoformat()
@@ -26,7 +27,9 @@ def connect():
 
 def initialize():
     with connect() as db:
-        mode = db.execute("PRAGMA journal_mode=WAL").fetchone()[0]
+        mode = db.execute("PRAGMA journal_mode").fetchone()[0]
+        if str(mode).lower() != "wal":
+            mode = db.execute("PRAGMA journal_mode=WAL").fetchone()[0]
         if str(mode).lower() != "wal":
             raise RuntimeError("SQLite WAL mode could not be enabled")
         db.execute("""CREATE TABLE IF NOT EXISTS tasks (
@@ -42,33 +45,28 @@ def event(db, task_id, kind, detail):
                (task_id, kind, detail, now()))
 
 def run_demo(db, task_id, workflow, prompt):
-    # Deliberately deterministic: demo never calls a model or external service.
-    steps = [
+    for kind, detail in [
       ("queued", "Task accepted and persisted."),
       ("planning", "Validated workflow and bounded input."),
       ("execution", "Demo adapter executed locally; no external side effects."),
       ("completed", "Demo result generated.")
-    ]
-    for kind, detail in steps:
+    ]:
         event(db, task_id, kind, detail)
-    result = {
-      "title": "Local demo result",
-      "workflow": workflow,
-      "request": prompt,
-      "summary": "This is a deterministic demonstration. Connect a model provider and workflow adapter to perform live work.",
-      "safety": "No network access, external tools, or consequential actions were used."
-    }
+    result = {"title": "Local demo result", "workflow": workflow, "request": prompt,
+      "summary": "Deterministic demonstration only; no live model or external tool was invoked.",
+      "safety": "No network access or consequential actions were used."}
     db.execute("UPDATE tasks SET status='completed',result=?,updated_at=? WHERE id=?",
                (json.dumps(result), now(), task_id))
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "LocalAgentPlatform/0.1"
+    server_version = "LocalAgentPlatform/0.2"
     def send_json(self, status, payload):
         body = json.dumps(payload).encode()
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
         self.end_headers()
         self.wfile.write(body)
     def do_GET(self):
@@ -77,7 +75,8 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 with connect() as db:
                     db.execute("SELECT 1")
-                self.send_json(200, {"ok": True, "demo_mode": DEMO, "database": "ready"})
+                self.send_json(200, {"ok": True, "demo_mode": DEMO, "database": "ready",
+                                     "execution_enabled": False})
             except Exception:
                 self.send_json(503, {"ok": False, "database": "unavailable"})
             return
@@ -86,23 +85,40 @@ class Handler(BaseHTTPRequestHandler):
                 rows = db.execute("SELECT * FROM tasks ORDER BY created_at DESC LIMIT 100").fetchall()
             self.send_json(200, {"tasks": [dict(r) for r in rows]})
             return
+        match = re.fullmatch(r"/api/tasks/([0-9a-f-]{36})", path)
+        if match:
+            with connect() as db:
+                task = db.execute("SELECT * FROM tasks WHERE id=?", (match.group(1),)).fetchone()
+                if task is None:
+                    self.send_json(404, {"error": "task_not_found"}); return
+                events = db.execute("SELECT kind,detail,created_at FROM events WHERE task_id=? ORDER BY id",
+                                    (match.group(1),)).fetchall()
+            item = dict(task)
+            item["result"] = json.loads(item["result"]) if item["result"] else None
+            self.send_json(200, {"task": item, "events": [dict(e) for e in events]})
+            return
         if path == "/":
             body = (ROOT / "static" / "index.html").read_bytes()
             self.send_response(200); self.send_header("Content-Type", "text/html; charset=utf-8")
-            self.send_header("Content-Length", str(len(body))); self.end_headers(); self.wfile.write(body)
-            return
+            self.send_header("Content-Length", str(len(body))); self.send_header("X-Content-Type-Options", "nosniff")
+            self.end_headers(); self.wfile.write(body); return
         self.send_json(404, {"error": "not_found"})
     def do_POST(self):
         if urlparse(self.path).path != "/api/tasks":
             self.send_json(404, {"error": "not_found"}); return
+        if not DEMO:
+            self.send_json(503, {"error": "live_execution_not_configured",
+              "message": "Live execution is disabled. Set DEMO_MODE=true for the deterministic local demo."})
+            return
         try:
             size = int(self.headers.get("Content-Length", "0"))
             if size < 2 or size > 16384:
                 self.send_json(413, {"error": "body_size_must_be_2_to_16384_bytes"}); return
             payload = json.loads(self.rfile.read(size))
-            workflow = payload.get("workflow", "research")
-            prompt = payload.get("prompt", "")
-            if workflow not in {"research", "software", "data", "planning"}:
+            if not isinstance(payload, dict):
+                self.send_json(400, {"error": "json_object_required"}); return
+            workflow, prompt = payload.get("workflow", "research"), payload.get("prompt", "")
+            if workflow not in WORKFLOWS:
                 self.send_json(400, {"error": "unsupported_workflow"}); return
             if not isinstance(prompt, str) or not prompt.strip() or len(prompt) > 8000:
                 self.send_json(400, {"error": "prompt_must_be_1_to_8000_characters"}); return
@@ -111,10 +127,8 @@ class Handler(BaseHTTPRequestHandler):
                 db.execute("INSERT INTO tasks(id,workflow,prompt,status,created_at,updated_at) VALUES(?,?,?,'running',?,?)",
                            (task_id, workflow, prompt.strip(), stamp, stamp))
                 event(db, task_id, "accepted", "Task stored.")
-                if DEMO:
-                    run_demo(db, task_id, workflow, prompt.strip())
-            self.send_json(201, {"id": task_id, "status": "completed" if DEMO else "queued",
-                                 "demo_mode": DEMO})
+                run_demo(db, task_id, workflow, prompt.strip())
+            self.send_json(201, {"id": task_id, "status": "completed", "demo_mode": True})
         except (ValueError, json.JSONDecodeError):
             self.send_json(400, {"error": "invalid_json"})
         except Exception:
