@@ -80,7 +80,7 @@ A standard-library HTTP server plus SQLite minimizes setup friction and dependen
 
 ## Safe client retries
 
-For clients that may retry after a network timeout, send a stable `Idempotency-Key` header (8–128 ASCII letters, digits, dot, underscore, colon or hyphen). Reuse the exact key for the same logical submission. The first request returns HTTP 201; a replay returns HTTP 200 and the original task ID. This protects task creation only; it does not authorize or deduplicate consequential external actions.
+For clients that may retry after a network timeout, send a stable `Idempotency-Key` header (8–128 ASCII letters, digits, dot, underscore, colon or hyphen). Reuse the exact key for the same logical submission. The first request returns HTTP 201; a replay returns HTTP 200 and the original task ID. Reusing a key with a different workflow or prompt returns HTTP 409 (`idempotency_key_reused`). This protects task creation only; it does not authorize or deduplicate consequential external actions.
 
 ```bash
 curl -s http://127.0.0.1:8787/api/tasks \
