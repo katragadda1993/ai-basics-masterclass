@@ -84,3 +84,23 @@ Idempotency is opt-in and clients must persist their key. It protects task creat
 
 ### Next
 Introduce a real provider contract and deterministic worker lifecycle only after defining durable claims, lease expiry, cancellation and restart recovery together. Do not treat task-creation idempotency as proof that external side effects are exactly-once.
+
+
+## Session 5 — concurrent idempotency regression coverage
+
+### Implemented in source
+- Added an eight-way concurrent HTTP submission test using one idempotency key and identical payload.
+- The test requires exactly one HTTP 201, seven HTTP 200 replays, one shared task ID and one persisted task.
+- README now documents the concurrency contract and distinguishes task-creation idempotency from exactly-once external execution.
+
+### Failure cases considered
+1. Simultaneous retries after a lost response must converge on one task.
+2. A duplicate arriving while the first transaction is active must wait for the transaction boundary rather than race a check-then-insert.
+3. A database uniqueness constraint remains the final invariant if application code changes.
+
+### Verification
+- Test and documentation changes were committed through the GitHub connector.
+- Runtime execution remains unavailable in this run; the new concurrency test is not claimed as passing.
+
+### Design trade-off
+SQLite's immediate write transaction is sufficient for this single-process, local deployment. If multiple application hosts or a high write rate become requirements, move the invariant into a server database and use a durable worker claim/lease table. Do not add distributed locking before there is a distributed deployment.
