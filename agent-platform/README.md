@@ -203,3 +203,8 @@ Focused test:
 python -m unittest discover -s tests -p 'test_approvals.py' -v
 ```
 
+
+
+## SQLite concurrency note
+
+The database switches to WAL mode during application database initialization, rather than issuing a journal-mode change on every short-lived connection. Connections use a 15-second busy timeout and enable foreign keys individually. This reduces avoidable journal-mode lock contention during concurrent dashboard reads and approval writes; it does not make multi-process or multi-replica use supported. The application remains a single-process deployment.
