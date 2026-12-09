@@ -81,6 +81,21 @@ class ServerCase(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual(len(listing["tasks"]), 1)
 
+    def test_same_idempotency_key_with_changed_payload_returns_conflict(self):
+        self.start_server(True)
+        headers = {"Idempotency-Key": "stable-task-key-0001"}
+        first_status, first = self.request("/api/tasks",
+            {"workflow": "planning", "prompt": "Prepare a weekly plan"}, headers)
+        conflict_status, conflict = self.request("/api/tasks",
+            {"workflow": "research", "prompt": "Research a different topic"}, headers)
+        self.assertEqual(first_status, 201)
+        self.assertEqual(conflict_status, 409)
+        self.assertEqual(conflict["error"], "idempotency_key_reused")
+        self.assertEqual(conflict["id"], first["id"])
+        status, listing = self.request("/api/tasks")
+        self.assertEqual(status, 200)
+        self.assertEqual(len(listing["tasks"]), 1)
+
     def test_invalid_idempotency_key_is_rejected(self):
         self.start_server(True)
         status, body = self.request("/api/tasks", {"workflow": "research", "prompt": "x"},
