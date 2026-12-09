@@ -1,5 +1,6 @@
 """HTTP integration tests for the local demo contract."""
 import json
+from concurrent.futures import ThreadPoolExecutor
 import os
 import socket
 import subprocess
@@ -77,6 +78,21 @@ class ServerCase(unittest.TestCase):
         self.assertEqual(second_status, 200)
         self.assertEqual(first["id"], second["id"])
         self.assertTrue(second["idempotent_replay"])
+        status, listing = self.request("/api/tasks")
+        self.assertEqual(status, 200)
+        self.assertEqual(len(listing["tasks"]), 1)
+
+    def test_concurrent_duplicate_submissions_create_exactly_one_task(self):
+        self.start_server(True)
+        headers = {"Idempotency-Key": "concurrent-request-0001"}
+        payload = {"workflow": "research", "prompt": "Compare scheduling methods"}
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            responses = list(pool.map(
+                lambda _: self.request("/api/tasks", payload, headers), range(8)))
+        statuses = sorted(status for status, _ in responses)
+        self.assertEqual(statuses, [200] * 7 + [201])
+        ids = {body["id"] for _, body in responses}
+        self.assertEqual(len(ids), 1)
         status, listing = self.request("/api/tasks")
         self.assertEqual(status, 200)
         self.assertEqual(len(listing["tasks"]), 1)
