@@ -45,10 +45,11 @@ class ServerCase(unittest.TestCase):
         if hasattr(self, "tmp"):
             self.tmp.cleanup()
 
-    def request(self, path, payload=None):
+    def request(self, path, payload=None, extra_headers=None):
         data = None if payload is None else json.dumps(payload).encode()
-        req = urllib.request.Request(self.base + path, data=data,
-            headers={"Content-Type": "application/json"} if data else {})
+        headers = {"Content-Type": "application/json"} if data else {}
+        headers.update(extra_headers or {})
+        req = urllib.request.Request(self.base + path, data=data, headers=headers)
         try:
             response = urllib.request.urlopen(req, timeout=3)
             return response.status, json.loads(response.read())
@@ -65,6 +66,27 @@ class ServerCase(unittest.TestCase):
         self.assertEqual(detail["task"]["result"]["workflow"], "research")
         self.assertEqual([e["kind"] for e in detail["events"]],
                          ["accepted", "queued", "planning", "execution", "completed"])
+
+    def test_duplicate_submission_with_same_idempotency_key_creates_one_task(self):
+        self.start_server(True)
+        headers = {"Idempotency-Key": "planning-run-0001"}
+        payload = {"workflow": "planning", "prompt": "Prepare a weekly plan"}
+        first_status, first = self.request("/api/tasks", payload, headers)
+        second_status, second = self.request("/api/tasks", payload, headers)
+        self.assertEqual(first_status, 201)
+        self.assertEqual(second_status, 200)
+        self.assertEqual(first["id"], second["id"])
+        self.assertTrue(second["idempotent_replay"])
+        status, listing = self.request("/api/tasks")
+        self.assertEqual(status, 200)
+        self.assertEqual(len(listing["tasks"]), 1)
+
+    def test_invalid_idempotency_key_is_rejected(self):
+        self.start_server(True)
+        status, body = self.request("/api/tasks", {"workflow": "research", "prompt": "x"},
+                                    {"Idempotency-Key": "bad"})
+        self.assertEqual(status, 400)
+        self.assertEqual(body["error"], "invalid_idempotency_key")
 
     def test_non_object_json_is_rejected_without_server_error(self):
         self.start_server(True)
