@@ -1,63 +1,63 @@
 # Agent Platform
 
-A standalone, local-first agentic software product. This directory is intentionally separate from the AI learning curriculum and lesson examples.
+A standalone, local-first agentic software product, separate from the AI learning curriculum.
 
-> **Status: foundation scaffold.** This is not yet a production-ready release. Capabilities are marked honestly; security, reliability and release gates must pass before production claims.
+> **Status: early runnable vertical slice, not production-ready.** The current release provides a browser UI, persistent task history and real Ollama chat. It does not yet provide autonomous tool use, repository edits, MCP execution or multi-agent orchestration.
 
-## Product goals
+## What works now
 
-- Repository-aware coding agent with inspectable plans, diffs, tests and review.
-- Local-first model gateway (Ollama first; compatible vLLM and llama.cpp adapters planned).
-- MCP host/client with server lifecycle, capability discovery, scoped permissions and approval gates.
-- Web application, CLI and VS Code extension.
-- Docker-isolated execution and explicitly configured native Linux execution.
-- Durable tasks, resumability, audit events, traces and measurable evaluations.
-- Domain-neutral workflows: coding, research, browser tasks, data analysis and document operations.
+- Web UI at `/` for selecting an installed local model, submitting a prompt and viewing task history.
+- Ollama model discovery via `GET /v1/models`.
+- Local chat execution via `POST /v1/tasks`.
+- SQLite persistence for successful and failed tasks.
+- Task history via `GET /v1/tasks` and `GET /v1/tasks/{task_id}`.
+- Loopback-only Ollama URL validation, redirects disabled, environment proxy use disabled, bounded HTTP timeouts.
+- Local-only privacy mode by default; no cloud provider or fallback.
 
-## Engineering principles
+## Quick start
 
-1. Deterministic policy and orchestration own permissions; the model never grants itself access.
-2. Treat repository files, model output and MCP responses as untrusted input.
-3. Local-only mode must be enforceable and tested, not just a UI preference.
-4. Side effects require explicit, scoped approval.
-5. Every feature needs acceptance criteria, positive and negative tests, documentation and a runnable example.
-6. Never describe a feature as complete or production-ready until its release gates pass.
-
-## Initial architecture
-
-```text
-agent-platform/
-  src/agent_platform/
-    api/             HTTP boundary
-    core/            task state and orchestration
-    models/          local/self-hosted model adapters
-    mcp/             MCP host, registry and policy boundary
-    tools/           scoped tool interfaces
-    storage/         persistence and migrations
-    security/        permissions, redaction and approvals
-    evals/           reproducible task benchmarks
-  tests/
-  docs/
-  scripts/
-```
-
-The first vertical slice is deliberately small: typed configuration, a health endpoint and a deterministic task API. Model execution, MCP invocation and repository writes will be added behind explicit policy boundaries and tested independently.
-
-## Development setup
-
-Requires Python 3.11+.
+Python 3.11+:
 
 ```bash
 cd agent-platform
 python -m venv .venv
 . .venv/bin/activate
 python -m pip install -e '.[dev]'
+cp .env.example .env
+```
+
+Install and start [Ollama](https://ollama.com/), then pull a model. For example:
+
+```bash
+ollama pull qwen2.5:7b
+```
+
+Start the app:
+
+```bash
 uvicorn agent_platform.api.app:app --host 127.0.0.1 --port 8000
 ```
 
-Open `http://127.0.0.1:8000/health`. The initial API does not contact external services.
+Open `http://127.0.0.1:8000`. API documentation is at `/docs` in development mode.
 
-Run quality gates:
+The model name is selected from models actually returned by the local Ollama server. The example model may be too large for some computers; choose a smaller model if needed.
+
+## API
+
+```bash
+curl http://127.0.0.1:8000/health
+curl http://127.0.0.1:8000/v1/models
+curl -X POST http://127.0.0.1:8000/v1/tasks \
+  -H 'content-type: application/json' \
+  -d '{"model":"qwen2.5:7b","prompt":"Explain the key design tradeoffs of a durable job queue."}'
+curl http://127.0.0.1:8000/v1/tasks
+```
+
+## Configuration
+
+Copy `.env.example` to `.env`. The Ollama endpoint must be localhost or a loopback IP; remote hosts are rejected in this initial privacy-preserving release. The database is local SQLite. Do not commit credentials or private prompts.
+
+## Local quality gates
 
 ```bash
 python -m pytest
@@ -66,29 +66,39 @@ ruff format --check .
 mypy src
 ```
 
-## Configuration
-
-Copy `.env.example` to `.env`. Defaults bind only to loopback and use local SQLite. Do not put credentials in source control. Local-only mode is the default; no cloud fallback is implemented in this foundation.
+No hosted CI checks are configured or enabled. Tests have been added; run them locally after installation. A successful GitHub write is not evidence that tests passed.
 
 ## Capability status
 
 | Capability | Status |
 |---|---|
-| Standalone project directory and documented boundaries | Scaffolded |
-| Typed configuration and health API | Initial slice |
-| Deterministic task API and durable task state | Planned |
-| Repository indexing and coding workflow | Planned |
-| Ollama / vLLM / llama.cpp model gateway | Planned |
-| MCP host, server manager and mock server | Planned |
-| Approval and policy engine | Planned |
-| Web UI / CLI / VS Code extension | Planned |
-| Docker and native execution backends | Planned |
-| Evaluation suite and release gates | Planned |
+| Standalone project folder | Implemented |
+| Browser UI, prompt submission and task history | Implemented |
+| Ollama model discovery and chat | Implemented; requires local Ollama |
+| SQLite task persistence and failure recording | Implemented |
+| Loopback-only model network boundary | Implemented; needs independent security review |
+| Agent planning and controlled tool execution | Planned |
+| Repository indexing, diffs and coding workflow | Planned |
+| MCP host, server manager, GitHub MCP | Planned |
+| Approval/policy engine and audit log | Planned |
+| VS Code extension and CLI | Planned |
+| Docker sandbox and native execution | Planned |
+| vLLM and llama.cpp adapters | Planned |
+| Evaluation benchmark and release gates | Planned |
 
-## Security and release policy
+## Security boundary
 
-See [docs/SECURITY.md](docs/SECURITY.md) and [docs/QUALITY_GATES.md](docs/QUALITY_GATES.md). No hosted CI is enabled by this project. Local quality-gate commands are documented for developers.
+This first slice sends the submitted prompt only to the configured loopback Ollama endpoint. It does not execute shell commands, inspect arbitrary files, call MCP servers or perform external side effects. Keep the service bound to localhost. Do not expose it to a network without authentication, authorization, CSRF review and a hardened deployment boundary.
 
-## License
+See [docs/SECURITY.md](docs/SECURITY.md) and [docs/QUALITY_GATES.md](docs/QUALITY_GATES.md).
 
-The software license will follow the repository's MIT license. Third-party dependencies retain their own licenses; review and record them before release.
+## Roadmap
+
+1. Durable background task worker, cancellation, idempotency and task event stream.
+2. Model gateway abstraction and structured tool-call support.
+3. MCP client/host with mock server, least-privilege policy and approval workflow.
+4. Repository-scoped read tools, then sandboxed write/test workflows.
+5. VS Code extension, CLI, Docker execution and benchmark suite.
+6. Additional model providers and workflows after compatibility and security testing.
+
+The software license follows the repository's MIT license. Third-party dependencies retain their own licenses.
