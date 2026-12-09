@@ -35,7 +35,11 @@ def initialize():
         db.execute("""CREATE TABLE IF NOT EXISTS tasks (
           id TEXT PRIMARY KEY, workflow TEXT NOT NULL, prompt TEXT NOT NULL,
           status TEXT NOT NULL, result TEXT, created_at TEXT NOT NULL,
-          updated_at TEXT NOT NULL)""")
+          updated_at TEXT NOT NULL, idempotency_key TEXT)""")
+        columns = {row[1] for row in db.execute("PRAGMA table_info(tasks)")}
+        if "idempotency_key" not in columns:
+            db.execute("ALTER TABLE tasks ADD COLUMN idempotency_key TEXT")
+        db.execute("CREATE UNIQUE INDEX IF NOT EXISTS tasks_idempotency_key ON tasks(idempotency_key) WHERE idempotency_key IS NOT NULL")
         db.execute("""CREATE TABLE IF NOT EXISTS events (
           id INTEGER PRIMARY KEY AUTOINCREMENT, task_id TEXT NOT NULL REFERENCES tasks(id),
           kind TEXT NOT NULL, detail TEXT NOT NULL, created_at TEXT NOT NULL)""")
@@ -122,13 +126,22 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(400, {"error": "unsupported_workflow"}); return
             if not isinstance(prompt, str) or not prompt.strip() or len(prompt) > 8000:
                 self.send_json(400, {"error": "prompt_must_be_1_to_8000_characters"}); return
+            key = self.headers.get("Idempotency-Key")
+            if key is not None and not re.fullmatch(r"[A-Za-z0-9._:-]{8,128}", key):
+                self.send_json(400, {"error": "invalid_idempotency_key"}); return
             task_id, stamp = str(uuid.uuid4()), now()
             with connect() as db:
-                db.execute("INSERT INTO tasks(id,workflow,prompt,status,created_at,updated_at) VALUES(?,?,?,'running',?,?)",
-                           (task_id, workflow, prompt.strip(), stamp, stamp))
+                db.execute("BEGIN IMMEDIATE")
+                if key:
+                    existing = db.execute("SELECT id,status FROM tasks WHERE idempotency_key=?", (key,)).fetchone()
+                    if existing:
+                        self.send_json(200, {"id": existing["id"], "status": existing["status"], "demo_mode": True, "idempotent_replay": True})
+                        return
+                db.execute("INSERT INTO tasks(id,workflow,prompt,status,created_at,updated_at,idempotency_key) VALUES(?,?,?,'running',?,?,?)",
+                           (task_id, workflow, prompt.strip(), stamp, stamp, key))
                 event(db, task_id, "accepted", "Task stored.")
                 run_demo(db, task_id, workflow, prompt.strip())
-            self.send_json(201, {"id": task_id, "status": "completed", "demo_mode": True})
+            self.send_json(201, {"id": task_id, "status": "completed", "demo_mode": True, "idempotent_replay": False})
         except (ValueError, json.JSONDecodeError):
             self.send_json(400, {"error": "invalid_json"})
         except Exception:
