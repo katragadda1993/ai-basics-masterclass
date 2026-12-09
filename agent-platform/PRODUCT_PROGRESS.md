@@ -104,3 +104,24 @@ Introduce a real provider contract and deterministic worker lifecycle only after
 
 ### Design trade-off
 SQLite's immediate write transaction is sufficient for this single-process, local deployment. If multiple application hosts or a high write rate become requirements, move the invariant into a server database and use a durable worker claim/lease table. Do not add distributed locking before there is a distributed deployment.
+
+
+## Session 6 — local-only Ollama provider boundary
+
+### Implemented in source
+- Added a standalone Ollama adapter for model discovery and non-streaming chat.
+- Endpoint validation permits only HTTP loopback on port 11434; non-loopback hosts, HTTPS endpoints, credentials and alternate ports are rejected to prevent accidental remote transmission.
+- Added request timeouts, response-size bounds, JSON/object validation, model/prompt bounds and explicit provider errors.
+- Added mocked tests for endpoint restrictions, model discovery, chat request shape, malformed responses and input bounds.
+
+### Three design cases reviewed
+1. A developer configures a cloud URL by mistake: endpoint validation rejects it before network access.
+2. Ollama returns malformed or oversized output: adapter fails closed rather than passing untrusted data onward.
+3. Ollama is unavailable: a bounded provider error is surfaced; there is no implicit cloud escalation.
+
+### Trade-off and next step
+The adapter is deliberately separate from task execution. Wire it only after introducing durable worker claims, explicit state transitions, cancellation and restart recovery. Non-streaming chat keeps the initial contract simple; add streaming and structured-output capability detection only with provider-specific tests.
+
+### Verification
+- New provider source and mocked tests were committed to the feature branch.
+- This run did not execute Python tests or a live Ollama connection. No runtime pass or deployment readiness is claimed.
