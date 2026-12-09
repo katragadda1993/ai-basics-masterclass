@@ -1,0 +1,6 @@
+# Direct runtime dependencies; this is not a fully resolved lockfile.
+fastapi>=0.115,<1
+httpx>=0.27,<1
+pydantic>=2.8,<3
+pydantic-settings>=2.4,<3
+uvicorn[standard]>=0.30,<1
