@@ -54,3 +54,13 @@ Demo mode does not contact external services. Do not treat its research output a
 ## Architecture
 
 FastAPI provides the HTTP/UI boundary; SQLite provides a dependency-light persistent store; deterministic workflow handlers keep behavior inspectable. A separate queue system is deferred until measured concurrency requires it.
+
+## Tests
+
+Run the focused persistence/API tests after installation:
+
+```bash
+python -m unittest discover -s tests -v
+```
+
+These tests cover health, idempotent submission, demo-mode disclosure, unsupported workflow rejection and event history. They have been added but were not executed during this repository-only session.
