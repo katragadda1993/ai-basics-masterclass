@@ -24,6 +24,9 @@ async def execute_prompt(
         store.finish(task_id, result)
     except ProviderError as exc:
         store.fail(task_id, str(exc))
+    except Exception as exc:
+        # Do not strand a task in "running" if an unexpected adapter failure occurs.
+        store.fail(task_id, f"Unexpected provider failure: {type(exc).__name__}")
     refreshed = store.get(task_id)
     assert refreshed is not None
     return refreshed
