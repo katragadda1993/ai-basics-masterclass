@@ -6,6 +6,7 @@ from typing import Any
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
+from provider import OllamaProvider, ProviderError
 
 DB = Path(os.getenv("DATABASE_PATH", "./data/workflows.db"))
 WORKSPACE = Path(os.getenv("WORKSPACE_PATH", "./workspace")).resolve()
@@ -34,10 +35,28 @@ def startup():
         c.execute("UPDATE tasks SET status='queued',updated_at=? WHERE status='running'",(now(),))
         c.commit()
 
+class GenerateIn(BaseModel):
+    prompt: str = Field(min_length=1, max_length=12000)
+    model: str = Field(min_length=1, max_length=128)
+
 class TaskIn(BaseModel):
     prompt: str = Field(min_length=3, max_length=12000)
     workflow: str = "research"
     idempotency_key: str | None = Field(default=None, max_length=128)
+
+@app.get("/providers/ollama/models")
+def ollama_models():
+    try:
+        return {"provider":"ollama-local","models":OllamaProvider().models()}
+    except ProviderError as exc:
+        raise HTTPException(503, str(exc))
+
+@app.post("/providers/ollama/generate")
+def ollama_generate(body: GenerateIn):
+    try:
+        return {"provider":"ollama-local","model":body.model,"content":OllamaProvider().generate(body.prompt, body.model)}
+    except ProviderError as exc:
+        raise HTTPException(503, str(exc))
 
 @app.get("/health")
 def health():
