@@ -41,5 +41,25 @@ class ProviderTests(unittest.TestCase):
                 provider.generate("hello", "")
 
 
+    def test_status_reports_observed_capabilities_without_claiming_tools(self):
+        with patch.dict(os.environ, {}, clear=True):
+            provider = OllamaProvider()
+            with patch.object(provider, "_request", side_effect=[
+                {"version": "0.5.7"},
+                {"models": [{"name": "example:latest"}]},
+            ]):
+                status = provider.status()
+        self.assertTrue(status["reachable"])
+        self.assertEqual(status["model_count"], 1)
+        self.assertFalse(status["capabilities"]["native_tool_execution"])
+        self.assertEqual(status["capabilities"]["structured_output"], "not_negotiated")
+
+    def test_status_rejects_invalid_version_response(self):
+        with patch.dict(os.environ, {}, clear=True):
+            provider = OllamaProvider()
+            with patch.object(provider, "_request", return_value={}):
+                with self.assertRaises(ProviderError):
+                    provider.status()
+
 if __name__ == "__main__":
     unittest.main()
