@@ -14,8 +14,13 @@ class ProviderError(RuntimeError):
 
 def _validate_loopback_url(value: str) -> str:
     parsed = urlparse(value)
-    if parsed.scheme != "http" or not parsed.hostname:
-        raise ProviderError("Ollama must use an HTTP loopback URL.")
+    if (
+        parsed.scheme != "http"
+        or not parsed.hostname
+        or parsed.query
+        or parsed.fragment
+    ):
+        raise ProviderError("Ollama must use a plain HTTP loopback URL without query parameters.")
     host = parsed.hostname.lower()
     try:
         is_loopback = ipaddress.ip_address(host).is_loopback
@@ -43,10 +48,11 @@ class OllamaProvider:
                 payload = response.json()
             models = payload.get("models", [])
             return sorted(
-                item["name"] for item in models
+                item["name"]
+                for item in models
                 if isinstance(item, dict) and isinstance(item.get("name"), str)
             )
-        except (httpx.HTTPError, ValueError, KeyError) as exc:
+        except (httpx.HTTPError, ValueError, KeyError, AttributeError) as exc:
             raise ProviderError("Cannot reach Ollama. Start Ollama and check its local URL.") from exc
 
     async def chat(self, model: str, prompt: str) -> str:
