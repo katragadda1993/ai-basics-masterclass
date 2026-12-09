@@ -309,3 +309,13 @@ Three cases considered: repeated submissions against one task, concurrent submis
 - [ ] Runtime execution remains pending; test is committed but not run in this repository-only session.
 
 This test exercises the actual contention window rather than merely checking sequential quota behavior. It covers the near-capacity concurrent case; a lock timeout or unrelated SQLite operational error is deliberately not treated as a quota rejection. SQLite's immediate write transaction remains the serialization mechanism. This does not add global throttling or authenticated operator identity.
+
+
+## SQLite connection contention hardening (2026-12-09)
+
+- [x] Moved persistent WAL-mode initialization out of the per-connection hot path and into database initialization.
+- [x] Added an explicit 15-second SQLite busy timeout to each connection.
+- [x] Added a regression test that checks WAL remains enabled across fresh connections and the configured busy timeout is applied.
+- [ ] Runtime tests and concurrent stress execution remain pending.
+
+Three cases considered: concurrent approval writers, ordinary read-heavy dashboard traffic, and database startup on an existing file. WAL is a persistent database setting, so repeatedly issuing `PRAGMA journal_mode=WAL` on every short-lived connection is unnecessary and can introduce lock contention. A bounded busy timeout gives transient writers time to complete; it does not replace transaction design, and prolonged lock contention must still surface as an operational error. The existing concurrent approval quota test remains the key race regression. Single-process deployment remains the supported configuration.
