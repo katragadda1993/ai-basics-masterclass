@@ -125,3 +125,25 @@ The adapter is deliberately separate from task execution. Wire it only after int
 ### Verification
 - New provider source and mocked tests were committed to the feature branch.
 - This run did not execute Python tests or a live Ollama connection. No runtime pass or deployment readiness is claimed.
+
+
+## Session 7 — provider boundary regression hardening
+
+### Implemented
+- Corrected a malformed escaped newline in the provider test source that made the test module syntactically invalid.
+- Expanded provider tests to cover invalid JSON, oversized responses, query-string endpoint rejection, system-prompt bounds and configured timeout propagation.
+- Kept the adapter isolated from task execution: this is deliberate until durable worker semantics exist.
+
+### Verification
+- Executed the provider tests locally against the exact provider source fetched from the target branch and the revised test module: **8 tests passed**.
+- No live Ollama server was available or contacted.
+- The full application integration suite was not run in this session.
+- The updated test file was committed to the feature branch; deployment readiness is not claimed.
+
+### Adversarial review
+1. A URL with a query string must not smuggle a redirect target into configuration: reject it before opening a connection.
+2. A malformed or oversized provider response must fail closed, not become workflow instructions.
+3. Timeouts must be passed through to the HTTP transport so a stalled local server cannot hold a worker indefinitely.
+
+### Trade-off
+Mock tests prove the request/response contract and validation logic, not compatibility with every Ollama release or installed model. Live compatibility and context/token metadata remain separate verification tasks.
