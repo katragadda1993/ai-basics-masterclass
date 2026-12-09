@@ -93,3 +93,16 @@ curl -s http://127.0.0.1:8787/api/tasks \
 ## Concurrency behavior
 
 The idempotency integration suite includes an eight-request concurrent replay case. All requests use one stable key and identical normalized payload; the expected result is one HTTP 201, seven HTTP 200 replays, one shared task ID and exactly one database task. This is a regression test for SQLite write-transaction serialization, not a claim of exactly-once external execution.
+
+
+## Local model adapter foundation (Session 6)
+
+A standalone, typed-by-contract Ollama adapter is available in `provider.py`. It supports model discovery (`/api/tags`) and non-streaming chat (`/api/chat`). It deliberately restricts endpoints to HTTP loopback on the standard Ollama port, has bounded timeouts and response sizes, validates response shapes, and never silently falls back to a cloud provider.
+
+Mocked provider contract tests are in `tests/test_provider.py`; they require no Ollama installation. Run them together with the HTTP tests using:
+
+```bash
+python -m unittest discover -s tests -v
+```
+
+This adapter is not yet wired into task execution or the settings UI. It is an isolated provider boundary, not a claim that live workflows are enabled. Streaming, structured-output validation, model context metadata and capability negotiation remain future work.
