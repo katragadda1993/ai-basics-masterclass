@@ -153,5 +153,36 @@ class ApprovalTests(unittest.TestCase):
             self.assertEqual(conn.execute("PRAGMA busy_timeout").fetchone()[0], 15000)
 
 
+    def test_concurrent_conflicting_decisions_are_single_winner(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from threading import Barrier
+
+        row = self.create()
+        barrier = Barrier(2)
+
+        def decide(value):
+            barrier.wait()
+            try:
+                result = approvals.decide_approval(
+                    "task-a", row["approval_id"], value, note=f"decision {value}"
+                )
+                return ("decided", result["status"])
+            except FileExistsError:
+                return ("conflict", value)
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            outcomes = list(pool.map(decide, ("approved", "rejected")))
+
+        self.assertEqual(sum(kind == "decided" for kind, _ in outcomes), 1)
+        self.assertEqual(sum(kind == "conflict" for kind, _ in outcomes), 1)
+        stored = approvals.get_approval("task-a", row["approval_id"])
+        self.assertIn(stored["status"], {"approved", "rejected"})
+        with db.connect() as conn:
+            decisions = conn.execute(
+                "SELECT COUNT(*) FROM events WHERE task_id='task-a' AND event_type='approval_decided'"
+            ).fetchone()[0]
+        self.assertEqual(decisions, 1)
+
+
 if __name__ == "__main__":
     unittest.main()
