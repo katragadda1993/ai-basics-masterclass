@@ -22,7 +22,7 @@ def local_base_url() -> str:
         allowed = allowed or ipaddress.ip_address(host).is_loopback
     except ValueError:
         pass
-    if not allowed or parsed.port not in (None, 11434):
+    if not allowed or parsed.port != 11434:
         raise ProviderError("Only localhost/loopback Ollama endpoints on port 11434 are allowed")
     if parsed.path not in ("", "/") or parsed.query or parsed.fragment:
         raise ProviderError("OLLAMA_BASE_URL must be an origin without path, query or fragment")
@@ -38,7 +38,7 @@ class OllamaProvider:
 
     def _request(self, method: str, path: str, **kwargs):
         try:
-            with httpx.Client(timeout=self.timeout, follow_redirects=False) as client:
+            with httpx.Client(timeout=self.timeout, follow_redirects=False, trust_env=False) as client:
                 response = client.request(method, self.base_url + path, **kwargs)
                 response.raise_for_status()
                 return response.json()
