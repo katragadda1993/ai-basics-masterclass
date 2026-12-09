@@ -52,6 +52,27 @@ class OllamaProvider:
             raise ProviderError("Ollama returned an invalid model list")
         return [m["name"] for m in models if isinstance(m, dict) and isinstance(m.get("name"), str)]
 
+    def status(self) -> dict:
+        """Report observed server/model availability, not assumed model capabilities."""
+        version_data = self._request("GET", "/api/version")
+        version = version_data.get("version") if isinstance(version_data, dict) else None
+        if not isinstance(version, str) or not version.strip():
+            raise ProviderError("Ollama returned an invalid version response")
+        models = self.models()
+        return {
+            "provider": "ollama-local",
+            "reachable": True,
+            "version": version,
+            "model_count": len(models),
+            "models": models,
+            "capabilities": {
+                "chat_generation": True,
+                "streaming": False,
+                "native_tool_execution": False,
+                "structured_output": "not_negotiated",
+            },
+        }
+
     def generate(self, prompt: str, model: str) -> str:
         if not prompt or len(prompt) > 12000:
             raise ProviderError("Prompt must contain 1–12000 characters")
