@@ -7,6 +7,7 @@ claims are advisory; permissions are assigned locally by the operator.
 from __future__ import annotations
 
 import hashlib
+import hmac
 import json
 from dataclasses import dataclass
 from enum import StrEnum
@@ -82,7 +83,7 @@ def evaluate(request: ToolRequest, grant: ToolGrant | None) -> PolicyResult:
 
 def approval_matches(request: ToolRequest, approved_digest: str | None) -> bool:
     """An approval cannot be replayed for changed arguments or a different tool."""
-    return approved_digest is not None and hashlib.compare_digest(request_digest(request), approved_digest)
+    return approved_digest is not None and hmac.compare_digest(request_digest(request), approved_digest)
 
 
 def untrusted_text(value: Any, *, max_chars: int = 20_000) -> str:
