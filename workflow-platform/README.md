@@ -34,11 +34,15 @@ curl http://127.0.0.1:8000/tasks
 | SQLite persistence and event trail | Implemented |
 | Idempotent task submission | Implemented when key supplied |
 | Deterministic research/planning demo | Implemented; not real research |
-| Ollama inference | Planned |
+| Ollama model discovery and text generation endpoints | Implemented; local endpoint only |
 | Durable worker leases/checkpoints | Planned; startup requeues interrupted runs |
 | Approval UI and consequential integrations | Planned; no such actions are executed |
 | Browser, repository, document and data adapters | Planned |
 | Cloud providers and hybrid routing | Planned |
+
+## Optional local model
+
+Install and start Ollama separately, then pull a model (example: `ollama pull llama3.2:3b`). Keep `APP_MODE=demo` for deterministic workflows. The explicit provider endpoints are available at `GET /providers/ollama/models` and `POST /providers/ollama/generate` with JSON `{\"model\":\"llama3.2:3b\",\"prompt\":\"Draft a project plan\"}`. The adapter accepts only loopback HTTP on port 11434, does not follow redirects, bounds prompt/response sizes and has a finite timeout. It does not silently fall back to a cloud provider. This provider endpoint is an integration primitive; task workflows do not yet invoke it automatically.
 
 ## Safety and limitations
 
