@@ -1,11 +1,19 @@
 """Task orchestration for the initial single-model execution path."""
 
-from agent_platform.models.ollama import OllamaProvider, ProviderError
+from typing import Protocol
+
+from agent_platform.models.ollama import ProviderError
 from agent_platform.storage.sqlite import TaskStore
 
 
+class ChatProvider(Protocol):
+    """Minimal provider contract used by the orchestration layer."""
+
+    async def chat(self, model: str, prompt: str) -> str: ...
+
+
 async def execute_prompt(
-    store: TaskStore, provider: OllamaProvider, prompt: str, model: str
+    store: TaskStore, provider: ChatProvider, prompt: str, model: str
 ) -> dict[str, object]:
     """Persist first, then execute; failures remain visible in task history."""
 
