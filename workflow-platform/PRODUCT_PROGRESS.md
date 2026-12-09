@@ -1,5 +1,12 @@
 # Product progress
 
+## Session 12 — local model adapter
+
+- Added `provider.py` with a local-only Ollama adapter, model discovery and bounded non-streaming generation.
+- Added explicit API endpoints for model listing and generation; demo workflows remain deterministic and do not contact the provider.
+- Added five provider unit tests for loopback policy, endpoint path/query rejection and input bounds.
+- Documented setup and the provider API. No cloud fallback exists.
+
 ## Session 11 — initial runnable product slice
 
 - Added FastAPI service, SQLite task/event persistence, task submission/history API and browser UI.
