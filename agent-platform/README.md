@@ -44,7 +44,7 @@ curl -s http://127.0.0.1:8787/api/tasks \
 - Health endpoint and standard-library-only runtime.
 - Per-task detail endpoint with ordered execution-event trace.
 - Explicit 503 response when live execution is requested but no worker is configured (prevents silently stuck tasks).
-- HTTP integration tests for demo persistence, trace ordering, malformed JSON and fail-closed live mode.
+- HTTP integration tests for demo persistence, trace ordering, malformed JSON, fail-closed live mode and concurrent duplicate submissions.
 
 ## Not implemented yet
 
@@ -88,3 +88,8 @@ curl -s http://127.0.0.1:8787/api/tasks \
   -H 'Idempotency-Key: research-compare-0001' \
   -d '{"workflow":"research","prompt":"Compare three planning approaches."}'
 ```
+
+
+## Concurrency behavior
+
+The idempotency integration suite includes an eight-request concurrent replay case. All requests use one stable key and identical normalized payload; the expected result is one HTTP 201, seven HTTP 200 replays, one shared task ID and exactly one database task. This is a regression test for SQLite write-transaction serialization, not a claim of exactly-once external execution.
