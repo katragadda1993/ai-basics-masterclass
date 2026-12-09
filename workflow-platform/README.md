@@ -1,0 +1,56 @@
+# Local Workflow Platform (initial runnable slice)
+
+A small, local-first FastAPI + SQLite application. This is a real installable starting application, not a claim that every requested workflow is already implemented.
+
+## Quick start
+
+Python 3.11+:
+
+```bash
+cd workflow-platform
+python -m venv .venv
+# Linux/macOS: source .venv/bin/activate
+# Windows PowerShell: .venv\\Scripts\\Activate.ps1
+pip install -r requirements.txt
+cp .env.example .env
+uvicorn app:app --host 127.0.0.1 --port 8000
+```
+
+Open http://127.0.0.1:8000. Health: http://127.0.0.1:8000/health. Demo mode makes no network calls. SQLite data is stored under ./data.
+
+## API example
+
+```bash
+curl -X POST http://127.0.0.1:8000/tasks -H 'content-type: application/json' \
+  -d '{"workflow":"planning","prompt":"Prepare a one-week project launch plan"}'
+curl http://127.0.0.1:8000/tasks
+```
+
+## Current capability status
+
+| Capability | Status |
+|---|---|
+| Web task submission and history | Implemented |
+| SQLite persistence and event trail | Implemented |
+| Idempotent task submission | Implemented when key supplied |
+| Deterministic research/planning demo | Implemented; not real research |
+| Ollama inference | Planned |
+| Durable worker leases/checkpoints | Planned; startup requeues interrupted runs |
+| Approval UI and consequential integrations | Planned; no such actions are executed |
+| Browser, repository, document and data adapters | Planned |
+| Cloud providers and hybrid routing | Planned |
+
+## Safety and limitations
+
+Demo mode does not contact external services. Do not treat its research output as sourced evidence. No email, publication, deletion, purchase, merge or other consequential action is implemented. Keep the service bound to localhost. The workspace setting is reserved for scoped adapters; arbitrary filesystem access is not exposed.
+
+## Troubleshooting
+
+- Port occupied: use `--port 8001`.
+- Database permission error: ensure the process can create ./data.
+- Provider unavailable: demo mode does not require a model server.
+- For network exposure, add authentication and a reviewed deployment boundary first.
+
+## Architecture
+
+FastAPI provides the HTTP/UI boundary; SQLite provides a dependency-light persistent store; deterministic workflow handlers keep behavior inspectable. A separate queue system is deferred until measured concurrency requires it.
