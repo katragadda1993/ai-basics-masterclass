@@ -28,7 +28,7 @@ class OllamaProvider:
             loopback = ipaddress.ip_address(host).is_loopback
         except ValueError:
             loopback = host.lower() == "localhost"
-        if not loopback or parsed.port not in (None, 11434):
+        if not loopback or parsed.port != 11434 or parsed.path not in ("", "/") or parsed.query or parsed.fragment:
             raise ValueError("Local-only mode permits only localhost on port 11434")
         self.base_url = base_url.rstrip("/")
         self.timeout = timeout
