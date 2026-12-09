@@ -23,3 +23,25 @@ This source delivery has not been run in a target environment. No installation, 
 - Deterministic demo is preferred over model-generated mock behavior because it is reproducible and cannot accidentally contact external services.
 - SQLite is appropriate for a single local operator; it is not a shared multi-replica database.
 - Browser UI uses DOM text assignment for task content rather than interpolating untrusted prompts into HTML.
+
+## Session 2 — trace inspection API and fail-closed execution boundary
+
+### Implemented in source
+- Added `GET /api/tasks/{uuid}` returning task details, parsed result and ordered persisted events.
+- Health response explicitly reports that consequential/live execution is not enabled.
+- Non-demo task submission now returns HTTP 503 before creating a task. This removes the prior misleading behavior where requests could remain queued forever without a worker.
+- JSON arrays/scalars are rejected with HTTP 400 rather than falling through to an internal error.
+- Added subprocess-based HTTP integration tests for demo persistence and trace ordering, malformed JSON, and non-demo fail-closed behavior.
+- Updated installation and test instructions.
+
+### Verification
+- GitHub source writes completed; runtime tests were not executed in this environment. The new integration tests are committed as source, not claimed as passing.
+- No real model, network research, browser, or external side effect is invoked by the demo.
+
+### Design review and failure cases
+1. A task can complete but the dashboard may need an inspectable event history: task detail now returns ordered events.
+2. A deployment may accidentally set demo mode off before a worker exists: task creation now fails closed instead of creating permanently queued records.
+3. Malformed JSON with a valid JSON non-object value must not become a 500: the handler explicitly validates the top-level object.
+
+### Trade-off
+The standard-library synchronous demo remains deliberately simple. A durable worker, lease/claim protocol, cancellation and restart recovery should be introduced together with real model execution, rather than simulating a queue that cannot execute.
