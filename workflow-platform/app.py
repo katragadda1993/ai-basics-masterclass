@@ -51,6 +51,13 @@ def ollama_models():
     except ProviderError as exc:
         raise HTTPException(503, str(exc))
 
+@app.get("/providers/ollama/status")
+def ollama_status():
+    try:
+        return OllamaProvider().status()
+    except ProviderError as exc:
+        raise HTTPException(503, str(exc))
+
 @app.post("/providers/ollama/generate")
 def ollama_generate(body: GenerateIn):
     try:
