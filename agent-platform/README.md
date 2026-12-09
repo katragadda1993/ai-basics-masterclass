@@ -102,3 +102,8 @@ See [docs/SECURITY.md](docs/SECURITY.md) and [docs/QUALITY_GATES.md](docs/QUALIT
 6. Additional model providers and workflows after compatibility and security testing.
 
 The software license follows the repository's MIT license. Third-party dependencies retain their own licenses.
+
+
+## Latest engineering increment — MCP policy foundation
+
+A transport-independent policy module now provides fail-closed local grants. Read access requires an exact server/tool grant; writes and consequential actions are approval-gated per invocation; approval digests bind to the exact argument payload; tool text is type-checked and size-bounded. This is a security primitive, **not yet a connected MCP host**. See [MCP policy design](docs/MCP_POLICY.md) and [status matrix](STATUS.md).
