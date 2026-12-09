@@ -63,3 +63,24 @@ The standard-library synchronous demo remains deliberately simple. A durable wor
 
 ### Limitations
 Idempotency is opt-in and clients must persist their key. It protects task creation only; consequential external actions still require a separate execution ledger and reconciliation. Tests are committed but not run in this environment.
+
+
+## Session 4 — idempotency payload binding
+
+### Implemented in source
+- A previously used idempotency key is now bound to the normalized workflow and prompt.
+- Reusing the same key with a different workflow or prompt returns HTTP 409 (idempotency_key_reused) and the original task ID; it never silently returns an unrelated result.
+- Added an integration test proving the conflicting request creates no second task.
+- Documented the conflict contract in the README.
+
+### Adversarial review
+1. A client accidentally reuses a key for a different task: reject with 409 instead of conflating intent.
+2. A retry differs only by surrounding whitespace: normalized prompts compare consistently.
+3. Concurrent requests race on the same key: the existing BEGIN IMMEDIATE transaction and unique index remain the serialization boundary.
+
+### Verification
+- Updated app, integration test and README were fetched back from GitHub and their expected changes confirmed.
+- Runtime tests and HTTP smoke tests were not run in this execution environment; no pass is claimed.
+
+### Next
+Introduce a real provider contract and deterministic worker lifecycle only after defining durable claims, lease expiry, cancellation and restart recovery together. Do not treat task-creation idempotency as proof that external side effects are exactly-once.
