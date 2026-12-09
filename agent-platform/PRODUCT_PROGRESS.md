@@ -319,3 +319,12 @@ This test exercises the actual contention window rather than merely checking seq
 - [ ] Runtime tests and concurrent stress execution remain pending.
 
 Three cases considered: concurrent approval writers, ordinary read-heavy dashboard traffic, and database startup on an existing file. WAL is a persistent database setting, so repeatedly issuing `PRAGMA journal_mode=WAL` on every short-lived connection is unnecessary and can introduce lock contention. A bounded busy timeout gives transient writers time to complete; it does not replace transaction design, and prolonged lock contention must still surface as an operational error. The existing concurrent approval quota test remains the key race regression. Single-process deployment remains the supported configuration.
+
+
+## Concurrent approval decision arbitration
+
+- [x] Added a two-worker regression test racing conflicting approve/reject decisions for the same pending approval.
+- [x] Assert exactly one decision succeeds, the competing decision receives a conflict, and exactly one decision audit event is written.
+- [ ] Runtime execution remains pending; GitHub source verification is not a test pass.
+
+Three cases considered: approve wins, reject wins, and the losing worker attempts a conflicting decision after the winner commits. SQLite's BEGIN IMMEDIATE serializes the read/transition/event write, so the approval cannot acquire two incompatible terminal decisions. This tests decision arbitration only; it does not authenticate the caller. The API remains intended for localhost-only use and must not be exposed to an untrusted network until operator authentication and authorization are implemented.
