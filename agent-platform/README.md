@@ -1,6 +1,6 @@
 # Local Agent Platform — starter vertical slice
 
-This directory is a small, runnable local-first application, not a claim that the full product suite is complete. It uses Python's standard library, SQLite and a browser UI to establish an installable task/history baseline.
+This directory is a small, runnable local-first demo application, not a claim that the full product suite is complete. Live execution deliberately fails closed until a real worker/provider is configured. It uses Python's standard library, SQLite and a browser UI to establish an installable task/history baseline.
 
 ## Quick start
 
@@ -9,6 +9,12 @@ Requires Python 3.10+.
 ```bash
 cd agent-platform
 python app.py
+```
+
+Run the HTTP integration tests in another terminal:
+
+```bash
+python -m unittest discover -s tests -v
 ```
 
 Open http://127.0.0.1:8787. Submit a task and inspect its persisted result in Task history.
@@ -36,10 +42,13 @@ curl -s http://127.0.0.1:8787/api/tasks \
 - Input size, workflow and prompt validation.
 - Deterministic demo adapter; no model or network calls in demo mode.
 - Health endpoint and standard-library-only runtime.
+- Per-task detail endpoint with ordered execution-event trace.
+- Explicit 503 response when live execution is requested but no worker is configured (prevents silently stuck tasks).
+- HTTP integration tests for demo persistence, trace ordering, malformed JSON and fail-closed live mode.
 
 ## Not implemented yet
 
-Live model inference, real research retrieval/citation verification, isolated code execution, browser automation, data processing adapters, authentication, settings UI, approval execution, cancellation, worker recovery, Docker deployment and multi-workflow orchestration. The non-demo mode currently records queued tasks only; it is not a worker.
+Live model inference, real research retrieval/citation verification, isolated code execution, browser automation, data processing adapters, authentication, settings UI, approval execution, cancellation, worker recovery, Docker deployment and multi-workflow orchestration. Non-demo task submission now returns HTTP 503 and creates no task until a real worker is configured.
 
 ## Safety boundary
 
@@ -60,7 +69,7 @@ A standard-library HTTP server plus SQLite minimizes setup friction and dependen
 
 | Capability | Status |
 |---|---|
-| Dashboard, task submission, history | Implemented; runtime verification pending |
+| Dashboard, task submission, history | Implemented; runtime verification pending |\n| Per-task event trace API | Implemented; integration test added |\n| Live-mode fail-closed guard | Implemented; integration test added |
 | SQLite persistence and health | Implemented; runtime verification pending |
 | Demo mode | Implemented; runtime verification pending |
 | Local model provider | Planned |
