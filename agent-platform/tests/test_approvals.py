@@ -142,5 +142,16 @@ class ApprovalTests(unittest.TestCase):
         self.assertEqual(count, approvals.MAX_APPROVALS_PER_TASK)
 
 
+    def test_database_connections_keep_wal_and_busy_timeout(self):
+        # WAL is initialized once by init_db; ordinary connections only verify
+        # the persistent mode and configure a bounded writer wait.
+        with db.connect() as conn:
+            self.assertEqual(conn.execute("PRAGMA journal_mode").fetchone()[0].lower(), "wal")
+            self.assertEqual(conn.execute("PRAGMA busy_timeout").fetchone()[0], 15000)
+        with db.connect() as conn:
+            self.assertEqual(conn.execute("PRAGMA journal_mode").fetchone()[0].lower(), "wal")
+            self.assertEqual(conn.execute("PRAGMA busy_timeout").fetchone()[0], 15000)
+
+
 if __name__ == "__main__":
     unittest.main()
