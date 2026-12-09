@@ -63,7 +63,7 @@ def run_demo(db, task_id, workflow, prompt):
                (json.dumps(result), now(), task_id))
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "LocalAgentPlatform/0.2"
+    server_version = "LocalAgentPlatform/0.3"
     def send_json(self, status, payload):
         body = json.dumps(payload).encode()
         self.send_response(status)
@@ -126,6 +126,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(400, {"error": "unsupported_workflow"}); return
             if not isinstance(prompt, str) or not prompt.strip() or len(prompt) > 8000:
                 self.send_json(400, {"error": "prompt_must_be_1_to_8000_characters"}); return
+            prompt = prompt.strip()
             key = self.headers.get("Idempotency-Key")
             if key is not None and not re.fullmatch(r"[A-Za-z0-9._:-]{8,128}", key):
                 self.send_json(400, {"error": "invalid_idempotency_key"}); return
@@ -133,14 +134,19 @@ class Handler(BaseHTTPRequestHandler):
             with connect() as db:
                 db.execute("BEGIN IMMEDIATE")
                 if key:
-                    existing = db.execute("SELECT id,status FROM tasks WHERE idempotency_key=?", (key,)).fetchone()
+                    existing = db.execute("SELECT id,status,workflow,prompt FROM tasks WHERE idempotency_key=?", (key,)).fetchone()
                     if existing:
+                        if existing["workflow"] != workflow or existing["prompt"] != prompt:
+                            self.send_json(409, {"error": "idempotency_key_reused",
+                              "message": "This key is already bound to a different workflow or prompt.",
+                              "id": existing["id"]})
+                            return
                         self.send_json(200, {"id": existing["id"], "status": existing["status"], "demo_mode": True, "idempotent_replay": True})
                         return
                 db.execute("INSERT INTO tasks(id,workflow,prompt,status,created_at,updated_at,idempotency_key) VALUES(?,?,?,'running',?,?,?)",
-                           (task_id, workflow, prompt.strip(), stamp, stamp, key))
+                           (task_id, workflow, prompt, stamp, stamp, key))
                 event(db, task_id, "accepted", "Task stored.")
-                run_demo(db, task_id, workflow, prompt.strip())
+                run_demo(db, task_id, workflow, prompt)
             self.send_json(201, {"id": task_id, "status": "completed", "demo_mode": True, "idempotent_replay": False})
         except (ValueError, json.JSONDecodeError):
             self.send_json(400, {"error": "invalid_json"})
@@ -151,5 +157,5 @@ class Handler(BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     initialize()
-    print(f"Local Agent Platform listening on http://{HOST}:{PORT} (demo={DEMO})", flush=True)
+    print(f"Local AgentPlatform listening on http://{HOST}:{PORT} (demo={DEMO})", flush=True)
     ThreadingHTTPServer((HOST, PORT), Handler).serve_forever()
