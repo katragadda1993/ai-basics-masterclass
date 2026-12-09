@@ -106,3 +106,14 @@ python -m unittest discover -s tests -v
 ```
 
 This adapter is not yet wired into task execution or the settings UI. It is an isolated provider boundary, not a claim that live workflows are enabled. Streaming, structured-output validation, model context metadata and capability negotiation remain future work.
+
+
+## Provider adapter regression verification
+
+The Ollama provider tests include endpoint policy, model discovery, request shape, timeout propagation, invalid JSON, malformed response, oversized response and input-bound checks. In the latest development verification, the provider module and revised test file were fetched from the feature branch and executed locally:
+
+```bash
+python -m unittest discover -s tests -p 'test_provider.py' -v
+```
+
+Result: **8 tests passed**. This does not verify a live Ollama installation or the full application integration suite. The provider is still not connected to the task worker.
