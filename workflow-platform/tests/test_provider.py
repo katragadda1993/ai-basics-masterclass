@@ -21,6 +21,11 @@ class ProviderTests(unittest.TestCase):
                 with self.assertRaises(ProviderError):
                     local_base_url()
 
+    def test_rejects_implicit_default_port(self):
+        with patch.dict(os.environ, {"OLLAMA_BASE_URL": "http://127.0.0.1"}):
+            with self.assertRaises(ProviderError):
+                local_base_url()
+
     def test_prompt_bounds(self):
         with patch.dict(os.environ, {}, clear=True):
             provider = OllamaProvider()
