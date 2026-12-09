@@ -13,7 +13,7 @@ class Response:
 class ProviderTests(unittest.TestCase):
     def test_rejects_non_loopback_and_cloud_endpoints(self):
         for url in ("https://127.0.0.1:11434", "http://example.com:11434",
-                    "http://127.0.0.1:9999", "http://user@localhost:11434"):
+                    "http://127.0.0.1:9999", "http://localhost", "http://user@localhost:11434",\n                    "http://localhost:11434/proxy"):
             with self.subTest(url=url), self.assertRaises(ValueError):
                 OllamaProvider(url)
 
