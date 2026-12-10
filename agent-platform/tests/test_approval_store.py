@@ -104,12 +104,14 @@ def test_concurrent_consumption_dispatches_at_most_once(tmp_path: Path) -> None:
             grant=grant, transport=transport,
         )
         assert pending.approval_id
+        # Separate host instances model independent workers and SQLite connections.
+        workers = [setup_host(tmp_path / "approvals.sqlite3")[0] for _ in range(8)]
         calls = await asyncio.gather(*[
-            host.invoke(
+            worker.invoke(
                 server_id="local-test", tool_name="write_note", arguments={"text": "once"},
                 grant=grant, transport=transport, approval_id=pending.approval_id,
             )
-            for _ in range(8)
+            for worker in workers
         ])
         assert sum(result.decision is Decision.ALLOW for result in calls) == 1
         assert len(transport.calls) == 1
