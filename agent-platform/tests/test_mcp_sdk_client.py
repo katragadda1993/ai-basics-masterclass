@@ -139,3 +139,51 @@ def test_stdio_rejects_nul_in_arguments(tmp_path) -> None:
     )
     with pytest.raises(ValueError, match="NUL"):
         MCPConnection(config, allowed_commands=frozenset({sys.executable}))
+
+
+
+@pytest.mark.parametrize(
+    "endpoint",
+    [
+        "https://mcp.example.net:invalid/mcp",
+        "https://mcp.example.net:70000/mcp",
+        "https://mcp.example.net/mcp?token=secret",
+        "https://mcp.example.net /mcp",
+        "https://mcp.example.net/mcp\\n",
+    ],
+)
+def test_streamable_http_rejects_malformed_authority_and_query(endpoint: str) -> None:
+    config = MCPServerConfig(
+        server_id="remote",
+        transport="streamable_http",
+        endpoint=endpoint,
+    )
+    with pytest.raises(ValueError):
+        MCPConnection(config, allowed_http_hosts=frozenset({"mcp.example.net"}))
+
+
+@pytest.mark.parametrize("argument", ["bad\\nargument", "bad\\rargument"])
+def test_stdio_rejects_line_breaks_in_arguments(tmp_path, argument: str) -> None:
+    config = MCPServerConfig(
+        server_id="local",
+        transport="stdio",
+        command=sys.executable,
+        cwd=str(tmp_path),
+        workspace_root=str(tmp_path),
+        args=(argument,),
+    )
+    with pytest.raises(ValueError, match="line breaks"):
+        MCPConnection(config, allowed_commands=frozenset({sys.executable}))
+
+
+def test_stdio_rejects_oversized_argument_vector(tmp_path) -> None:
+    config = MCPServerConfig(
+        server_id="local",
+        transport="stdio",
+        command=sys.executable,
+        cwd=str(tmp_path),
+        workspace_root=str(tmp_path),
+        args=("x" * 32_769,),
+    )
+    with pytest.raises(ValueError, match="32 KiB"):
+        MCPConnection(config, allowed_commands=frozenset({sys.executable}))
