@@ -41,7 +41,7 @@ class MCPServerConfig(BaseModel):
     @field_validator("args")
     @classmethod
     def validate_args(cls, value: tuple[str, ...]) -> tuple[str, ...]:
-        if any("\\x00" in arg or "\\n" in arg or "\\r" in arg for arg in value):
+        if any("\x00" in arg or "\n" in arg or "\r" in arg for arg in value):
             raise ValueError("Arguments must not contain NUL bytes or line breaks")
         return value
 
