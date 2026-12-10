@@ -107,3 +107,8 @@ The software license follows the repository's MIT license. Third-party dependenc
 ## Latest engineering increment — MCP policy foundation
 
 A transport-independent policy module now provides fail-closed local grants. Read access requires an exact server/tool grant; writes and consequential actions are approval-gated per invocation; approval digests bind to the exact argument payload; tool text is type-checked and size-bounded. This is a security primitive, **not yet a connected MCP host**. See [MCP policy design](docs/MCP_POLICY.md) and [status matrix](STATUS.md).
+
+
+### MCP catalog cache increment
+
+A transport-independent catalog cache now validates unique tool names and object input schemas, rejects non-JSON metadata, computes a deterministic SHA-256 fingerprint, replaces snapshots when advertised metadata changes, supports explicit invalidation, and returns only explicitly selected tool schemas for a task. Server descriptions remain untrusted metadata; the cache does not grant permission or invoke tools. JSON Schema validation at invocation, MCP transports, server lifecycle, persistent cache and audit integration remain unimplemented. See `src/agent_platform/mcp/catalog.py` and `tests/test_mcp_catalog.py`.
