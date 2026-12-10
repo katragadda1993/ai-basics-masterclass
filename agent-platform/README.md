@@ -109,6 +109,10 @@ The software license follows the repository's MIT license. Third-party dependenc
 A transport-independent policy module now provides fail-closed local grants. Read access requires an exact server/tool grant; writes and consequential actions are approval-gated per invocation; approval digests bind to the exact argument payload; tool text is type-checked and size-bounded. This is a security primitive, **not yet a connected MCP host**. See [MCP policy design](docs/MCP_POLICY.md) and [status matrix](STATUS.md).
 
 
+### MCP invocation boundary increment
+
+`MCPHost` now joins the cached JSON Schema validator with the local grant policy and an injected transport interface. It validates arguments before any transport call, denies missing/disabled grants, returns a pending approval decision for writes, binds approval to the exact server/tool/argument digest, bounds serialized result size, rejects non-JSON results and bounds returned text. It intentionally does not retry calls: after a timeout a remote write may already have committed. Approval persistence, one-time consumption, transport lifecycle and audit storage are still required before production use. Tests are added but have not been executed in this environment.
+
 ### MCP catalog cache increment
 
 A transport-independent catalog cache now validates unique tool names and object input schemas, rejects non-JSON metadata, computes a deterministic SHA-256 fingerprint, replaces snapshots when advertised metadata changes, supports explicit invalidation, and returns only explicitly selected tool schemas for a task. Server descriptions remain untrusted metadata; the cache does not grant permission or invoke tools. Draft 2020-12 JSON Schema validation now rejects malformed schemas and invalid invocation arguments; cached metadata is defensively copied to prevent caller mutation. MCP transports, server lifecycle, persistent cache and audit integration remain unimplemented. See `src/agent_platform/mcp/catalog.py` and `tests/test_mcp_catalog.py`.
