@@ -41,3 +41,13 @@ Failure cases addressed: interrupted writes leave the previous file intact; dire
 ## MCP API router registration correction (2026-12-10)
 
 The FastAPI application now imports the MCP configuration router using a real Python newline and registers it with `app.include_router(mcp_router)`. This closes an integration gap: the route module existed, but without router registration its endpoints were not reachable through the application. Change committed as e75f643c4426ba429a3d27532aa61f9f6a0d0fdb. Runtime import, endpoint, authorization and regression tests remain unexecuted because this run has no local checkout/runtime. Do not mark the API runtime-tested until the quality gate is run.
+
+
+## MCP stdio input validation hardening (2026-12-10)
+
+- Tightened environment variable names to portable ASCII identifiers ([A-Za-z_][A-Za-z0-9_]*), preventing Unicode names from passing validation only to fail unpredictably in child-process environments.
+- Added NUL-byte rejection for stdio arguments before handing them to the SDK/process layer.
+- Added regression cases for non-ASCII names, valid underscore-prefixed names, and NUL-bearing arguments.
+- Commits: d5b2990c123146ff19a7500c9d00d8c570426242, 1cd98537a1e2f90379c51591ad27fd22a8dee51c, 1ec44f8328f665f7020af832411ae3977f07bedb.
+- Verification: changes and test source are present on GitHub. No Python runtime, lint, typing, security scan, or integration suite was executed in this run; therefore the tests are added but not marked passed.
+- Benchmark impact: not measured. Remaining risk: hostname allowlisting alone does not pin DNS resolution to the actual connection and does not fully eliminate DNS-rebinding/redirect SSRF; remote transport hardening still needs transport-level egress enforcement.
