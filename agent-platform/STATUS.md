@@ -36,3 +36,8 @@ Last repository update: 2026-12-10
 Compared (1) SQLite transactions, (2) an in-process mutex, and (3) a POSIX advisory lock plus atomic file replacement. Chose (3) to retain the existing lightweight JSON format while preventing lost updates between multiple local processes. An in-process mutex would not protect separate workers; SQLite is preferable once registry metadata must be transactionally joined with audit and lifecycle state.
 
 Failure cases addressed: interrupted writes leave the previous file intact; directory fsync improves rename durability; symlink substitution is rejected; concurrent writers serialize. The lock is advisory and requires cooperating processes on a local POSIX filesystem. It is not a defense against a malicious same-user process with write access to the directory.
+
+
+## MCP API router registration correction (2026-12-10)
+
+The FastAPI application now imports the MCP configuration router using a real Python newline and registers it with `app.include_router(mcp_router)`. This closes an integration gap: the route module existed, but without router registration its endpoints were not reachable through the application. Change committed as e75f643c4426ba429a3d27532aa61f9f6a0d0fdb. Runtime import, endpoint, authorization and regression tests remain unexecuted because this run has no local checkout/runtime. Do not mark the API runtime-tested until the quality gate is run.
