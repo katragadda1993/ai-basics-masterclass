@@ -7,9 +7,10 @@ Install the product and development dependencies, then run:
     python -m pip install -e '.[dev]'
     pytest tests/test_mcp_stdio_integration.py -v
 
-The fixture at tests/fixtures/mock_mcp_server.py exposes a tool, resource and
-prompt over stdio. The test launches it as a subprocess through the product SDK
-adapter, verifies discovery, and invokes the tool. No network or external account
+The fixture at tests/fixtures/mock_mcp_server.py exposes tools, a resource and a
+prompt over stdio. Tests launch it as a subprocess through the product SDK adapter,
+verify discovery and invocation, and exercise a deliberately slow tool against a
+one-second client deadline (tests/test_mcp_stdio_timeout.py). No network or external account
 is needed. This is not a substitute for the pending remote-server acceptance suite.
 
 ## Configure stdio
