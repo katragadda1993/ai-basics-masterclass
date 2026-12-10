@@ -34,9 +34,9 @@ class Invocation:
 class MCPHost:
     """One invocation path; approval tickets are opaque, scoped and single-use.
 
-    Tickets live only in this process. A durable transactional approval ledger is
-    required for restart recovery or multiple workers. Tickets are consumed before
-    dispatch; ambiguous failures therefore require a fresh human approval.
+    An optional SQLite ledger makes ticket consumption atomic across processes and
+    survives restart. The in-memory default remains useful for isolated tests.
+    Tickets are consumed before dispatch; ambiguous failures require fresh approval.
     """
 
     def __init__(self, catalog: CatalogCache, max_result_bytes: int = 256_000,
