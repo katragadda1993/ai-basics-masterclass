@@ -1,0 +1,83 @@
+from __future__ import annotations
+
+import asyncio
+from typing import Any
+
+import pytest
+
+from agent_platform.mcp.approval_store import SQLiteApprovalStore
+from agent_platform.mcp.catalog import CatalogCache
+from agent_platform.mcp.host import MCPHost
+from agent_platform.mcp.policy import Decision, ToolGrant, ToolRisk
+
+
+class Transport:
+    def __init__(self) -> None:
+        self.calls = 0
+
+    async def call_tool(self, name: str, arguments: dict[str, Any]) -> Any:
+        self.calls += 1
+        return {"content": [{"type": "text", "text": "ok"}]}
+
+
+def make_host(path: str) -> MCPHost:
+    catalog = CatalogCache()
+    catalog.update("local", [{
+        "name": "write_item",
+        "inputSchema": {"type": "object", "properties": {"value": {"type": "string"}},
+                        "required": ["value"], "additionalProperties": False},
+    }])
+    return MCPHost(catalog, approval_store=SQLiteApprovalStore(path))
+
+
+@pytest.mark.asyncio
+async def test_ticket_survives_host_recreation_and_is_single_use(tmp_path: Any) -> None:
+    path = str(tmp_path / "approvals.sqlite3")
+    grant = ToolGrant("local", "write_item", ToolRisk.WRITE, allow_write=True)
+    transport = Transport()
+    first = make_host(path)
+    pending = await first.invoke(server_id="local", tool_name="write_item",
+                                 arguments={"value": "one"}, grant=grant, transport=transport)
+    assert pending.decision is Decision.REQUIRE_APPROVAL
+    assert pending.approval_id
+
+    restarted = make_host(path)
+    approved = await restarted.invoke(server_id="local", tool_name="write_item",
+                                      arguments={"value": "one"}, grant=grant,
+                                      transport=transport, approval_id=pending.approval_id)
+    assert approved.decision is Decision.ALLOW
+    replay = await first.invoke(server_id="local", tool_name="write_item",
+                                arguments={"value": "one"}, grant=grant,
+                                transport=transport, approval_id=pending.approval_id)
+    assert replay.decision is Decision.REQUIRE_APPROVAL
+    assert transport.calls == 1
+
+
+@pytest.mark.asyncio
+async def test_two_hosts_cannot_consume_same_ticket(tmp_path: Any) -> None:
+    path = str(tmp_path / "approvals.sqlite3")
+    grant = ToolGrant("local", "write_item", ToolRisk.WRITE, allow_write=True)
+    transport = Transport()
+    first, second = make_host(path), make_host(path)
+    pending = await first.invoke(server_id="local", tool_name="write_item",
+                                 arguments={"value": "race"}, grant=grant, transport=transport)
+    assert pending.approval_id
+    results = await asyncio.gather(*[
+        host.invoke(server_id="local", tool_name="write_item",
+                    arguments={"value": "race"}, grant=grant, transport=transport,
+                    approval_id=pending.approval_id)
+        for host in (first, second)
+    ])
+    assert transport.calls == 1
+    assert sum(result.decision is Decision.ALLOW for result in results) == 1
+
+
+def test_store_persists_only_ticket_hash(tmp_path: Any) -> None:
+    path = str(tmp_path / "approvals.sqlite3")
+    store = SQLiteApprovalStore(path)
+    store.issue("secret-bearer-ticket", "digest", 9999999999, limit=10)
+    import sqlite3
+    with sqlite3.connect(path) as connection:
+        row = connection.execute("SELECT ticket_hash FROM mcp_approvals").fetchone()
+    assert row is not None
+    assert row[0] != "secret-bearer-ticket"
