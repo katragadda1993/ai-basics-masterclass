@@ -38,13 +38,19 @@ class MCPServerConfig(BaseModel):
     @field_validator("command")
     @classmethod
     def validate_command(cls, value: str | None) -> str | None:
-        if value is not None and (not value.strip() or "\x00" in value or any(c in value for c in "\n\r")):
-            raise ValueError("Command must be a single non-empty executable, not a shell expression")
+        forbidden = ";|&$><`"
+        if value is not None and (
+            not value.strip()
+            or "\x00" in value
+            or any(c in value for c in "\n\r")
+            or any(c in value for c in forbidden)
+        ):
+            raise ValueError("Command must be a single executable, not a shell expression")
         return value
 
     @field_validator("endpoint")
     @classmethod
-    def validate_endpoint(cls, value: str | None, info: object) -> str | None:
+    def validate_endpoint(cls, value: str | None) -> str | None:
         if value is None:
             return value
         parsed = urlparse(value)
