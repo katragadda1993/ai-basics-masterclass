@@ -30,4 +30,9 @@ Last repository update: 2026-12-10
 - Remaining risk: SQLite approval-store wiring and tests are not runtime-verified; deployments must explicitly inject `SQLiteApprovalStore` using the same local database path. In-memory remains the default. Remote timeout outcome remains ambiguous; consumed tickets require a fresh human approval after uncertain dispatch.
 - No release or production-readiness claim.
 - Hosted CI remains unchanged and disabled/not configured.
-\n## Design review (this session)\n\n- Compared process-local opaque tickets (lowest operational cost, no restart safety), reusable signed argument digests (easy to scale but replay-prone), and a transactional SQLite ledger (chosen optional path; durable and single-use without a service dependency).\n- Failure invariant: consume before dispatch; never auto-retry a remote write after timeout because commit status may be unknown. Expired tickets are pruned on issuance; bearer tokens are never stored, only SHA-256 hashes.\n- No claim of multi-worker readiness until the SQLite tests and API integration are executed.\n
+
+## Design review (this session)
+
+- Compared process-local opaque tickets (lowest operational cost, no restart safety), reusable signed argument digests (easy to scale but replay-prone), and a transactional SQLite ledger (chosen optional path; durable and single-use without a service dependency).
+- Failure invariant: consume before dispatch; never auto-retry a remote write after timeout because commit status may be unknown. Expired tickets are pruned on issuance; bearer tokens are never stored, only SHA-256 hashes.
+- No claim of multi-worker readiness until the SQLite tests and API integration are executed.
