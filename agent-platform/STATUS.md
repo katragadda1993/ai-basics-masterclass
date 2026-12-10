@@ -106,3 +106,17 @@ A follow-up review found that comparing only the Origin hostname with Host still
 - Alternatives considered: (1) configuration auto-connect, rejected because saving config would execute an arbitrary command or initiate network access; (2) a form with implicit grants, rejected because discovery/configuration must not elevate permissions; (3) isolated configuration-only UI, selected.
 - Failure/security review: hostile tool metadata remains untrusted; env values are not collected; browser Origin and direct peer checks remain in API; profile enabled flag is not an execution authorization. Lifecycle launch still needs executable/image pinning, secret resolver, DNS/egress controls, cancellation, durable audit and explicit per-tool grant/approval.
 - Next milestone: connect this page to a separately permissioned lifecycle manager, beginning with the local mock server and negative tests for process escape, env leakage, timeout, disconnect/reconnect and catalog invalidation.
+
+
+## MCP registry input validation hardening (2026-12-11)
+
+- Tightened environment variable names and references to portable ASCII identifiers; rejects Unicode lookalikes and invalid shell/environment names.
+- Added explicit stdio argument rejection for NUL bytes and line breaks.
+- Rejects whitespace/control characters in HTTP endpoints and validates numeric ports, including malformed and out-of-range values.
+- Added regression tests in \`tests/test_mcp_registry_validation.py\` for invalid/valid environment references, NUL/newline arguments, malformed ports and loopback HTTP.
+- Commits: 3298a80a2b4d642bb90d1fc67327a063941695ef, 5c189a50cdb5da41fc9127cd72edc15188196bf9, d652312993a8ab8f956722eb52e9e32847aaac57.
+- Verification: GitHub accepted commits and files were re-fetched. Tests, lint, type checks, API smoke tests and runtime validation were not executed because no local checkout/runtime is available in this run. Benchmark impact is unmeasured.
+- Security limitation: syntactic endpoint validation is not an SSRF defense. The future connector must resolve and pin destination IPs, reject private/link-local/reserved ranges where applicable, revalidate redirects, and enforce outbound network policy at connection time.
+- Alternatives reviewed: rely on URL parser defaults (rejected because invalid ports and controls can survive parsing); accept arbitrary Unicode env names (rejected for shell ambiguity/lookalikes); or enforce portable ASCII names and explicit port/control validation (selected).
+- Failure cases considered: malformed IPv6/port authorities, newline/header injection, NUL-bearing subprocess arguments and Unicode environment-key ambiguity. No server is launched by registry writes, so these checks reduce invalid persisted state without creating a new execution surface.
+- Next milestone: build lifecycle manager behind an explicit executable/host allowlist, resolve secret references outside model context, and prove local mock-server start/stop/reconnect plus denied unauthorized invocation end-to-end.
