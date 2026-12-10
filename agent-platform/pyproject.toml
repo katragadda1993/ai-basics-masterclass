@@ -15,6 +15,7 @@ dependencies = [
   "pydantic>=2.8,<3",
   "pydantic-settings>=2.4,<3",
   "jsonschema>=4.23,<5",
+  "mcp>=2.0.0,<3",
   "uvicorn[standard]>=0.30,<1",
 ]
 
