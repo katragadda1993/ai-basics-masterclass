@@ -2,11 +2,14 @@
 
 ## Current scope
 
-The initial slice exposes a loopback-oriented health API only. It does not execute shell commands, read arbitrary workspace paths, invoke models, connect MCP servers or perform external side effects.
+The initial app provides a loopback-oriented web UI, Ollama client and task history. It does not execute shell commands, read arbitrary workspace paths, invoke models on behalf of MCP tools, connect configured MCP servers automatically, or perform external side effects.
+
+The MCP configuration API is declarative CRUD only. It never launches a process, opens a network connection or grants tool permissions. It checks the direct peer address for loopback. If a browser supplies an Origin header, the API requires loopback HTTP and a hostname matching the request Host. Requests without Origin remain available to local CLI clients. This is a CSRF defense-in-depth measure, not authentication. Keep the service bound to 127.0.0.1 and do not expose it through a public reverse proxy.
 
 ## Required controls before enabling tools
 
 - Authenticate users before any non-loopback deployment.
+- Keep MCP configuration and lifecycle separate; a saved server is not connected and has no tool grants.
 - Bind tools to explicit workspace roots; reject traversal and symlink escapes.
 - Execute untrusted repository code in an isolated sandbox with resource and network limits.
 - Treat model output, repository content, MCP metadata and tool responses as untrusted.
@@ -18,4 +21,4 @@ The initial slice exposes a loopback-oriented health API only. It does not execu
 
 ## Threats to test
 
-Prompt injection, malicious repository instructions, malicious MCP server metadata, confused-deputy attacks, path traversal, command injection, SSRF, credential leakage, replayed approvals, duplicate side effects and denial of service.
+Prompt injection, malicious repository instructions, malicious MCP server metadata, confused-deputy attacks, path traversal, command injection, SSRF, credential leakage, replayed approvals, duplicate side effects, cross-origin browser requests and denial of service.
