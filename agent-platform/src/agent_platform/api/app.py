@@ -12,6 +12,7 @@ from agent_platform.core.tasks import execute_prompt
 from agent_platform.models.ollama import OllamaProvider, ProviderError
 from agent_platform.storage.sqlite import TaskStore
 from agent_platform.api.mcp_routes import router as mcp_router
+from agent_platform.api.mcp_ui import router as mcp_ui_router
 
 settings = get_settings()
 if not settings.database_url.startswith("sqlite:///"):
@@ -28,6 +29,7 @@ app = FastAPI(
 )
 
 app.include_router(mcp_router)
+app.include_router(mcp_ui_router)
 
 
 class HealthResponse(BaseModel):
