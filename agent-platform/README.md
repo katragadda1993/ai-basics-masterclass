@@ -7,13 +7,12 @@ A standalone, local-first agentic software product, separate from the AI learnin
 ## What works now
 
 - Web UI at `/` for selecting an installed local model, submitting a prompt and viewing task history.
-- Ollama model discovery via `GET /v1/models`.
-- Local chat execution via `POST /v1/tasks`.
-- SQLite persistence for successful and failed tasks.
-- Task history via `GET /v1/tasks` and `GET /v1/tasks/{task_id}`.
-- Loopback-only Ollama URL validation, redirects disabled, environment proxy use disabled, bounded HTTP timeouts.
+- Ollama model discovery via `GET /v1/models`; local chat via `POST /v1/tasks`.
+- SQLite persistence for successful and failed tasks; history via `GET /v1/tasks` and `GET /v1/tasks/{task_id}`.
+- Loopback-only Ollama URL validation, redirects disabled, environment proxy use disabled and bounded HTTP timeouts.
 - Local-only privacy mode by default; no cloud provider or fallback.
-- Transport-independent MCP policy, catalog validation/cache and invocation boundary. These are primitives, not a connected MCP client.
+- Transport-independent MCP policy, schema validation/cache and invocation gate. These are primitives, not a connected MCP client.
+- Opaque, argument-bound, single-use approval tickets in one host process; ticket consumption is atomic before dispatch.
 
 ## Quick start
 
@@ -27,38 +26,27 @@ python -m pip install -e '.[dev]'
 cp .env.example .env
 ```
 
-Install and start [Ollama](https://ollama.com/), then pull a model. For example:
+Install and start [Ollama](https://ollama.com/), then pull a model:
 
 ```bash
 ollama pull qwen2.5:7b
-```
-
-Start the app:
-
-```bash
 uvicorn agent_platform.api.app:app --host 127.0.0.1 --port 8000
 ```
 
-Open `http://127.0.0.1:8000`. API documentation is at `/docs` in development mode.
+Open `http://127.0.0.1:8000`. Choose a model actually listed by the local Ollama server. Select a smaller model if resources are constrained.
 
-The model name is selected from models actually returned by the local Ollama server. The example model may be too large for some computers; choose a smaller model if needed.
-
-## API
+## API example
 
 ```bash
 curl http://127.0.0.1:8000/health
 curl http://127.0.0.1:8000/v1/models
 curl -X POST http://127.0.0.1:8000/v1/tasks \
   -H 'content-type: application/json' \
-  -d '{"model":"qwen2.5:7b","prompt":"Explain the key design tradeoffs of a durable job queue."}'
+  -d '{"model":"qwen2.5:7b","prompt":"Explain durable job queue tradeoffs."}'
 curl http://127.0.0.1:8000/v1/tasks
 ```
 
-## Configuration
-
-Copy `.env.example` to `.env`. The Ollama endpoint must be localhost or a loopback IP; remote hosts are rejected in this initial privacy-preserving release. The database is local SQLite. Do not commit credentials or private prompts.
-
-## Local quality gates
+## Quality gates
 
 ```bash
 python -m pytest
@@ -67,42 +55,42 @@ ruff format --check .
 mypy src
 ```
 
-No hosted CI checks are configured or enabled. Tests must be run locally after installation; repository writes are not evidence that tests passed.
+No hosted CI checks are configured or enabled. A GitHub write is not evidence that tests passed.
 
 ## Capability status
 
 | Capability | Status |
 |---|---|
-| Standalone project folder | Implemented |
-| Browser UI, prompt submission and task history | Implemented |
-| Ollama model discovery and chat | Implemented; requires local Ollama |
-| SQLite task persistence and failure recording | Implemented |
-| Loopback-only model network boundary | Implemented; needs independent security review |
-| MCP local grants, schema validation and invocation gate | Implemented as transport-independent primitives; runtime verification required |
-| MCP one-time approval consumption | Implemented in-process; not durable across restart/processes |
-| MCP stdio/Streamable HTTP transports and lifecycle | Planned |
-| Durable approval UI and audit integration | Planned |
-| Repository-aware coding workflow | Planned |
+| Standalone folder, web UI, Ollama chat and SQLite history | Implemented |
+| Loopback-only model boundary | Implemented; independent review pending |
+| MCP local grants, schema validation, deterministic catalog and invocation gate | Implemented as transport-independent primitives |
+| MCP opaque one-time approval tickets | Implemented in-process; not durable across restart/processes |
+| MCP stdio/Streamable HTTP, lifecycle and remote OAuth | Planned |
+| Persistent approvals, audit UI, progress/cancel/reconnect/pagination | Planned |
+| Repository-aware coding workflow and sandbox | Planned |
 | VS Code extension and CLI | Planned |
 | Docker sandbox/native execution profiles | Planned |
 | Research/data/browser/business workflows | Planned |
-| Local evaluation benchmark and release gates | Planned |
+| Evaluation benchmark and release gates | Planned |
 
 ## Security boundary
 
-This first slice sends the submitted prompt only to the configured loopback Ollama endpoint. It does not execute shell commands, inspect arbitrary files, call MCP servers or perform external side effects. Keep the service bound to localhost. Do not expose it to a network without authentication, authorization, CSRF review and a hardened deployment boundary.
+The current app sends submitted prompts only to configured loopback Ollama. It does not execute shell commands, inspect arbitrary files, call MCP servers or perform external side effects. Keep it bound to localhost; do not expose it without authentication, authorization, CSRF review and hardened deployment controls.
 
-MCP approval digests are consumed once per running host instance before dispatch. If a remote call fails ambiguously, obtain a new approval after inspecting remote state; automatic retry is intentionally absent. A durable, transactional approval ledger is required before multi-worker deployment.
+An MCP approval ticket is random, bound to the exact server/tool/arguments, and consumed once under an async lock before dispatch. If a remote call fails ambiguously, inspect remote state and request fresh approval; automatic retry is intentionally absent. Tickets are process-local and disappear on restart. A durable transactional approval ledger is required for multiple workers or restart recovery.
 
 See [docs/SECURITY.md](docs/SECURITY.md), [docs/QUALITY_GATES.md](docs/QUALITY_GATES.md), [docs/MCP_POLICY.md](docs/MCP_POLICY.md) and [STATUS.md](STATUS.md).
 
-## Roadmap
+## Architecture trade-off
+
+Three approval designs were considered: reusable argument digests (simple but replayable), process-local opaque tickets (chosen as a bounded vertical-slice improvement), and durable transactional tickets (required before multi-worker production). The chosen design prevents concurrent duplicate dispatch within one process but deliberately does not claim crash-safe approval semantics.
+
+## Next milestones
 
 1. Durable task worker, cancellation, idempotency and task event stream.
-2. Model gateway abstraction and structured tool-call support.
-3. MCP SDK-backed client with mock server, local grants and persistent one-time approvals.
-4. Repository-scoped read tools, then sandboxed write/test workflows.
-5. VS Code extension, CLI, Docker execution and benchmark suite.
-6. Additional providers and workflows after compatibility and security testing.
+2. SDK-backed MCP client and mock server with persistent one-time approvals.
+3. Repository-scoped read tools, then sandboxed write/test workflow.
+4. VS Code extension, CLI, Docker execution and benchmark suite.
+5. Additional providers/workflows after compatibility and security testing.
 
-The software license follows the repository's MIT license. Third-party dependencies retain their own licenses.
+License follows repository MIT; dependencies retain their own licenses.
