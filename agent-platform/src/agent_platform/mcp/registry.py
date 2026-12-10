@@ -5,11 +5,13 @@ The registry is configuration only: it does not launch servers or grant tool acc
 """
 from __future__ import annotations
 
+import fcntl
 import json
 import os
 import tempfile
+from contextlib import contextmanager
 from pathlib import Path
-from typing import Literal
+from typing import Iterator, Literal
 from urllib.parse import urlparse
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -58,6 +60,8 @@ class MCPServerConfig(BaseModel):
             raise ValueError("Endpoint must be an HTTP(S) URL without embedded credentials")
         if parsed.scheme == "http" and parsed.hostname not in {"127.0.0.1", "localhost", "::1"}:
             raise ValueError("Remote MCP endpoints must use HTTPS")
+        if parsed.query or parsed.fragment:
+            raise ValueError("Endpoint must not contain a query string or fragment")
         return value
 
     def validate_transport(self) -> None:
@@ -68,31 +72,57 @@ class MCPServerConfig(BaseModel):
 
 
 class MCPRegistry:
-    """Atomic JSON registry with restrictive permissions and no secret values."""
+    """Atomic, cross-process serialized JSON registry with restrictive permissions."""
 
     def __init__(self, path: Path) -> None:
         self.path = path
+        self.lock_path = path.with_name(path.name + ".lock")
 
-    def list(self) -> list[MCPServerConfig]:
+    @contextmanager
+    def _locked(self, *, exclusive: bool) -> Iterator[None]:
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        if self.path.is_symlink() or self.lock_path.is_symlink():
+            raise ValueError("Registry and lock paths must not be symbolic links")
+        fd = os.open(self.lock_path, os.O_CREAT | os.O_RDWR, 0o600)
+        try:
+            os.fchmod(fd, 0o600)
+            fcntl.flock(fd, fcntl.LOCK_EX if exclusive else fcntl.LOCK_SH)
+            yield
+        finally:
+            fcntl.flock(fd, fcntl.LOCK_UN)
+            os.close(fd)
+
+    def _read_unlocked(self) -> list[MCPServerConfig]:
         if not self.path.exists():
             return []
+        if self.path.is_symlink():
+            raise ValueError("Registry path must not be a symbolic link")
         raw = json.loads(self.path.read_text(encoding="utf-8"))
         if not isinstance(raw, list):
             raise ValueError("MCP registry must contain a JSON array")
-        return [MCPServerConfig.model_validate(item) for item in raw]
+        entries = [MCPServerConfig.model_validate(item) for item in raw]
+        names = [item.name.casefold() for item in entries]
+        if len(names) != len(set(names)):
+            raise ValueError("MCP server names must be unique, ignoring case")
+        return entries
+
+    def list(self) -> list[MCPServerConfig]:
+        with self._locked(exclusive=False):
+            return self._read_unlocked()
 
     def upsert(self, config: MCPServerConfig) -> None:
         config.validate_transport()
-        entries = {item.name: item for item in self.list()}
-        entries[config.name] = config
-        self._write(list(entries.values()))
+        with self._locked(exclusive=True):
+            entries = {item.name.casefold(): item for item in self._read_unlocked()}
+            entries[config.name.casefold()] = config
+            self._write_unlocked(list(entries.values()))
 
     def remove(self, name: str) -> None:
-        entries = [item for item in self.list() if item.name != name]
-        self._write(entries)
+        with self._locked(exclusive=True):
+            entries = [item for item in self._read_unlocked() if item.name.casefold() != name.casefold()]
+            self._write_unlocked(entries)
 
-    def _write(self, entries: list[MCPServerConfig]) -> None:
-        self.path.parent.mkdir(parents=True, exist_ok=True)
+    def _write_unlocked(self, entries: list[MCPServerConfig]) -> None:
         fd, temporary = tempfile.mkstemp(prefix=".mcp-registry-", dir=self.path.parent)
         try:
             os.fchmod(fd, 0o600)
@@ -103,6 +133,11 @@ class MCPRegistry:
                 os.fsync(stream.fileno())
             os.replace(temporary, self.path)
             os.chmod(self.path, 0o600)
+            directory_fd = os.open(self.path.parent, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
+            try:
+                os.fsync(directory_fd)
+            finally:
+                os.close(directory_fd)
         finally:
             if os.path.exists(temporary):
                 os.unlink(temporary)
