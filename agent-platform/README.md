@@ -128,7 +128,9 @@ After installing development dependencies, run:
 
     pytest tests/test_mcp_stdio_integration.py -v
 
-The test exercises a real SDK-launched subprocess, discovers its tool/resource/
-prompt, and calls the tool. It has been committed but was not executed in this
-automation environment. This is not yet the complete two-server MCP acceptance
+The tests exercise a real SDK-launched subprocess, discover its tool/resource/
+prompt, call the tool, and verify a one-second client deadline against a deliberately
+slow tool. They have been committed but were not executed in this automation
+environment. A client timeout does not prove the remote process stopped; ambiguous
+writes must not be replayed automatically. This is not yet the complete two-server MCP acceptance
 suite; the product-side GitHub MCP connection and settings UI remain planned.
