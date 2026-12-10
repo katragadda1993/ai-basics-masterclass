@@ -88,7 +88,7 @@ class MCPConnection:
             if not root.is_dir() or not cwd.is_dir() or not cwd.is_relative_to(root):
                 raise ValueError("stdio working directory must remain inside the workspace root")
             _validate_env(config.env)
-            if any("\\x00" in arg for arg in config.args):
+            if any("\x00" in arg for arg in config.args):
                 raise ValueError("stdio arguments must not contain NUL characters")
             self._target = StdioServerParameters(command=command, args=list(config.args), env=dict(config.env), cwd=str(cwd))
         elif config.transport == "streamable_http":
