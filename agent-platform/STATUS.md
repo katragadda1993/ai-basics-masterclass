@@ -27,11 +27,11 @@ Last repository update: 2026-12-10
 - Change prepared: registry operations now serialize read-modify-write across processes using an advisory lock, use atomic replacement plus directory fsync, reject symlinked registry/lock paths, normalize names case-insensitively, and reject query/fragment endpoint strings.
 - Tests added: concurrent upserts, case-insensitive replacement/removal, symlink rejection, endpoint query rejection, permissions.
 - Runtime tests, lint, type checks, dependency audit and smoke test: not run; no local checkout/runtime is available.
-- Benchmark impact: unmeasured.
+- Benchmark impact: unmeasured.\n- Follow-up implementation: added `/v1/mcp/servers` loopback-only configuration CRUD endpoints and API regression tests. The API explicitly does not connect servers or alter permissions.
 - Remaining risks: advisory locks assume a local POSIX filesystem; registry-to-host lifecycle and UI remain absent; URL checks are syntactic and do not prevent SSRF, DNS rebinding or redirect abuse at connection time.
 - No release or production-readiness claim. Hosted CI remains unchanged.
 
-## Design review
+## Design review\n\nThe configuration API is deliberately separate from connection and permission APIs. Alternatives considered: (1) accept server config and auto-connect immediately, (2) expose config CRUD only, (3) expose config plus implicit tool grants. Chose (2): it avoids turning a configuration edit into process execution or permission escalation. A later lifecycle endpoint must use the allowlisted SDK adapter and an explicit approval/grant workflow.\n\nThe API checks the direct peer address and rejects non-loopback clients. This is defense in depth, not user authentication; deployments behind proxies must not blindly trust forwarded headers and should keep this management endpoint inaccessible outside the local machine.\n\n
 
 Compared (1) SQLite transactions, (2) an in-process mutex, and (3) a POSIX advisory lock plus atomic file replacement. Chose (3) to retain the existing lightweight JSON format while preventing lost updates between multiple local processes. An in-process mutex would not protect separate workers; SQLite is preferable once registry metadata must be transactionally joined with audit and lifecycle state.
 
