@@ -42,11 +42,21 @@ def _validate_env(env: dict[str, str]) -> None:
 
 
 def _validate_http_endpoint(endpoint: str, allowed_hosts: frozenset[str]) -> None:
+    if any(char.isspace() or ord(char) < 0x20 for char in endpoint):
+        raise ValueError("MCP endpoint must not contain whitespace or control characters")
     parsed = urlsplit(endpoint)
     if parsed.scheme not in {"https", "http"} or not parsed.hostname:
         raise ValueError("MCP endpoint must be an absolute HTTP(S) URL")
     if parsed.username or parsed.password or parsed.fragment:
         raise ValueError("Credentials and fragments are not allowed in MCP endpoint URLs")
+    if parsed.query:
+        raise ValueError("MCP endpoint query strings are not allowed; configure headers separately")
+    try:
+        port = parsed.port
+    except ValueError as exc:
+        raise ValueError("MCP endpoint port must be an integer from 1 to 65535") from exc
+    if port is not None and not 1 <= port <= 65535:
+        raise ValueError("MCP endpoint port must be between 1 and 65535")
     host = parsed.hostname.lower().rstrip(".")
     try:
         address = ipaddress.ip_address(host)
@@ -88,8 +98,10 @@ class MCPConnection:
             if not root.is_dir() or not cwd.is_dir() or not cwd.is_relative_to(root):
                 raise ValueError("stdio working directory must remain inside the workspace root")
             _validate_env(config.env)
-            if any("\x00" in arg for arg in config.args):
-                raise ValueError("stdio arguments must not contain NUL characters")
+            if any(not isinstance(arg, str) or any(char in arg for char in ("\x00", "\n", "\r")) for arg in config.args):
+                raise ValueError("stdio arguments must be strings without NUL bytes or line breaks")
+            if sum(len(arg.encode("utf-8")) for arg in config.args) > 32_768:
+                raise ValueError("Combined stdio arguments exceed the 32 KiB safety limit")
             self._target = StdioServerParameters(command=command, args=list(config.args), env=dict(config.env), cwd=str(cwd))
         elif config.transport == "streamable_http":
             if not config.endpoint:
