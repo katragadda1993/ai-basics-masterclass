@@ -136,3 +136,16 @@ A follow-up review found that comparing only the Origin hostname with Host still
 
 
 - Test-fixture review correction: the CR/LF cases now use actual Python newline escape sequences (rather than a literal backslash followed by a letter), so they exercise the intended rejection branch. Commit: 857e92ba9fc294039e8393a43d6738293d8448e1. Re-fetched the updated test file; execution still pending.
+
+
+## Explicit MCP lifecycle manager (2026-12-11)
+
+- Added `MCPManager` as an explicit in-process lifecycle owner for SDK connections. Configuration remains inert until an operator calls `start(name)`; disabled entries cannot start.
+- At start, environment-variable references are resolved only at the connection boundary. Resolved values are not persisted or included in status; raw exception messages from an MCP server are not returned in status.
+- Discovery on connection records tool/resource/prompt counts. Stop closes a connection; close attempts all tracked sessions and reports aggregate failure. Reconnect is an explicit new connection; no implicit retry after ambiguous failure.
+- Added tests for discovery, start/stop, disabled-server denial, missing secret references, concurrent duplicate starts and shutdown.
+- Added `docs/MCP_LIFECYCLE.md` with construction example and explicit boundary limitations.
+- Commits: 52ebe5ad5024b44156a051a1c2cafd5fef70d120, 7ae378743a9d0b972385e393bf410be628169201, a7575160cc54effb3c4de47eb428e134ef2b0ab2.
+- Runtime tests, Ruff, mypy, packaging and live MCP integration were not executed. Benchmark impact is unmeasured.
+- Not yet wired into FastAPI/UI or MCPHost invocation routes. Lifecycle state is process-local and is lost on restart. Remote OAuth/header credential support, DNS pinning/egress enforcement and persistent lifecycle recovery remain outstanding.
+- Design review: compared auto-start on registry write, API-only configuration, and explicit manager start. Chose explicit start to avoid configuration writes launching arbitrary local processes. Compared automatic reconnect with operator-controlled reconnect; chose explicit reconnect because a timed-out operation may have committed remotely. Permission grants remain a separate MCPHost concern.
