@@ -6,6 +6,7 @@ connects to a remote endpoint, or grants a tool permission.
 from __future__ import annotations
 
 import ipaddress
+from urllib.parse import urlsplit
 from pathlib import Path
 
 from fastapi import APIRouter, HTTPException, Request
@@ -24,6 +25,23 @@ def _require_loopback(request: Request) -> None:
             raise HTTPException(status_code=403, detail="MCP configuration is restricted to loopback clients.")
     except ValueError as exc:
         raise HTTPException(status_code=403, detail="Unable to verify a loopback client.") from exc
+
+    # Browsers can send loopback requests from an unrelated website. Checking
+    # Origin on state-changing requests prevents that page from using a local
+    # browser session as a confused deputy. Requests without Origin (CLI/tests)
+    # remain supported; this is not a substitute for authentication.
+    origin = request.headers.get("origin")
+    if origin:
+        try:
+            parsed = urlsplit(origin)
+            origin_host = parsed.hostname or ""
+            host_header = request.headers.get("host", "").split(":", 1)[0].strip("[]")
+            if parsed.scheme != "http" or not origin_host or not ipaddress.ip_address(origin_host).is_loopback:
+                raise ValueError("origin must be loopback HTTP")
+            if origin_host != host_header:
+                raise ValueError("origin and Host must match")
+        except ValueError as exc:
+            raise HTTPException(status_code=403, detail="Cross-origin MCP configuration requests are not allowed.") from exc
 
 
 @router.get("")
