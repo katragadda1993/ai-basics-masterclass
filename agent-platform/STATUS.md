@@ -133,3 +133,6 @@ A follow-up review found that comparing only the Origin hostname with Host still
 - Verification: GitHub accepted both commits. Tests, Ruff, mypy, runtime transport smoke tests and dependency/security scans were not executed; this environment has repository API access but no checked-out project runtime.
 - Benchmark impact: unmeasured. This is a defensive validation improvement, not a coding-agent capability improvement.
 - Remaining risks: DNS resolution is not pinned to the validated IP; allowlisted hostnames may still require an egress proxy/IP policy. OAuth, vault-backed credentials, active lifecycle UI, progress/cancel propagation, durable audit and complete two-server MCP acceptance remain outstanding.
+
+
+- Test-fixture review correction: the CR/LF cases now use actual Python newline escape sequences (rather than a literal backslash followed by a letter), so they exercise the intended rejection branch. Commit: 857e92ba9fc294039e8393a43d6738293d8448e1. Re-fetched the updated test file; execution still pending.
