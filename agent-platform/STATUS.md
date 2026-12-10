@@ -120,3 +120,16 @@ A follow-up review found that comparing only the Origin hostname with Host still
 - Alternatives reviewed: rely on URL parser defaults (rejected because invalid ports and controls can survive parsing); accept arbitrary Unicode env names (rejected for shell ambiguity/lookalikes); or enforce portable ASCII names and explicit port/control validation (selected).
 - Failure cases considered: malformed IPv6/port authorities, newline/header injection, NUL-bearing subprocess arguments and Unicode environment-key ambiguity. No server is launched by registry writes, so these checks reduce invalid persisted state without creating a new execution surface.
 - Next milestone: build lifecycle manager behind an explicit executable/host allowlist, resolve secret references outside model context, and prove local mock-server start/stop/reconnect plus denied unauthorized invocation end-to-end.
+
+
+
+## MCP SDK boundary hardening (2026-12-11)
+
+- Hardened the SDK adapter itself (not only the declarative registry): reject endpoint whitespace/control characters, URL query strings, malformed/out-of-range ports, stdio argument line breaks and aggregate argument vectors above 32 KiB.
+- Rationale: callers can instantiate the SDK adapter without passing through the registry; validation at the process/network boundary must therefore be repeated at the point of use.
+- Alternatives considered: trust registry validation (rejected: bypassable), sanitize values (rejected: silently changes operator intent), validate-and-fail-closed in the adapter (selected).
+- Regression tests added for malformed HTTP authorities, query leakage, CR/LF injection and oversized argv.
+- Commits: c2c7bca7a80db4c008c096dd9c750998a7618076, 8f0efa4ef84becebe1e6c1be0658de44eba74cc7.
+- Verification: GitHub accepted both commits. Tests, Ruff, mypy, runtime transport smoke tests and dependency/security scans were not executed; this environment has repository API access but no checked-out project runtime.
+- Benchmark impact: unmeasured. This is a defensive validation improvement, not a coding-agent capability improvement.
+- Remaining risks: DNS resolution is not pinned to the validated IP; allowlisted hostnames may still require an egress proxy/IP policy. OAuth, vault-backed credentials, active lifecycle UI, progress/cancel propagation, durable audit and complete two-server MCP acceptance remain outstanding.
