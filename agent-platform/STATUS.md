@@ -92,3 +92,17 @@ A follow-up review found that comparing only the Origin hostname with Host still
 - Failure/adversarial cases documented: untrusted advertised tool metadata, overbroad tokens, secret leakage, unrestricted egress, server/image drift, ambiguous write timeouts and unsafe retry behavior.
 - Verification: file creation commit returned successfully; runtime tests, image validation, live GitHub connection, lint/type checks and smoke tests were not run. No benchmark impact measured.
 - Next: wire registry entries to a lifecycle manager with OS/deployment secret resolution, explicit executable/image pinning, per-tool grant UI and local mock-server end-to-end tests before claiming live GitHub integration.
+
+
+## MCP settings page vertical slice (2026-12-11)
+
+- Added `/mcp`, a dependency-free browser settings page backed by the existing loopback-only configuration CRUD API.
+- Supports stdio and Streamable HTTP profile fields, enabled metadata, environment-variable references and inert allowed-tool metadata; list and remove operations are included.
+- Explicitly does not launch or connect servers, resolve secrets, discover capabilities or grant permissions. This prevents a configuration save from becoming arbitrary process execution or privilege escalation.
+- Added `docs/MCP_SETTINGS_UI.md` and README entry.
+- Commits: 5b97f1969953b9acf19d36917038050b93147281, c2feff2422ec1dbc4e0547fbecb546b8fca083f1, 2fd792e1af8295ece86c89f9a840e8330e0f6f07, fd094c01ec4aa09b7db9e32b805ce1d7bdc34583.
+- Verification: GitHub accepted each file commit. Python import, UI/API browser test, JavaScript validation, pytest, Ruff, mypy and runtime smoke checks were not run; no local checkout/runtime is available in this session.
+- Benchmark impact: not measured. No task success, token, latency or human-intervention comparison was run.
+- Alternatives considered: (1) configuration auto-connect, rejected because saving config would execute an arbitrary command or initiate network access; (2) a form with implicit grants, rejected because discovery/configuration must not elevate permissions; (3) isolated configuration-only UI, selected.
+- Failure/security review: hostile tool metadata remains untrusted; env values are not collected; browser Origin and direct peer checks remain in API; profile enabled flag is not an execution authorization. Lifecycle launch still needs executable/image pinning, secret resolver, DNS/egress controls, cancellation, durable audit and explicit per-tool grant/approval.
+- Next milestone: connect this page to a separately permissioned lifecycle manager, beginning with the local mock server and negative tests for process escape, env leakage, timeout, disconnect/reconnect and catalog invalidation.
