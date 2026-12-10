@@ -8,6 +8,13 @@ def add_numbers(left: int, right: int) -> int:
     """Add two integers and return the sum."""
     return left + right
 
+@mcp.tool()
+def wait_for_timeout() -> str:
+    """Block long enough to exercise client-side deadline handling."""
+    import time
+    time.sleep(2)
+    return "finished"
+
 @mcp.resource("test://status")
 def status() -> str:
     """Return a deterministic test status."""
