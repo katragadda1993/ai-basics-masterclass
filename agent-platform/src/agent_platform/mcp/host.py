@@ -9,18 +9,17 @@ from dataclasses import dataclass
 from typing import Any, Protocol
 
 from agent_platform.mcp.catalog import CatalogCache
-from agent_platform.mcp.policy import (
-    Decision,
-    ToolGrant,
-    ToolRequest,
-    evaluate,
-    request_digest,
-    untrusted_text,
-)
+from agent_platform.mcp.policy import Decision, ToolGrant, ToolRequest, evaluate, request_digest, untrusted_text
 
 
 class MCPTransport(Protocol):
     async def call_tool(self, name: str, arguments: dict[str, Any]) -> Any: ...
+
+
+class ApprovalStore(Protocol):
+    """Synchronous local ledger; implementations must consume atomically."""
+    def issue(self, ticket: str, digest: str, expires_at: float, *, limit: int) -> bool: ...
+    def consume(self, ticket: str, digest: str, now: float) -> bool: ...
 
 
 @dataclass(frozen=True, slots=True)
@@ -32,15 +31,19 @@ class Invocation:
 
 
 class MCPHost:
-    """One invocation path; approval tickets are opaque, scoped and single-use.
+    """One invocation path; tickets are opaque, exact-request-bound and single-use.
 
-    An optional SQLite ledger makes ticket consumption atomic across processes and
-    survives restart. The in-memory default remains useful for isolated tests.
-    Tickets are consumed before dispatch; ambiguous failures require fresh approval.
+    Inject SQLiteApprovalStore for restart-safe, cross-process consumption. The
+    default in-memory ledger is intentionally process-local. Tickets are consumed
+    before dispatch; ambiguous remote failures always require fresh approval.
     """
 
-    def __init__(self, catalog: CatalogCache, max_result_bytes: int = 256_000,
+    def __init__(
+        self,
+        catalog: CatalogCache,
+        max_result_bytes: int = 256_000,
         approval_ttl_seconds: float = 300.0,
+        approval_store: ApprovalStore | None = None,
     ) -> None:
         if max_result_bytes < 1:
             raise ValueError("max_result_bytes must be positive")
@@ -49,24 +52,32 @@ class MCPHost:
         self._catalog = catalog
         self._max_result_bytes = max_result_bytes
         self._approval_ttl_seconds = approval_ttl_seconds
+        self._approval_store = approval_store
         self._approval_lock = asyncio.Lock()
         self._pending_approvals: dict[str, tuple[str, float]] = {}
         self._max_pending_approvals = 10_000
 
     async def _issue_approval(self, digest: str) -> str | None:
+        ticket = secrets.token_urlsafe(32)
+        if self._approval_store is not None:
+            accepted = self._approval_store.issue(
+                ticket, digest, time.time() + self._approval_ttl_seconds,
+                limit=self._max_pending_approvals,
+            )
+            return ticket if accepted else None
         async with self._approval_lock:
             now = time.monotonic()
             self._pending_approvals = {
-                key: value for key, value in self._pending_approvals.items()
-                if value[1] > now
+                key: value for key, value in self._pending_approvals.items() if value[1] > now
             }
             if len(self._pending_approvals) >= self._max_pending_approvals:
                 return None
-            ticket = secrets.token_urlsafe(32)
             self._pending_approvals[ticket] = (digest, now + self._approval_ttl_seconds)
             return ticket
 
     async def _consume_approval(self, ticket: str, digest: str) -> bool:
+        if self._approval_store is not None:
+            return self._approval_store.consume(ticket, digest, time.time())
         async with self._approval_lock:
             stored = self._pending_approvals.pop(ticket, None)
             if stored is None or stored[1] <= time.monotonic():
@@ -97,11 +108,7 @@ class MCPHost:
                         Decision.REQUIRE_APPROVAL,
                         reason="Approval queue is full; retry after pending approvals are cleared.",
                     )
-                return Invocation(
-                    Decision.REQUIRE_APPROVAL,
-                    reason=policy.reason,
-                    approval_id=ticket,
-                )
+                return Invocation(Decision.REQUIRE_APPROVAL, reason=policy.reason, approval_id=ticket)
             if not await self._consume_approval(approval_id, digest):
                 return Invocation(
                     Decision.REQUIRE_APPROVAL,
