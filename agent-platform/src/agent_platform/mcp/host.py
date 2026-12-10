@@ -1,12 +1,9 @@
-"""Fail-closed invocation boundary joining catalog validation and local policy.
-
-Transport implementations are injected; this module never interprets server metadata
-as authorization and never retries writes automatically.
-"""
+"""Fail-closed invocation boundary joining catalog validation and local policy."""
 from __future__ import annotations
 
 import asyncio
 import json
+import secrets
 from dataclasses import dataclass
 from typing import Any, Protocol
 
@@ -15,8 +12,8 @@ from agent_platform.mcp.policy import (
     Decision,
     ToolGrant,
     ToolRequest,
-    approval_matches,
     evaluate,
+    request_digest,
     untrusted_text,
 )
 
@@ -30,15 +27,15 @@ class Invocation:
     decision: Decision
     result: Any | None = None
     reason: str = ""
+    approval_id: str | None = None
 
 
 class MCPHost:
-    """One invocation path for MCP adapters; caller supplies current local grant.
+    """One invocation path; approval tickets are opaque, scoped and single-use.
 
-    Approval tokens are single-use within this host process. A token is consumed
-    immediately before dispatch, so an ambiguous transport failure requires a fresh
-    human approval rather than risking a duplicate external write. Durable approval
-    storage and cross-process coordination belong in the persistence layer.
+    Tickets live only in this process. A durable transactional approval ledger is
+    required for restart recovery or multiple workers. Tickets are consumed before
+    dispatch; ambiguous failures therefore require a fresh human approval.
     """
 
     def __init__(self, catalog: CatalogCache, max_result_bytes: int = 256_000) -> None:
@@ -47,17 +44,21 @@ class MCPHost:
         self._catalog = catalog
         self._max_result_bytes = max_result_bytes
         self._approval_lock = asyncio.Lock()
-        self._consumed_approvals: set[str] = set()
-        self._max_consumed_approvals = 100_000
+        self._pending_approvals: dict[str, str] = {}
+        self._max_pending_approvals = 10_000
 
-    async def _consume_approval(self, digest: str) -> bool:
+    async def _issue_approval(self, digest: str) -> str | None:
         async with self._approval_lock:
-            if digest in self._consumed_approvals:
-                return False
-            if len(self._consumed_approvals) >= self._max_consumed_approvals:
-                return False
-            self._consumed_approvals.add(digest)
-            return True
+            if len(self._pending_approvals) >= self._max_pending_approvals:
+                return None
+            ticket = secrets.token_urlsafe(32)
+            self._pending_approvals[ticket] = digest
+            return ticket
+
+    async def _consume_approval(self, ticket: str, digest: str) -> bool:
+        async with self._approval_lock:
+            stored = self._pending_approvals.pop(ticket, None)
+            return stored is not None and secrets.compare_digest(stored, digest)
 
     async def invoke(
         self,
@@ -67,25 +68,34 @@ class MCPHost:
         arguments: dict[str, Any],
         grant: ToolGrant | None,
         transport: MCPTransport,
-        approved_digest: str | None = None,
+        approval_id: str | None = None,
     ) -> Invocation:
         request = ToolRequest(server_id, tool_name, arguments)
-        # Validate against the latest cached server schema before policy evaluation.
         self._catalog.validate_arguments(server_id, tool_name, arguments)
         policy = evaluate(request, grant)
         if policy.decision is Decision.DENY:
             return Invocation(Decision.DENY, reason=policy.reason)
         if policy.decision is Decision.REQUIRE_APPROVAL:
-            if not approval_matches(request, approved_digest):
-                return Invocation(Decision.REQUIRE_APPROVAL, reason=policy.reason)
-            assert approved_digest is not None
-            if not await self._consume_approval(approved_digest):
+            digest = request_digest(request)
+            if approval_id is None:
+                ticket = await self._issue_approval(digest)
+                if ticket is None:
+                    return Invocation(
+                        Decision.REQUIRE_APPROVAL,
+                        reason="Approval queue is full; retry after pending approvals are cleared.",
+                    )
                 return Invocation(
                     Decision.REQUIRE_APPROVAL,
-                    reason="Approval was already consumed or the in-memory approval budget is full.",
+                    reason=policy.reason,
+                    approval_id=ticket,
+                )
+            if not await self._consume_approval(approval_id, digest):
+                return Invocation(
+                    Decision.REQUIRE_APPROVAL,
+                    reason="Approval is invalid, expired, already consumed, or bound to different arguments.",
                 )
 
-        # Do not automatically retry: a timeout may occur after a remote write committed.
+        # No automatic retry: a timeout may happen after a remote write committed.
         raw = await transport.call_tool(tool_name, arguments)
         try:
             encoded = json.dumps(
