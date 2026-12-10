@@ -81,3 +81,14 @@ A follow-up review found that comparing only the Origin hostname with Host still
 - Commits: d5c63382cf4168c02fe7784fe9d19277f20ffdd4, 9f706be45485cf8b2b89ae274c94408f0c7460c7.
 - This is a documentation/security-operations improvement, not a new runtime control. No tests, lint, type checks, smoke tests or benchmark were executed in this run.
 - Remaining risks: no authentication for public deployment; API registry still is not wired to MCP lifecycle/UI; direct-peer loopback alone cannot secure an incorrectly configured reverse proxy; OAuth/secret vault and full MCP acceptance suite remain outstanding.
+
+
+## GitHub MCP operator guide (2026-12-11)
+
+- Added `docs/MCP_GITHUB.md` with an upstream-server setup checklist, illustrative stdio profile, least-privilege guidance, approval boundaries and explicit credential/configuration limitations.
+- Commit: 54ae6cb54244f77c423e54019524704ba7e31c21.
+- The guide does not claim a GitHub MCP server is connected. It distinguishes the existing transport-independent host/SDK adapter from the not-yet-integrated registry, UI, lifecycle and secret resolution.
+- Design alternatives reviewed: bundle a provider-specific integration, require operators to launch an external server, or implement generic MCP lifecycle and use GitHub as an operator-configured example. The guide follows the latter two-stage approach: no provider-specific hardcoding, and no automatic process launch from configuration.
+- Failure/adversarial cases documented: untrusted advertised tool metadata, overbroad tokens, secret leakage, unrestricted egress, server/image drift, ambiguous write timeouts and unsafe retry behavior.
+- Verification: file creation commit returned successfully; runtime tests, image validation, live GitHub connection, lint/type checks and smoke tests were not run. No benchmark impact measured.
+- Next: wire registry entries to a lifecycle manager with OS/deployment secret resolution, explicit executable/image pinning, per-tool grant UI and local mock-server end-to-end tests before claiming live GitHub integration.
