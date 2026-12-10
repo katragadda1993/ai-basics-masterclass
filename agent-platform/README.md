@@ -49,6 +49,13 @@ curl http://127.0.0.1:8000/v1/tasks
 
 ## Quality gates
 
+The MCP registry input-validation regressions can be run independently:
+
+```bash
+pytest tests/test_mcp_registry_validation.py -v
+```
+
+
 ```bash
 python -m pytest
 ruff check .
