@@ -1,4 +1,4 @@
-"""Loopback-only MCP configuration API.
+""""Loopback-only MCP configuration API.
 
 This router edits declarative configuration only; it never launches a process,
 connects to a remote endpoint, or grants a tool permission.
@@ -6,8 +6,8 @@ connects to a remote endpoint, or grants a tool permission.
 from __future__ import annotations
 
 import ipaddress
-from urllib.parse import urlsplit
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import ValidationError
@@ -26,20 +26,27 @@ def _require_loopback(request: Request) -> None:
     except ValueError as exc:
         raise HTTPException(status_code=403, detail="Unable to verify a loopback client.") from exc
 
-    # Browsers can send loopback requests from an unrelated website. Checking
-    # Origin on state-changing requests prevents that page from using a local
-    # browser session as a confused deputy. Requests without Origin (CLI/tests)
-    # remain supported; this is not a substitute for authentication.
     origin = request.headers.get("origin")
     if origin:
         try:
             parsed = urlsplit(origin)
             origin_host = parsed.hostname or ""
-            host_header = request.headers.get("host", "").split(":", 1)[0].strip("[]")
-            if parsed.scheme != "http" or not origin_host or not ipaddress.ip_address(origin_host).is_loopback:
-                raise ValueError("origin must be loopback HTTP")
-            if origin_host != host_header:
-                raise ValueError("origin and Host must match")
+            host_header = request.headers.get("host", "")
+            if (
+                parsed.scheme != "http"
+                or not origin_host
+                or not ipaddress.ip_address(origin_host).is_loopback
+                or parsed.username is not None
+                or parsed.password is not None
+                or parsed.path not in ("", "/")
+                or parsed.query
+                or parsed.fragment
+            ):
+                raise ValueError("origin must be a plain loopback HTTP origin")
+            # Origin includes the port, which is part of the browser origin.
+            # Comparing only hostnames incorrectly trusts another local port.
+            if parsed.netloc.casefold() != host_header.casefold():
+                raise ValueError("origin authority and Host must match exactly")
         except ValueError as exc:
             raise HTTPException(status_code=403, detail="Cross-origin MCP configuration requests are not allowed.") from exc
 
@@ -60,9 +67,12 @@ def upsert_server(name: str, payload: MCPServerConfig, request: Request) -> dict
         registry.upsert(payload)
     except (ValueError, ValidationError) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
-    return {"server": payload.model_dump(mode="json"), "connected": False,
-            "permissions_changed": False,
-            "message": "Configuration saved. Server lifecycle and tool grants are separate operations."}
+    return {
+        "server": payload.model_dump(mode="json"),
+        "connected": False,
+        "permissions_changed": False,
+        "message": "Configuration saved. Server lifecycle and tool grants are separate operations.",
+    }
 
 
 @router.delete("/{name}")
