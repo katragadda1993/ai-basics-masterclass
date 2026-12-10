@@ -75,3 +75,36 @@ def test_mcp_configuration_api_requires_origin_host_match(tmp_path: Path) -> Non
     )
     assert response.status_code == 403
     assert mcp_routes.registry.list() == []
+
+
+def test_mcp_configuration_api_rejects_same_host_different_origin_port(tmp_path: Path) -> None:
+    mcp_routes.registry = MCPRegistry(tmp_path / "servers.json")
+    payload = {
+        "name": "local-test",
+        "transport": "stdio",
+        "command": "/usr/bin/python3",
+    }
+    response = client.put(
+        "/v1/mcp/servers/local-test",
+        json=payload,
+        headers={"origin": "http://127.0.0.1:3000", "host": "127.0.0.1:8000"},
+    )
+    assert response.status_code == 403
+    assert mcp_routes.registry.list() == []
+
+
+def test_mcp_configuration_api_rejects_origin_with_path_or_credentials(tmp_path: Path) -> None:
+    mcp_routes.registry = MCPRegistry(tmp_path / "servers.json")
+    payload = {
+        "name": "local-test",
+        "transport": "stdio",
+        "command": "/usr/bin/python3",
+    }
+    for origin in ("http://127.0.0.1:8000/attacker", "http://user@127.0.0.1:8000"):
+        response = client.put(
+            "/v1/mcp/servers/local-test",
+            json=payload,
+            headers={"origin": origin, "host": "127.0.0.1:8000"},
+        )
+        assert response.status_code == 403
+    assert mcp_routes.registry.list() == []
