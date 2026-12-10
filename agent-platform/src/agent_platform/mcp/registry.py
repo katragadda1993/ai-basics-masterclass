@@ -8,6 +8,7 @@ from __future__ import annotations
 import fcntl
 import json
 import os
+import re
 import tempfile
 from contextlib import contextmanager
 from pathlib import Path
@@ -33,8 +34,15 @@ class MCPServerConfig(BaseModel):
     @classmethod
     def validate_env_refs(cls, value: dict[str, str]) -> dict[str, str]:
         for key, ref in value.items():
-            if not key.replace("_", "A").isalnum() or not ref.isidentifier():
+            if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", key) or not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", ref):
                 raise ValueError("Environment entries must map valid names to environment-variable references")
+        return value
+
+    @field_validator("args")
+    @classmethod
+    def validate_args(cls, value: tuple[str, ...]) -> tuple[str, ...]:
+        if any("\\x00" in arg or "\\n" in arg or "\\r" in arg for arg in value):
+            raise ValueError("Arguments must not contain NUL bytes or line breaks")
         return value
 
     @field_validator("command")
@@ -55,11 +63,19 @@ class MCPServerConfig(BaseModel):
     def validate_endpoint(cls, value: str | None) -> str | None:
         if value is None:
             return value
+        if any(ord(char) < 0x20 or char.isspace() for char in value):
+            raise ValueError("Endpoint must not contain whitespace or control characters")
         parsed = urlparse(value)
         if parsed.scheme not in {"https", "http"} or not parsed.hostname or parsed.username or parsed.password:
             raise ValueError("Endpoint must be an HTTP(S) URL without embedded credentials")
         if parsed.scheme == "http" and parsed.hostname not in {"127.0.0.1", "localhost", "::1"}:
             raise ValueError("Remote MCP endpoints must use HTTPS")
+        try:
+            port = parsed.port
+        except ValueError as exc:
+            raise ValueError("Endpoint port must be a valid integer from 1 to 65535") from exc
+        if port is not None and not 1 <= port <= 65535:
+            raise ValueError("Endpoint port must be between 1 and 65535")
         if parsed.query or parsed.fragment:
             raise ValueError("Endpoint must not contain a query string or fragment")
         return value
