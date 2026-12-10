@@ -134,3 +134,15 @@ slow tool. They have been committed but were not executed in this automation
 environment. A client timeout does not prove the remote process stopped; ambiguous
 writes must not be replayed automatically. This is not yet the complete two-server MCP acceptance
 suite; the product-side GitHub MCP connection and settings UI remain planned.
+
+
+## MCP server configuration API (new; runtime verification pending)
+
+The loopback-only configuration endpoints are documented in
+[docs/MCP_CONFIGURATION_API.md](docs/MCP_CONFIGURATION_API.md). They allow
+listing, saving and removing declarative server entries. A successful save does
+**not** connect or launch a server and does not grant tool permissions. Secret
+values are not accepted; entries may reference environment variable names only.
+The direct peer address must be loopback. Do not expose these routes through a
+public reverse proxy. API tests are committed but have not been run in this
+environment.
