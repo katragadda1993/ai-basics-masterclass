@@ -144,3 +144,22 @@ async def test_untrusted_text_is_size_bounded(setup: tuple[MCPHost, ToolGrant]) 
     host, grant = setup
     with pytest.raises(ValueError, match="size limit"):
         await host.invoke(server_id="local", tool_name="read_item", arguments={"key": "x"}, grant=grant, transport=FakeTransport({"content": [{"type": "text", "text": "z" * 20_001}]}))
+
+
+@pytest.mark.asyncio
+async def test_expired_approval_ticket_cannot_dispatch(setup: tuple[MCPHost, ToolGrant], monkeypatch: pytest.MonkeyPatch) -> None:
+    host, _ = setup
+    write = ToolGrant("local", "read_item", ToolRisk.WRITE, allow_write=True)
+    transport = FakeTransport()
+    pending = await host.invoke(server_id="local", tool_name="read_item", arguments={"key": "x"}, grant=write, transport=transport)
+    assert pending.approval_id
+    import agent_platform.mcp.host as host_module
+    monkeypatch.setattr(host_module.time, "monotonic", lambda: 10_000_000.0)
+    expired = await host.invoke(server_id="local", tool_name="read_item", arguments={"key": "x"}, grant=write, transport=transport, approval_id=pending.approval_id)
+    assert expired.decision is Decision.REQUIRE_APPROVAL
+    assert transport.calls == 0
+
+
+def test_approval_ttl_configuration_is_bounded() -> None:
+    with pytest.raises(ValueError, match="approval_ttl_seconds"):
+        MCPHost(CatalogCache(), approval_ttl_seconds=0)
