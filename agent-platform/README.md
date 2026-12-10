@@ -77,7 +77,7 @@ No hosted CI checks are configured or enabled. A GitHub write is not evidence th
 
 The current app sends submitted prompts only to configured loopback Ollama. It does not execute shell commands, inspect arbitrary files, call MCP servers or perform external side effects. Keep it bound to localhost; do not expose it without authentication, authorization, CSRF review and hardened deployment controls.
 
-An MCP approval ticket is random, bound to the exact server/tool/arguments, expires after five minutes by default (configurable within a bounded range), and is consumed once before dispatch. The default in-memory mode coordinates only one process. An optional `SQLiteApprovalStore` stores only SHA-256 ticket hashes and uses `BEGIN IMMEDIATE` transactions for cross-process single-use consumption; inject it into `MCPHost` with a shared local database path to retain pending approvals across restart. The store and integration tests were added in this iteration but have not yet been executed here. If a remote call fails ambiguously, inspect remote state and request fresh approval; automatic retry is intentionally absent.
+An MCP approval ticket is random, bound to the exact server/tool/arguments, expires after five minutes by default (configurable within a bounded range), and is consumed once before dispatch. The default in-memory mode coordinates only one process. An optional `SQLiteApprovalStore` stores only SHA-256 ticket hashes and uses `BEGIN IMMEDIATE` transactions for cross-process single-use consumption; inject it into `MCPHost` with a shared local database path to retain pending approvals across restart. The host now accepts an `approval_store` dependency and delegates issuance/atomic consumption to it. Regression tests cover restart survival, cross-host concurrent consumption, exact-argument binding, hash-only storage, file permissions and pre-dispatch schema validation; they still require execution in a Python environment. If a remote call fails ambiguously, inspect remote state and request fresh approval; automatic retry is intentionally absent.
 
 See [docs/SECURITY.md](docs/SECURITY.md), [docs/QUALITY_GATES.md](docs/QUALITY_GATES.md), [docs/MCP_POLICY.md](docs/MCP_POLICY.md) and [STATUS.md](STATUS.md).
 
@@ -104,7 +104,12 @@ from agent_platform.mcp.host import MCPHost
 
 catalog = CatalogCache()
 # Populate catalog from the connected server's validated tools first.
-host = MCPHost(catalog, approval_store=SQLiteApprovalStore(\"./data/approvals.sqlite3\"))
+host = MCPHost(catalog, approval_store=SQLiteApprovalStore("./data/approvals.sqlite3"))
 ```
 
 The ledger persists only ticket hashes, exact request digests and expiry timestamps. It atomically consumes a ticket before tool dispatch. Keep the SQLite file on a private local filesystem with restrictive permissions and back it up with the task database. Do not share it over an untrusted network filesystem. A remote timeout remains ambiguous and must not trigger automatic replay.
+
+
+## Approval-ledger wiring (2026-12-10)
+
+`MCPHost` accepts an optional `ApprovalStore`. Use `SQLiteApprovalStore` for durable, cross-process single-use tickets; omitting it intentionally retains the process-local development ledger. The ledger stores only ticket hashes and request digests. The host consumes approval before dispatch and never retries a potentially committed remote write automatically. The tests are committed but have not been executed in this environment.
