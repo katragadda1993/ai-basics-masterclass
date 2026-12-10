@@ -11,7 +11,7 @@ Last repository update: 2026-12-10
 | MCP local grant/policy primitives | Implemented | Exact server/tool identity; fail-closed grants |
 | MCP deterministic catalog cache | Implemented | Fingerprint, replacement, invalidation, task-scoped selection, defensive copies and Draft 2020-12 validation |
 | MCP invocation boundary | Implemented, not runtime-verified | Schema validation before policy; bounded JSON/text; injected transport only |
-| MCP approval tickets | Implemented, not runtime-verified | Opaque random tickets; exact argument binding; atomic single-use consumption in-process; no durable ledger |
+| MCP approval tickets | Implemented, not runtime-verified | Opaque random tickets; exact argument binding; atomic single-use consumption; monotonic TTL (default 5 minutes); expired-ticket cleanup; still process-local, no durable ledger |
 | MCP policy/catalog/host tests | Added, not executed in this run | Includes denial, malformed arguments, replay, argument substitution and concurrent duplicate-dispatch cases |
 | MCP transport/client and server lifecycle | Planned | No stdio or Streamable HTTP transport is wired yet |
 | MCP progress/cancel/reconnect/pagination | Planned | Not implemented |
@@ -27,6 +27,6 @@ Last repository update: 2026-12-10
 - GitHub file writes: successful; returned commit SHAs recorded in automation results.
 - Focused MCP tests, full suite, lint, type checks, dependency audit, clean install and runtime smoke test: **not run in this automation environment**.
 - Benchmark impact: no benchmark run; regression tests now cover replay, argument substitution and concurrent approval reuse.
-- Remaining risk: process-local tickets are lost on restart and do not coordinate across workers; remote timeout outcome remains ambiguous and requires operator inspection.
+- Remaining risk: process-local tickets are lost on restart and do not coordinate across workers; remote timeout outcome remains ambiguous and requires operator inspection. TTL limits stale approval exposure but does not provide durable approval state.
 - No release or production-readiness claim.
 - Hosted CI remains unchanged and disabled/not configured.
