@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import hashlib
 import sqlite3
+import time
+from contextlib import closing
 from pathlib import Path
 
 
@@ -12,7 +14,7 @@ class SQLiteApprovalStore:
     def __init__(self, database_path: str) -> None:
         self.path = Path(database_path).expanduser()
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        with self._connect() as connection:
+        with closing(self._connect()) as connection:
             connection.execute(
                 """CREATE TABLE IF NOT EXISTS mcp_approvals (
                     ticket_hash TEXT PRIMARY KEY,
@@ -36,9 +38,9 @@ class SQLiteApprovalStore:
 
     def issue(self, ticket: str, digest: str, expires_at: float, *, limit: int) -> bool:
         """Persist a ticket, cleaning expired rows and enforcing a hard pending limit."""
-        with self._connect() as connection:
+        with closing(self._connect()) as connection:
             connection.execute("BEGIN IMMEDIATE")
-            connection.execute("DELETE FROM mcp_approvals WHERE expires_at <= ?", (expires_at,))
+            connection.execute("DELETE FROM mcp_approvals WHERE expires_at <= ?", (time.time(),))
             count = connection.execute("SELECT COUNT(*) FROM mcp_approvals").fetchone()[0]
             if count >= limit:
                 connection.rollback()
@@ -52,7 +54,7 @@ class SQLiteApprovalStore:
 
     def consume(self, ticket: str, digest: str, now: float) -> bool:
         """Atomically delete a ticket before returning whether it matched and was live."""
-        with self._connect() as connection:
+        with closing(self._connect()) as connection:
             connection.execute("BEGIN IMMEDIATE")
             row = connection.execute(
                 "SELECT request_digest, expires_at FROM mcp_approvals WHERE ticket_hash=?",
