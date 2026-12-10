@@ -5,6 +5,7 @@ as authorization and never retries writes automatically.
 """
 from __future__ import annotations
 
+import asyncio
 import json
 from dataclasses import dataclass
 from typing import Any, Protocol
@@ -32,13 +33,31 @@ class Invocation:
 
 
 class MCPHost:
-    """One invocation path for MCP adapters; caller supplies current local grant."""
+    """One invocation path for MCP adapters; caller supplies current local grant.
+
+    Approval tokens are single-use within this host process. A token is consumed
+    immediately before dispatch, so an ambiguous transport failure requires a fresh
+    human approval rather than risking a duplicate external write. Durable approval
+    storage and cross-process coordination belong in the persistence layer.
+    """
 
     def __init__(self, catalog: CatalogCache, max_result_bytes: int = 256_000) -> None:
         if max_result_bytes < 1:
             raise ValueError("max_result_bytes must be positive")
         self._catalog = catalog
         self._max_result_bytes = max_result_bytes
+        self._approval_lock = asyncio.Lock()
+        self._consumed_approvals: set[str] = set()
+        self._max_consumed_approvals = 100_000
+
+    async def _consume_approval(self, digest: str) -> bool:
+        async with self._approval_lock:
+            if digest in self._consumed_approvals:
+                return False
+            if len(self._consumed_approvals) >= self._max_consumed_approvals:
+                return False
+            self._consumed_approvals.add(digest)
+            return True
 
     async def invoke(
         self,
@@ -56,10 +75,15 @@ class MCPHost:
         policy = evaluate(request, grant)
         if policy.decision is Decision.DENY:
             return Invocation(Decision.DENY, reason=policy.reason)
-        if policy.decision is Decision.REQUIRE_APPROVAL and not approval_matches(
-            request, approved_digest
-        ):
-            return Invocation(Decision.REQUIRE_APPROVAL, reason=policy.reason)
+        if policy.decision is Decision.REQUIRE_APPROVAL:
+            if not approval_matches(request, approved_digest):
+                return Invocation(Decision.REQUIRE_APPROVAL, reason=policy.reason)
+            assert approved_digest is not None
+            if not await self._consume_approval(approved_digest):
+                return Invocation(
+                    Decision.REQUIRE_APPROVAL,
+                    reason="Approval was already consumed or the in-memory approval budget is full.",
+                )
 
         # Do not automatically retry: a timeout may occur after a remote write committed.
         raw = await transport.call_tool(tool_name, arguments)
