@@ -11,8 +11,8 @@ A standalone, local-first agentic software product, separate from the AI learnin
 - SQLite persistence for successful and failed tasks; history via `GET /v1/tasks` and `GET /v1/tasks/{task_id}`.
 - Loopback-only Ollama URL validation, redirects disabled, environment proxy use disabled and bounded HTTP timeouts.
 - Local-only privacy mode by default; no cloud provider or fallback.
-- Transport-independent MCP policy, schema validation/cache and invocation gate. These are primitives, not a connected MCP client.
-- Opaque, argument-bound, single-use approval tickets in one host process; ticket consumption is atomic before dispatch.
+- Official MCP Python SDK 2.x transport adapter with stdio and Streamable HTTP support, bounded pagination, operation deadlines, command/workspace/host allowlists. It is not yet wired into the web settings UI or server registry.
+- Opaque, argument-bound, single-use approval tickets; optional SQLite ledger supports restart-safe, cross-process atomic consumption.
 
 ## Quick start
 
@@ -64,8 +64,8 @@ No hosted CI checks are configured or enabled. A GitHub write is not evidence th
 | Standalone folder, web UI, Ollama chat and SQLite history | Implemented |
 | Loopback-only model boundary | Implemented; independent review pending |
 | MCP local grants, schema validation, deterministic catalog and invocation gate | Implemented as transport-independent primitives |
-| MCP opaque one-time approval tickets | Implemented in-process; not durable across restart/processes |
-| MCP stdio/Streamable HTTP, lifecycle and remote OAuth | Planned |
+| MCP opaque one-time approval tickets | Implemented; in-memory default or injected SQLite durable ledger |
+| MCP stdio/Streamable HTTP SDK adapter and lifecycle | Implemented as adapter; runtime verification and UI integration pending |
 | Persistent approvals, audit UI, progress/cancel/reconnect/pagination | Planned |
 | Repository-aware coding workflow and sandbox | Planned |
 | VS Code extension and CLI | Planned |
@@ -77,13 +77,13 @@ No hosted CI checks are configured or enabled. A GitHub write is not evidence th
 
 The current app sends submitted prompts only to configured loopback Ollama. It does not execute shell commands, inspect arbitrary files, call MCP servers or perform external side effects. Keep it bound to localhost; do not expose it without authentication, authorization, CSRF review and hardened deployment controls.
 
-An MCP approval ticket is random, bound to the exact server/tool/arguments, expires after five minutes by default (configurable within a bounded range), and is consumed once before dispatch. The default in-memory mode coordinates only one process. An optional `SQLiteApprovalStore` stores only SHA-256 ticket hashes and uses `BEGIN IMMEDIATE` transactions for cross-process single-use consumption; inject it into `MCPHost` with a shared local database path to retain pending approvals across restart. The host now accepts an `approval_store` dependency and delegates issuance/atomic consumption to it. Regression tests cover restart survival, cross-host concurrent consumption, exact-argument binding, hash-only storage, file permissions and pre-dispatch schema validation; they still require execution in a Python environment. If a remote call fails ambiguously, inspect remote state and request fresh approval; automatic retry is intentionally absent.
+An MCP approval ticket is random, bound to the exact server/tool/arguments, expires after five minutes by default (configurable within a bounded range), and is consumed once before dispatch. The default in-memory mode coordinates only one process. An optional `SQLiteApprovalStore` stores only SHA-256 ticket hashes and uses `BEGIN IMMEDIATE` transactions for cross-process single-use consumption; inject it into `MCPHost` with a shared local database path to retain pending approvals across restart. The host delegates issuance and atomic consumption to the injected store. Regression tests cover restart survival, cross-host concurrent consumption, exact-argument binding, hash-only storage, file permissions and pre-dispatch schema validation; they still require execution in a Python environment. If a remote call fails ambiguously, inspect remote state and request fresh approval; automatic retry is intentionally absent.
 
 See [docs/SECURITY.md](docs/SECURITY.md), [docs/QUALITY_GATES.md](docs/QUALITY_GATES.md), [docs/MCP_POLICY.md](docs/MCP_POLICY.md) and [STATUS.md](STATUS.md).
 
 ## Architecture trade-off
 
-Three approval designs were considered: reusable argument digests (simple but replayable), process-local opaque tickets (chosen as a bounded vertical-slice improvement), and durable transactional tickets (required before multi-worker production). The chosen design prevents concurrent duplicate dispatch within one process but deliberately does not claim crash-safe approval semantics.
+Three transport patterns were compared: bespoke JSON-RPC (lowest dependency cost but protocol drift risk), a third-party generic HTTP wrapper (less lifecycle coverage), and the official MCP SDK (selected for protocol negotiation, standard transports and pagination). For execution isolation, unrestricted subprocess launch was rejected in favor of explicit executable and workspace allowlists. For approvals, process-local tickets remain the development default while the injected SQLite ledger supplies durable single-use semantics. DNS rebinding still requires an egress proxy or IP pinning.
 
 ## Next milestones
 
@@ -113,3 +113,8 @@ The ledger persists only ticket hashes, exact request digests and expiry timesta
 ## Approval-ledger wiring (2026-12-10)
 
 `MCPHost` accepts an optional `ApprovalStore`. Use `SQLiteApprovalStore` for durable, cross-process single-use tickets; omitting it intentionally retains the process-local development ledger. The ledger stores only ticket hashes and request digests. The host consumes approval before dispatch and never retries a potentially committed remote write automatically. The tests are committed but have not been executed in this environment.
+
+
+## MCP SDK transport adapter
+
+See [MCP transport setup and security limits](docs/MCP_TRANSPORTS.md). The adapter supports SDK 2.x stdio and Streamable HTTP connections, bounded paginated discovery of tools/resources/prompts, and per-operation deadlines. Local stdio commands must be explicitly allowlisted and run inside a configured workspace root. Remote HTTPS hosts must be explicitly allowlisted; plain HTTP is restricted to loopback. OAuth, secrets-vault integration, UI-managed configuration, progress notifications and explicit cancellation propagation remain unimplemented. The adapter has focused security-boundary tests, but no runtime test result is claimed until they are executed.
