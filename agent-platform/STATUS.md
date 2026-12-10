@@ -10,7 +10,7 @@ Last repository update: 2026-12-10
 | MCP one-time approval tickets | Implemented; runtime verification pending | Optional hash-only SQLite ledger |
 | MCP stdio/Streamable HTTP adapter | Implemented; partial integration test added | Official SDK 2.x, allowlists, bounded pagination/deadlines |
 | Local mock MCP server | Implemented; tests added, execution pending | Real stdio subprocess; tool/resource/prompt, invocation and client deadline fixture |
-| Local MCP configuration registry | Implemented; tests added, execution pending | Atomic JSON, mode 0600, env-reference-only credentials, explicit tool allow-list; not yet wired to UI/host lifecycle |
+| Local MCP configuration registry | Implemented; expanded tests, execution pending | Atomic JSON, cross-process flock serialization, mode 0600, env-reference-only credentials; not wired to UI/host lifecycle |
 | GitHub MCP integration | Planned | No product-side server configured |
 | Remote MCP acceptance suite | Planned | OAuth, reconnect, cancellation, failure injection pending |
 | MCP settings UI and lifecycle manager | Planned | Registry is not yet wired into web UI or host lifecycle |
@@ -23,20 +23,16 @@ Last repository update: 2026-12-10
 
 ## Quality-gate record
 
-- GitHub writes and subsequent file retrieval: verified in this run.
-- MCP registry implementation and focused tests: committed; not executed.
-- MCP stdio discovery/invocation and timeout tests: added, not executed.
-- Full/focused tests, lint, type checks, dependency audit, clean install and smoke test: not run in this environment.
+- Repository baseline inspected: app currently exposes Ollama chat and SQLite task history; MCP registry remains disconnected from API/UI/host lifecycle.
+- Change prepared: registry operations now serialize read-modify-write across processes using an advisory lock, use atomic replacement plus directory fsync, reject symlinked registry/lock paths, normalize names case-insensitively, and reject query/fragment endpoint strings.
+- Tests added: concurrent upserts, case-insensitive replacement/removal, symlink rejection, endpoint query rejection, permissions.
+- Runtime tests, lint, type checks, dependency audit and smoke test: not run; no local checkout/runtime is available.
 - Benchmark impact: unmeasured.
-- Remaining risks: DNS rebinding/SSRF at connection time, OAuth/OS credential vault, registry-to-host lifecycle integration, UI, explicit cancellation/progress, remote acceptance tests and runtime verification.
+- Remaining risks: advisory locks assume a local POSIX filesystem; registry-to-host lifecycle and UI remain absent; URL checks are syntactic and do not prevent SSRF, DNS rebinding or redirect abuse at connection time.
 - No release or production-readiness claim. Hosted CI remains unchanged.
 
-## Design review (this session)
+## Design review
 
-Added a local MCP server configuration registry. Compared a database-backed registry (stronger multi-user transactions but premature migration overhead), environment-only configuration (simple but weak for guided editing), and an atomic local JSON registry (selected for the single-user local-first milestone).
+Compared (1) SQLite transactions, (2) an in-process mutex, and (3) a POSIX advisory lock plus atomic file replacement. Chose (3) to retain the existing lightweight JSON format while preventing lost updates between multiple local processes. An in-process mutex would not protect separate workers; SQLite is preferable once registry metadata must be transactionally joined with audit and lifecycle state.
 
-The registry stores environment-variable references rather than secret values, defaults servers to disabled, requires explicit per-tool allow-lists, rejects shell metacharacters in the executable field, and enforces HTTPS for remote endpoints. File replacement is atomic and uses mode 0600 on POSIX. It does not launch processes or grant access: the existing host/policy layer remains authoritative.
-
-Endpoint URL validation is syntactic only; the future connection manager must implement destination resolution checks, private/metadata address restrictions and DNS-rebinding defenses. Registry tests cover round-trip persistence, restrictive permissions, remote plaintext HTTP rejection, invalid transport shape and shell-expression rejection. These tests were committed but not run.
-
-Quality gate was not run because no local repository checkout/runtime is available. No test, lint, type, security or smoke result is claimed. No benchmark improvement is claimed.
+Failure cases addressed: interrupted writes leave the previous file intact; directory fsync improves rename durability; symlink substitution is rejected; concurrent writers serialize. The lock is advisory and requires cooperating processes on a local POSIX filesystem. It is not a defense against a malicious same-user process with write access to the directory.
