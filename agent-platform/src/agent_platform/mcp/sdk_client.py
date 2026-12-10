@@ -29,7 +29,13 @@ class MCPServerConfig:
 
 def _validate_env(env: dict[str, str]) -> None:
     for key, value in env.items():
-        if not key or not key[0].isalpha() or not key.replace("_", "").isalnum():
+        valid_name = (
+            bool(key)
+            and key[0].isascii()
+            and (key[0].isalpha() or key[0] == "_")
+            and all(char.isascii() and (char.isalnum() or char == "_") for char in key)
+        )
+        if not valid_name:
             raise ValueError(f"Invalid environment variable name: {key!r}")
         if not isinstance(value, str) or "\x00" in value:
             raise ValueError(f"Invalid environment variable value for {key!r}")
@@ -57,15 +63,7 @@ def _validate_http_endpoint(endpoint: str, allowed_hosts: frozenset[str]) -> Non
 class MCPConnection:
     """Connected official-SDK client exposing bounded, paginated operations."""
 
-    def __init__(
-        self,
-        config: MCPServerConfig,
-        *,
-        allowed_commands: frozenset[str] = frozenset(),
-        allowed_http_hosts: frozenset[str] = frozenset(),
-        timeout_seconds: float = 30.0,
-        max_pages: int = 100,
-    ) -> None:
+    def __init__(self, config: MCPServerConfig, *, allowed_commands: frozenset[str] = frozenset(), allowed_http_hosts: frozenset[str] = frozenset(), timeout_seconds: float = 30.0, max_pages: int = 100) -> None:
         if not config.server_id or len(config.server_id) > 200:
             raise ValueError("Invalid MCP server id")
         if not 1 <= timeout_seconds <= 600:
@@ -90,12 +88,9 @@ class MCPConnection:
             if not root.is_dir() or not cwd.is_dir() or not cwd.is_relative_to(root):
                 raise ValueError("stdio working directory must remain inside the workspace root")
             _validate_env(config.env)
-            self._target = StdioServerParameters(
-                command=command,
-                args=list(config.args),
-                env=dict(config.env),
-                cwd=str(cwd),
-            )
+            if any("\\x00" in arg for arg in config.args):
+                raise ValueError("stdio arguments must not contain NUL characters")
+            self._target = StdioServerParameters(command=command, args=list(config.args), env=dict(config.env), cwd=str(cwd))
         elif config.transport == "streamable_http":
             if not config.endpoint:
                 raise ValueError("Streamable HTTP endpoint is required")
@@ -129,12 +124,7 @@ class MCPConnection:
         cursor: str | None = None
         items: list[Any] = []
         seen_cursors: set[str] = set()
-        item_attribute = {
-            "list_tools": "tools",
-            "list_resources": "resources",
-            "list_resource_templates": "resource_templates",
-            "list_prompts": "prompts",
-        }[method_name]
+        item_attribute = {"list_tools": "tools", "list_resources": "resources", "list_resource_templates": "resource_templates", "list_prompts": "prompts"}[method_name]
         for _ in range(self.max_pages):
             result = await asyncio.wait_for(method(cursor=cursor), timeout=self.timeout_seconds)
             items.extend(getattr(result, item_attribute))
@@ -152,11 +142,7 @@ class MCPConnection:
             schema = getattr(tool, "input_schema", None)
             if schema is None:
                 schema = getattr(tool, "inputSchema", None)
-            result.append({
-                "name": tool.name,
-                "description": getattr(tool, "description", None) or "",
-                "inputSchema": schema,
-            })
+            result.append({"name": tool.name, "description": getattr(tool, "description", None) or "", "inputSchema": schema})
         return result
 
     async def list_resources(self) -> list[Any]:
@@ -169,7 +155,5 @@ class MCPConnection:
         return await self._list_all("list_prompts")
 
     async def call_tool(self, name: str, arguments: dict[str, Any]) -> Any:
-        result = await asyncio.wait_for(
-            self._connected().call_tool(name, arguments), timeout=self.timeout_seconds
-        )
+        result = await asyncio.wait_for(self._connected().call_tool(name, arguments), timeout=self.timeout_seconds)
         return result.model_dump(mode="json", by_alias=True, exclude_none=True)
