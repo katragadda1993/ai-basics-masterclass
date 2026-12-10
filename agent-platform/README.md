@@ -103,6 +103,16 @@ Three transport patterns were compared: bespoke JSON-RPC (lowest dependency cost
 
 License follows repository MIT; dependencies retain their own licenses.
 
+## MCP SDK input-boundary regression coverage
+
+The SDK transport adapter now repeats validation even when called without the declarative registry: it rejects malformed/out-of-range ports, URL query strings, endpoint whitespace/control characters, CR/LF in process arguments and argument vectors larger than 32 KiB. Run the focused tests with:
+
+```bash
+pytest tests/test_mcp_sdk_client.py tests/test_mcp_registry_validation.py -v
+```
+
+These tests are committed but have not been executed in this environment. Host allowlisting still does not pin DNS resolution; use an egress policy/proxy before connecting untrusted remote endpoints.
+
 ## Durable MCP approval store (new, verification pending)
 
 ```python
