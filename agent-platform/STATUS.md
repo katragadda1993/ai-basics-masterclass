@@ -71,3 +71,13 @@ A follow-up review found that comparing only the Origin hostname with Host still
 - Commit: 9ec905de058f3cc20b27bbaa7ab241cf3330c44c.
 - Test committed; execution remains pending because this run has repository API access but no checked-out Python runtime.
 - This protects the direct-peer boundary only. Reverse proxies, authentication, lifecycle authorization and SSRF controls remain separate release requirements.
+
+
+## MCP management boundary documentation review (2026-12-11)
+
+- Clarified the implemented browser Origin policy: loopback IP literal, plain HTTP, exact authority including port, and rejection of credentials/path/query/fragment.
+- Documented that direct-peer checks are not authentication and that reverse proxies must not rewrite peer identity to loopback or be treated as trusted local clients.
+- Updated the operator-facing MCP configuration API guide and security model to match the implementation.
+- Commits: d5c63382cf4168c02fe7784fe9d19277f20ffdd4, 9f706be45485cf8b2b89ae274c94408f0c7460c7.
+- This is a documentation/security-operations improvement, not a new runtime control. No tests, lint, type checks, smoke tests or benchmark were executed in this run.
+- Remaining risks: no authentication for public deployment; API registry still is not wired to MCP lifecycle/UI; direct-peer loopback alone cannot secure an incorrectly configured reverse proxy; OAuth/secret vault and full MCP acceptance suite remain outstanding.
