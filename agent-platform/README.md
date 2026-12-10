@@ -77,7 +77,7 @@ No hosted CI checks are configured or enabled. A GitHub write is not evidence th
 
 The current app sends submitted prompts only to configured loopback Ollama. It does not execute shell commands, inspect arbitrary files, call MCP servers or perform external side effects. Keep it bound to localhost; do not expose it without authentication, authorization, CSRF review and hardened deployment controls.
 
-An MCP approval ticket is random, bound to the exact server/tool/arguments, and consumed once under an async lock before dispatch. If a remote call fails ambiguously, inspect remote state and request fresh approval; automatic retry is intentionally absent. Tickets are process-local and disappear on restart. A durable transactional approval ledger is required for multiple workers or restart recovery.
+An MCP approval ticket is random, bound to the exact server/tool/arguments, expires after five minutes by default (configurable within a bounded range), and is consumed once under an async lock before dispatch. If a remote call fails ambiguously, inspect remote state and request fresh approval; automatic retry is intentionally absent. Tickets are process-local and disappear on restart. A durable transactional approval ledger is required for multiple workers or restart recovery.
 
 See [docs/SECURITY.md](docs/SECURITY.md), [docs/QUALITY_GATES.md](docs/QUALITY_GATES.md), [docs/MCP_POLICY.md](docs/MCP_POLICY.md) and [STATUS.md](STATUS.md).
 
