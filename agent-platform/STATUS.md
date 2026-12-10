@@ -59,3 +59,8 @@ The FastAPI application imports the MCP configuration router using a real Python
 ## MCP configuration browser-origin protection (2026-12-10)
 
 The configuration API now rejects browser-originated writes unless the Origin is loopback HTTP and its hostname matches the request Host. Requests without Origin remain supported for local CLI clients and tests. Added regression tests for hostile Origin and Origin/Host mismatch. This mitigates a browser cross-origin request path but is not authentication and does not make public deployment safe. Commits: cee37a2e4870e8e694ba449d5ed6240e760e5439, a188e90524b4c9da492614ee22ee54fed1ae1431. Runtime tests remain unexecuted; benchmark impact is unmeasured.
+
+
+## MCP browser-origin port validation (2026-12-10)
+
+A follow-up review found that comparing only the Origin hostname with Host still allowed a page served from a different loopback port to make same-host requests. The guard now compares the complete origin authority (including port) with Host and rejects credentials, paths, queries and fragments in Origin. Regression tests cover a different loopback port and malformed authorities. Commits: ab197c26a1dbfaf93737401d5004dfb5599f062b, 7776ca759b85c8f604429dba765fce80a1168dba. Runtime tests remain unexecuted; this is not authentication and does not make public exposure safe.
