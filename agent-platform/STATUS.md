@@ -64,3 +64,10 @@ The configuration API now rejects browser-originated writes unless the Origin is
 ## MCP browser-origin port validation (2026-12-10)
 
 A follow-up review found that comparing only the Origin hostname with Host still allowed a page served from a different loopback port to make same-host requests. The guard now compares the complete origin authority (including port) with Host and rejects credentials, paths, queries and fragments in Origin. Regression tests cover a different loopback port and malformed authorities. Commits: ab197c26a1dbfaf93737401d5004dfb5599f062b, 7776ca759b85c8f604429dba765fce80a1168dba. Runtime tests remain unexecuted; this is not authentication and does not make public exposure safe.
+
+## MCP management peer-boundary regression (2026-12-10)
+
+- Added a regression test proving the MCP configuration API rejects a request whose direct TCP peer is a non-loopback address, even when the request is otherwise well-formed.
+- Commit: 9ec905de058f3cc20b27bbaa7ab241cf3330c44c.
+- Test committed; execution remains pending because this run has repository API access but no checked-out Python runtime.
+- This protects the direct-peer boundary only. Reverse proxies, authentication, lifecycle authorization and SSRF controls remain separate release requirements.
