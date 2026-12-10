@@ -22,13 +22,14 @@ class MCPServerConfig:
     command: str | None = None
     args: tuple[str, ...] = ()
     cwd: str | None = None
+    workspace_root: str | None = None
     env: dict[str, str] = field(default_factory=dict)
     endpoint: str | None = None
 
 
 def _validate_env(env: dict[str, str]) -> None:
     for key, value in env.items():
-        if not key or not key.replace("_", "").isalnum() or not key[0].isalpha():
+        if not key or not key[0].isalpha() or not key.replace("_", "").isalnum():
             raise ValueError(f"Invalid environment variable name: {key!r}")
         if not isinstance(value, str) or "\x00" in value:
             raise ValueError(f"Invalid environment variable value for {key!r}")
@@ -60,6 +61,7 @@ class MCPConnection:
         self,
         config: MCPServerConfig,
         *,
+        allowed_commands: frozenset[str] = frozenset(),
         allowed_http_hosts: frozenset[str] = frozenset(),
         timeout_seconds: float = 30.0,
         max_pages: int = 100,
@@ -77,14 +79,19 @@ class MCPConnection:
         if config.transport == "stdio":
             if not config.command or not Path(config.command).is_absolute():
                 raise ValueError("stdio command must be an absolute executable path")
-            if config.cwd is None:
-                raise ValueError("stdio working directory is required")
+            command = str(Path(config.command).resolve(strict=True))
+            allowed = {str(Path(item).resolve(strict=True)) for item in allowed_commands}
+            if command not in allowed:
+                raise ValueError("stdio executable is not in the configured command allowlist")
+            if config.cwd is None or config.workspace_root is None:
+                raise ValueError("stdio working directory and workspace root are required")
+            root = Path(config.workspace_root).resolve(strict=True)
             cwd = Path(config.cwd).resolve(strict=True)
-            if not cwd.is_dir():
-                raise ValueError("stdio working directory must be a directory")
+            if not root.is_dir() or not cwd.is_dir() or not cwd.is_relative_to(root):
+                raise ValueError("stdio working directory must remain inside the workspace root")
             _validate_env(config.env)
             self._target = StdioServerParameters(
-                command=config.command,
+                command=command,
                 args=list(config.args),
                 env=dict(config.env),
                 cwd=str(cwd),
@@ -129,9 +136,7 @@ class MCPConnection:
             "list_prompts": "prompts",
         }[method_name]
         for _ in range(self.max_pages):
-            result = await asyncio.wait_for(
-                method(cursor=cursor), timeout=self.timeout_seconds
-            )
+            result = await asyncio.wait_for(method(cursor=cursor), timeout=self.timeout_seconds)
             items.extend(getattr(result, item_attribute))
             cursor = result.next_cursor
             if cursor is None:
@@ -165,7 +170,6 @@ class MCPConnection:
 
     async def call_tool(self, name: str, arguments: dict[str, Any]) -> Any:
         result = await asyncio.wait_for(
-            self._connected().call_tool(name, arguments),
-            timeout=self.timeout_seconds,
+            self._connected().call_tool(name, arguments), timeout=self.timeout_seconds
         )
         return result.model_dump(mode="json", by_alias=True, exclude_none=True)
