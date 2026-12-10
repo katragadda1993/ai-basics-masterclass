@@ -4,6 +4,7 @@ from __future__ import annotations
 import asyncio
 import json
 import secrets
+import time
 from dataclasses import dataclass
 from typing import Any, Protocol
 
@@ -38,27 +39,39 @@ class MCPHost:
     dispatch; ambiguous failures therefore require a fresh human approval.
     """
 
-    def __init__(self, catalog: CatalogCache, max_result_bytes: int = 256_000) -> None:
+    def __init__(self, catalog: CatalogCache, max_result_bytes: int = 256_000,
+        approval_ttl_seconds: float = 300.0,
+    ) -> None:
         if max_result_bytes < 1:
             raise ValueError("max_result_bytes must be positive")
+        if not 1.0 <= approval_ttl_seconds <= 86_400.0:
+            raise ValueError("approval_ttl_seconds must be between 1 second and 24 hours")
         self._catalog = catalog
         self._max_result_bytes = max_result_bytes
+        self._approval_ttl_seconds = approval_ttl_seconds
         self._approval_lock = asyncio.Lock()
-        self._pending_approvals: dict[str, str] = {}
+        self._pending_approvals: dict[str, tuple[str, float]] = {}
         self._max_pending_approvals = 10_000
 
     async def _issue_approval(self, digest: str) -> str | None:
         async with self._approval_lock:
+            now = time.monotonic()
+            self._pending_approvals = {
+                key: value for key, value in self._pending_approvals.items()
+                if value[1] > now
+            }
             if len(self._pending_approvals) >= self._max_pending_approvals:
                 return None
             ticket = secrets.token_urlsafe(32)
-            self._pending_approvals[ticket] = digest
+            self._pending_approvals[ticket] = (digest, now + self._approval_ttl_seconds)
             return ticket
 
     async def _consume_approval(self, ticket: str, digest: str) -> bool:
         async with self._approval_lock:
             stored = self._pending_approvals.pop(ticket, None)
-            return stored is not None and secrets.compare_digest(stored, digest)
+            if stored is None or stored[1] <= time.monotonic():
+                return False
+            return secrets.compare_digest(stored[0], digest)
 
     async def invoke(
         self,
