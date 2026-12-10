@@ -108,3 +108,14 @@ def test_mcp_configuration_api_rejects_origin_with_path_or_credentials(tmp_path:
         )
         assert response.status_code == 403
     assert mcp_routes.registry.list() == []
+
+
+def test_mcp_configuration_api_rejects_non_loopback_peer(tmp_path: Path) -> None:
+    mcp_routes.registry = MCPRegistry(tmp_path / "servers.json")
+    remote_client = TestClient(app, client=("192.0.2.10", 12345))
+
+    response = remote_client.get("/v1/mcp/servers")
+
+    assert response.status_code == 403
+    assert mcp_routes.registry.list() == []
+
