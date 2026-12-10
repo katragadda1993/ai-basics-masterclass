@@ -1,0 +1,101 @@
+from __future__ import annotations
+
+import sys
+
+import pytest
+
+from agent_platform.mcp.sdk_client import MCPConnection, MCPServerConfig
+
+
+def test_streamable_http_requires_allowlisted_https_host() -> None:
+    config = MCPServerConfig(
+        server_id="remote",
+        transport="streamable_http",
+        endpoint="https://mcp.example.net/mcp",
+    )
+    with pytest.raises(ValueError, match="allowlist"):
+        MCPConnection(config)
+
+
+def test_streamable_http_rejects_plain_remote_http() -> None:
+    config = MCPServerConfig(
+        server_id="remote",
+        transport="streamable_http",
+        endpoint="http://mcp.example.net/mcp",
+    )
+    with pytest.raises(ValueError, match="loopback"):
+        MCPConnection(config, allowed_http_hosts=frozenset({"mcp.example.net"}))
+
+
+def test_streamable_http_rejects_url_credentials() -> None:
+    config = MCPServerConfig(
+        server_id="remote",
+        transport="streamable_http",
+        endpoint="https://user:secret@mcp.example.net/mcp",
+    )
+    with pytest.raises(ValueError, match="Credentials"):
+        MCPConnection(config, allowed_http_hosts=frozenset({"mcp.example.net"}))
+
+
+def test_stdio_requires_explicit_executable_allowlist(tmp_path) -> None:
+    config = MCPServerConfig(
+        server_id="local",
+        transport="stdio",
+        command=sys.executable,
+        cwd=str(tmp_path),
+        workspace_root=str(tmp_path),
+    )
+    with pytest.raises(ValueError, match="allowlist"):
+        MCPConnection(config)
+
+
+def test_stdio_working_directory_cannot_escape_workspace(tmp_path) -> None:
+    workspace = tmp_path / "workspace"
+    workspace.mkdir()
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    config = MCPServerConfig(
+        server_id="local",
+        transport="stdio",
+        command=sys.executable,
+        cwd=str(outside),
+        workspace_root=str(workspace),
+    )
+    with pytest.raises(ValueError, match="inside the workspace"):
+        MCPConnection(config, allowed_commands=frozenset({sys.executable}))
+
+
+def test_stdio_rejects_invalid_environment_names(tmp_path) -> None:
+    config = MCPServerConfig(
+        server_id="local",
+        transport="stdio",
+        command=sys.executable,
+        cwd=str(tmp_path),
+        workspace_root=str(tmp_path),
+        env={"1INVALID": "value"},
+    )
+    with pytest.raises(ValueError, match="environment variable"):
+        MCPConnection(config, allowed_commands=frozenset({sys.executable}))
+
+
+def test_stdio_config_accepts_explicit_scoped_command(tmp_path) -> None:
+    config = MCPServerConfig(
+        server_id="local",
+        transport="stdio",
+        command=sys.executable,
+        cwd=str(tmp_path),
+        workspace_root=str(tmp_path),
+        env={"MCP_TEST_MODE": "1"},
+    )
+    connection = MCPConnection(config, allowed_commands=frozenset({sys.executable}))
+    assert connection.config.server_id == "local"
+
+
+def test_loopback_streamable_http_is_allowed_without_public_host_grant() -> None:
+    config = MCPServerConfig(
+        server_id="local-http",
+        transport="streamable_http",
+        endpoint="http://127.0.0.1:8000/mcp",
+    )
+    connection = MCPConnection(config)
+    assert connection.config.transport == "streamable_http"
