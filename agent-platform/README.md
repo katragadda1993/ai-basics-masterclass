@@ -13,6 +13,7 @@ A standalone, local-first agentic software product, separate from the AI learnin
 - Local-only privacy mode by default; no cloud provider or fallback.
 - Official MCP Python SDK 2.x transport adapter with stdio and Streamable HTTP support, bounded pagination, operation deadlines, command/workspace/host allowlists. It is not yet wired into the web settings UI or server registry.
 - Opaque, argument-bound, single-use approval tickets; optional SQLite ledger supports restart-safe, cross-process atomic consumption.
+- MCP configuration page at `/mcp` for stdio/Streamable HTTP profiles, environment-variable references and inert tool allowlist metadata. It does not connect servers or grant permissions.
 
 ## Quick start
 
@@ -79,7 +80,7 @@ The current app sends submitted prompts only to configured loopback Ollama. It d
 
 An MCP approval ticket is random, bound to the exact server/tool/arguments, expires after five minutes by default (configurable within a bounded range), and is consumed once before dispatch. The default in-memory mode coordinates only one process. An optional `SQLiteApprovalStore` stores only SHA-256 ticket hashes and uses `BEGIN IMMEDIATE` transactions for cross-process single-use consumption; inject it into `MCPHost` with a shared local database path to retain pending approvals across restart. The host delegates issuance and atomic consumption to the injected store. Regression tests cover restart survival, cross-host concurrent consumption, exact-argument binding, hash-only storage, file permissions and pre-dispatch schema validation; they still require execution in a Python environment. If a remote call fails ambiguously, inspect remote state and request fresh approval; automatic retry is intentionally absent.
 
-See [docs/SECURITY.md](docs/SECURITY.md), [docs/QUALITY_GATES.md](docs/QUALITY_GATES.md), [docs/MCP_POLICY.md](docs/MCP_POLICY.md) and [STATUS.md](STATUS.md).
+See [MCP settings UI](docs/MCP_SETTINGS_UI.md), [docs/SECURITY.md](docs/SECURITY.md), [docs/QUALITY_GATES.md](docs/QUALITY_GATES.md), [docs/MCP_POLICY.md](docs/MCP_POLICY.md) and [STATUS.md](STATUS.md).
 
 ## Architecture trade-off
 
@@ -146,3 +147,8 @@ values are not accepted; entries may reference environment variable names only.
 The direct peer address must be loopback. Do not expose these routes through a
 public reverse proxy. API tests are committed but have not been run in this
 environment.
+
+
+## MCP settings page (new; runtime verification pending)
+
+Start the backend and open `http://127.0.0.1:8000/mcp`. The page calls the loopback-only configuration API to add, list and remove declarative profiles. Its enabled flag and allowed-tool list are metadata only: the page cannot start processes, connect to endpoints, resolve secrets or create effective tool grants. The form accepts environment-variable references, never credential values. See [docs/MCP_SETTINGS_UI.md](docs/MCP_SETTINGS_UI.md). No live MCP connection is implied.
