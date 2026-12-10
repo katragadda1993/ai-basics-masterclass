@@ -5,13 +5,15 @@ Last repository update: 2026-12-10
 | Area | Status | Evidence / limitation |
 |---|---|---|
 | Standalone `agent-platform/` boundary | Implemented | Product remains separate from curriculum |
-| Local web UI and Ollama chat | Implemented | See README; requires Ollama installed and running |
+| Local web UI and Ollama chat | Implemented | Requires Ollama installed and running |
 | SQLite task history | Implemented | Existing vertical slice |
-| Loopback-only model boundary | Implemented | Existing implementation; independent security review remains |
+| Loopback-only model boundary | Implemented | Independent security review remains |
 | MCP local grant/policy primitives | Implemented | Exact server/tool identity, fail-closed grants, per-call write gate, argument-bound approval digest |
-| MCP policy regression tests | Added, not executed in this run | Five focused tests cover deny-by-default, mismatched identity, write gating, changed arguments and untrusted output limits |
+| MCP deterministic catalog cache | Implemented | Stable fingerprint, replacement on capability change, explicit invalidation, task-scoped schema selection |
+| MCP policy and catalog tests | Added, not executed in this run | Ten focused tests total; execution still required |
 | MCP transport/client and server lifecycle | Planned | No stdio or Streamable HTTP transport is wired yet |
-| MCP schema validation/catalog cache/progress/cancel | Planned | Not implemented |
+| MCP schema validation against JSON Schema | Planned | Current catalog checks structural presence and JSON serializability only |
+| MCP progress/cancel/reconnect/pagination | Planned | Not implemented |
 | Durable approval UI and audit integration | Planned | Policy primitive is not yet connected to persistence/UI |
 | Repository-aware coding workflow | Planned | No repository mutation or command execution |
 | VS Code extension | Planned | Not implemented |
@@ -22,6 +24,6 @@ Last repository update: 2026-12-10
 ## Current quality-gate record
 
 - GitHub file writes: successful; commits verified in the repository.
-- Automated tests, lint, type checks, dependency audit, clean install and runtime smoke test: **not run in this automation environment**.
+- Focused policy/catalog tests, full suite, lint, type checks, dependency audit, clean install and runtime smoke test: **not run in this automation environment**.
 - No release or production-readiness claim.
 - Hosted CI remains unchanged and disabled/not configured.
