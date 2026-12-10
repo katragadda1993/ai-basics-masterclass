@@ -43,3 +43,35 @@ def test_mcp_configuration_api_rejects_name_confusion() -> None:
     }
     response = client.put("/v1/mcp/servers/other", json=payload)
     assert response.status_code == 400
+
+
+def test_mcp_configuration_api_rejects_cross_origin_browser_write(tmp_path: Path) -> None:
+    mcp_routes.registry = MCPRegistry(tmp_path / "servers.json")
+    payload = {
+        "name": "local-test",
+        "transport": "stdio",
+        "command": "/usr/bin/python3",
+    }
+    response = client.put(
+        "/v1/mcp/servers/local-test",
+        json=payload,
+        headers={"origin": "http://attacker.example"},
+    )
+    assert response.status_code == 403
+    assert mcp_routes.registry.list() == []
+
+
+def test_mcp_configuration_api_requires_origin_host_match(tmp_path: Path) -> None:
+    mcp_routes.registry = MCPRegistry(tmp_path / "servers.json")
+    payload = {
+        "name": "local-test",
+        "transport": "stdio",
+        "command": "/usr/bin/python3",
+    }
+    response = client.put(
+        "/v1/mcp/servers/local-test",
+        json=payload,
+        headers={"origin": "http://127.0.0.1:8000", "host": "localhost:8000"},
+    )
+    assert response.status_code == 403
+    assert mcp_routes.registry.list() == []
