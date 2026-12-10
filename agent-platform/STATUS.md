@@ -10,7 +10,8 @@ Last repository update: 2026-12-10
 | Loopback-only model boundary | Implemented | Independent security review remains |
 | MCP local grant/policy primitives | Implemented | Exact server/tool identity, fail-closed grants, per-call write gate, argument-bound approval digest |
 | MCP deterministic catalog cache | Implemented | Stable fingerprint, replacement, invalidation, task-scoped selection, defensive copies, Draft 2020-12 schema and argument validation |
-| MCP policy and catalog tests | Added, not executed in this run | Ten focused tests total; execution still required |
+| MCP policy and catalog tests | Added, not executed in this run | Catalog and policy tests plus 9 host invocation tests; execution still required |
+| MCP invocation boundary | Implemented, not runtime-verified | Schema validation precedes policy; exact-argument approval digest; bounded JSON/text results; no automatic retries; injected transport only |
 | MCP transport/client and server lifecycle | Planned | No stdio or Streamable HTTP transport is wired yet |
 | MCP JSON Schema validation | Implemented | Draft 2020-12 schema validation and invocation-argument validation; transport wiring still pending |
 | MCP progress/cancel/reconnect/pagination | Planned | Not implemented |
