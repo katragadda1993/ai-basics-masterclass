@@ -1,0 +1,171 @@
+"""Official MCP Python SDK adapter for stdio and Streamable HTTP.
+
+The adapter owns a single connection lifecycle. Callers must use it as an
+async context manager; reconnecting means opening a fresh instance.
+"""
+from __future__ import annotations
+
+import asyncio
+import ipaddress
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Literal
+from urllib.parse import urlsplit
+
+from mcp import Client, StdioServerParameters
+
+
+@dataclass(frozen=True, slots=True)
+class MCPServerConfig:
+    server_id: str
+    transport: Literal["stdio", "streamable_http"]
+    command: str | None = None
+    args: tuple[str, ...] = ()
+    cwd: str | None = None
+    env: dict[str, str] = field(default_factory=dict)
+    endpoint: str | None = None
+
+
+def _validate_env(env: dict[str, str]) -> None:
+    for key, value in env.items():
+        if not key or not key.replace("_", "").isalnum() or not key[0].isalpha():
+            raise ValueError(f"Invalid environment variable name: {key!r}")
+        if not isinstance(value, str) or "\x00" in value:
+            raise ValueError(f"Invalid environment variable value for {key!r}")
+
+
+def _validate_http_endpoint(endpoint: str, allowed_hosts: frozenset[str]) -> None:
+    parsed = urlsplit(endpoint)
+    if parsed.scheme not in {"https", "http"} or not parsed.hostname:
+        raise ValueError("MCP endpoint must be an absolute HTTP(S) URL")
+    if parsed.username or parsed.password or parsed.fragment:
+        raise ValueError("Credentials and fragments are not allowed in MCP endpoint URLs")
+    host = parsed.hostname.lower().rstrip(".")
+    try:
+        address = ipaddress.ip_address(host)
+    except ValueError:
+        address = None
+    if parsed.scheme == "http" and (address is None or not address.is_loopback):
+        raise ValueError("Plain HTTP is permitted only for loopback MCP servers")
+    if address is not None and not (address.is_global or address.is_loopback):
+        raise ValueError("Non-public IP endpoints are not permitted")
+    if host not in allowed_hosts and not (address is not None and address.is_loopback):
+        raise ValueError("MCP endpoint host is not in the configured allowlist")
+
+
+class MCPConnection:
+    """Connected official-SDK client exposing bounded, paginated operations."""
+
+    def __init__(
+        self,
+        config: MCPServerConfig,
+        *,
+        allowed_http_hosts: frozenset[str] = frozenset(),
+        timeout_seconds: float = 30.0,
+        max_pages: int = 100,
+    ) -> None:
+        if not config.server_id or len(config.server_id) > 200:
+            raise ValueError("Invalid MCP server id")
+        if not 1 <= timeout_seconds <= 600:
+            raise ValueError("timeout_seconds must be between 1 and 600")
+        if not 1 <= max_pages <= 1000:
+            raise ValueError("max_pages must be between 1 and 1000")
+        self.config = config
+        self.timeout_seconds = timeout_seconds
+        self.max_pages = max_pages
+        self._client: Client | None = None
+        if config.transport == "stdio":
+            if not config.command or not Path(config.command).is_absolute():
+                raise ValueError("stdio command must be an absolute executable path")
+            if config.cwd is None:
+                raise ValueError("stdio working directory is required")
+            cwd = Path(config.cwd).resolve(strict=True)
+            if not cwd.is_dir():
+                raise ValueError("stdio working directory must be a directory")
+            _validate_env(config.env)
+            self._target = StdioServerParameters(
+                command=config.command,
+                args=list(config.args),
+                env=dict(config.env),
+                cwd=str(cwd),
+            )
+        elif config.transport == "streamable_http":
+            if not config.endpoint:
+                raise ValueError("Streamable HTTP endpoint is required")
+            _validate_http_endpoint(config.endpoint, allowed_http_hosts)
+            self._target = config.endpoint
+        else:
+            raise ValueError("Unsupported MCP transport")
+
+    async def __aenter__(self) -> "MCPConnection":
+        self._client = Client(self._target)
+        try:
+            await self._client.__aenter__()
+        except BaseException:
+            self._client = None
+            raise
+        return self
+
+    async def __aexit__(self, exc_type: Any, exc: Any, tb: Any) -> None:
+        client, self._client = self._client, None
+        if client is not None:
+            await client.__aexit__(exc_type, exc, tb)
+
+    def _connected(self) -> Client:
+        if self._client is None:
+            raise RuntimeError("MCP connection is not open; use the async context manager")
+        return self._client
+
+    async def _list_all(self, method_name: str) -> list[Any]:
+        client = self._connected()
+        method = getattr(client, method_name)
+        cursor: str | None = None
+        items: list[Any] = []
+        seen_cursors: set[str] = set()
+        item_attribute = {
+            "list_tools": "tools",
+            "list_resources": "resources",
+            "list_resource_templates": "resource_templates",
+            "list_prompts": "prompts",
+        }[method_name]
+        for _ in range(self.max_pages):
+            result = await asyncio.wait_for(
+                method(cursor=cursor), timeout=self.timeout_seconds
+            )
+            items.extend(getattr(result, item_attribute))
+            cursor = result.next_cursor
+            if cursor is None:
+                return items
+            if cursor in seen_cursors:
+                raise RuntimeError("MCP server repeated a pagination cursor")
+            seen_cursors.add(cursor)
+        raise RuntimeError(f"MCP pagination exceeded {self.max_pages} pages")
+
+    async def list_tools(self) -> list[dict[str, Any]]:
+        result = []
+        for tool in await self._list_all("list_tools"):
+            schema = getattr(tool, "input_schema", None)
+            if schema is None:
+                schema = getattr(tool, "inputSchema", None)
+            result.append({
+                "name": tool.name,
+                "description": getattr(tool, "description", None) or "",
+                "inputSchema": schema,
+            })
+        return result
+
+    async def list_resources(self) -> list[Any]:
+        return await self._list_all("list_resources")
+
+    async def list_resource_templates(self) -> list[Any]:
+        return await self._list_all("list_resource_templates")
+
+    async def list_prompts(self) -> list[Any]:
+        return await self._list_all("list_prompts")
+
+    async def call_tool(self, name: str, arguments: dict[str, Any]) -> Any:
+        result = await asyncio.wait_for(
+            self._connected().call_tool(name, arguments),
+            timeout=self.timeout_seconds,
+        )
+        return result.model_dump(mode="json", by_alias=True, exclude_none=True)
