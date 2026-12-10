@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import Any
 
 import pytest
@@ -121,7 +122,7 @@ async def test_approval_for_changed_arguments_is_rejected(setup: tuple[MCPHost, 
 async def test_disabled_grant_denies(setup: tuple[MCPHost, ToolGrant]) -> None:
     host, grant = setup
     transport = FakeTransport()
-    disabled = ToolGrant(**{**grant.__dict__, "enabled": False})
+    disabled = replace(grant, enabled=False)
     result = await host.invoke(
         server_id="local", tool_name="read_item", arguments={"key": "x"},
         grant=disabled, transport=transport,
