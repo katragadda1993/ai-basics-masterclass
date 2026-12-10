@@ -149,7 +149,7 @@ def test_stdio_rejects_nul_in_arguments(tmp_path) -> None:
         "https://mcp.example.net:70000/mcp",
         "https://mcp.example.net/mcp?token=secret",
         "https://mcp.example.net /mcp",
-        "https://mcp.example.net/mcp\\n",
+        "https://mcp.example.net/mcp\n",
     ],
 )
 def test_streamable_http_rejects_malformed_authority_and_query(endpoint: str) -> None:
@@ -162,7 +162,7 @@ def test_streamable_http_rejects_malformed_authority_and_query(endpoint: str) ->
         MCPConnection(config, allowed_http_hosts=frozenset({"mcp.example.net"}))
 
 
-@pytest.mark.parametrize("argument", ["bad\\nargument", "bad\\rargument"])
+@pytest.mark.parametrize("argument", ["bad\nargument", "bad\rargument"])
 def test_stdio_rejects_line_breaks_in_arguments(tmp_path, argument: str) -> None:
     config = MCPServerConfig(
         server_id="local",
