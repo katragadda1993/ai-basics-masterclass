@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hashlib
+import os
 import sqlite3
 import time
 from contextlib import closing
@@ -26,6 +27,7 @@ class SQLiteApprovalStore:
                 "CREATE INDEX IF NOT EXISTS idx_mcp_approvals_expiry "
                 "ON mcp_approvals(expires_at)"
             )
+        os.chmod(self.path, 0o600)
 
     def _connect(self) -> sqlite3.Connection:
         connection = sqlite3.connect(self.path, timeout=10, isolation_level=None)
