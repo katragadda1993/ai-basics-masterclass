@@ -118,3 +118,17 @@ The ledger persists only ticket hashes, exact request digests and expiry timesta
 ## MCP SDK transport adapter
 
 See [MCP transport setup and security limits](docs/MCP_TRANSPORTS.md). The adapter supports SDK 2.x stdio and Streamable HTTP connections, bounded paginated discovery of tools/resources/prompts, and per-operation deadlines. Local stdio commands must be explicitly allowlisted and run inside a configured workspace root. Remote HTTPS hosts must be explicitly allowlisted; plain HTTP is restricted to loopback. OAuth, secrets-vault integration, UI-managed configuration, progress notifications and explicit cancellation propagation remain unimplemented. The adapter has focused security-boundary tests, but no runtime test result is claimed until they are executed.
+
+
+## Local MCP integration fixture
+
+A credential-free stdio server and integration test now live under
+tests/fixtures/mock_mcp_server.py and tests/test_mcp_stdio_integration.py.
+After installing development dependencies, run:
+
+    pytest tests/test_mcp_stdio_integration.py -v
+
+The test exercises a real SDK-launched subprocess, discovers its tool/resource/
+prompt, and calls the tool. It has been committed but was not executed in this
+automation environment. This is not yet the complete two-server MCP acceptance
+suite; the product-side GitHub MCP connection and settings UI remain planned.
