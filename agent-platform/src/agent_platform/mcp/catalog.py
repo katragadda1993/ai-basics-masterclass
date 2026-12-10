@@ -1,14 +1,17 @@
 """Deterministic, task-scoped MCP tool catalog cache.
 
-Server-provided metadata is untrusted. The cache fingerprints the complete catalog and
-never treats descriptions as instructions or permissions.
+Server-provided metadata is untrusted. Catalog validation never grants permissions.
 """
 from __future__ import annotations
 
+import copy
 import hashlib
 import json
 from dataclasses import dataclass
 from typing import Any
+
+from jsonschema import Draft202012Validator
+from jsonschema.exceptions import SchemaError, ValidationError
 
 
 @dataclass(frozen=True, slots=True)
@@ -30,6 +33,13 @@ class CatalogCache:
             value, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False
         ).encode("utf-8")
 
+    @staticmethod
+    def _validate_schema(name: str, schema: dict[str, Any]) -> None:
+        try:
+            Draft202012Validator.check_schema(schema)
+        except SchemaError as exc:
+            raise ValueError(f"Tool {name!r} has an invalid JSON Schema: {exc.message}") from exc
+
     def update(self, server_id: str, tools: list[dict[str, Any]]) -> CatalogSnapshot:
         if not server_id or len(server_id) > 200:
             raise ValueError("Invalid MCP server identity")
@@ -44,24 +54,32 @@ class CatalogCache:
                 raise ValueError("MCP tool names must be unique, non-empty strings")
             if not isinstance(schema, dict):
                 raise ValueError(f"Tool {name!r} has no valid inputSchema")
-            self._canonical(tool)  # reject non-JSON values and NaN before caching
+            self._validate_schema(name, schema)
+            self._canonical(tool)
             names.add(name)
-            normalized.append(dict(tool))
+            normalized.append(copy.deepcopy(tool))
         normalized.sort(key=lambda item: item["name"])
         frozen = tuple(normalized)
         fingerprint = hashlib.sha256(self._canonical(frozen)).hexdigest()
         snapshot = CatalogSnapshot(server_id, fingerprint, frozen)
         self._snapshots[server_id] = snapshot
-        return snapshot
+        return self._copy_snapshot(snapshot)
+
+    @staticmethod
+    def _copy_snapshot(snapshot: CatalogSnapshot) -> CatalogSnapshot:
+        return CatalogSnapshot(
+            snapshot.server_id, snapshot.fingerprint, tuple(copy.deepcopy(snapshot.tools))
+        )
 
     def get(self, server_id: str) -> CatalogSnapshot | None:
-        return self._snapshots.get(server_id)
+        snapshot = self._snapshots.get(server_id)
+        return self._copy_snapshot(snapshot) if snapshot is not None else None
 
     def invalidate(self, server_id: str) -> None:
         self._snapshots.pop(server_id, None)
 
     def select(self, server_id: str, requested_names: set[str]) -> tuple[dict[str, Any], ...]:
-        """Return only explicitly selected schemas; never inject the full server catalog."""
+        """Return copied schemas for explicitly selected tools only."""
         snapshot = self._snapshots.get(server_id)
         if snapshot is None:
             raise KeyError(f"No catalog is cached for server {server_id!r}")
@@ -69,4 +87,18 @@ class CatalogCache:
         unknown = requested_names - by_name.keys()
         if unknown:
             raise ValueError(f"Unknown MCP tools requested: {', '.join(sorted(unknown))}")
-        return tuple(by_name[name] for name in sorted(requested_names))
+        return tuple(copy.deepcopy(by_name[name]) for name in sorted(requested_names))
+
+    def validate_arguments(
+        self, server_id: str, tool_name: str, arguments: dict[str, Any]
+    ) -> None:
+        """Validate untrusted caller arguments against the cached tool schema."""
+        selected = self.select(server_id, {tool_name})[0]
+        if not isinstance(arguments, dict):
+            raise ValueError("MCP tool arguments must be an object")
+        try:
+            Draft202012Validator(selected["inputSchema"]).validate(arguments)
+        except ValidationError as exc:
+            path = ".".join(str(part) for part in exc.absolute_path)
+            location = f" at {path}" if path else ""
+            raise ValueError(f"Invalid arguments for {tool_name!r}{location}: {exc.message}") from exc
