@@ -99,3 +99,43 @@ def test_loopback_streamable_http_is_allowed_without_public_host_grant() -> None
     )
     connection = MCPConnection(config)
     assert connection.config.transport == "streamable_http"
+
+
+
+def test_stdio_rejects_non_ascii_environment_names(tmp_path) -> None:
+    config = MCPServerConfig(
+        server_id="local",
+        transport="stdio",
+        command=sys.executable,
+        cwd=str(tmp_path),
+        workspace_root=str(tmp_path),
+        env={"MÉMO": "value"},
+    )
+    with pytest.raises(ValueError, match="environment variable"):
+        MCPConnection(config, allowed_commands=frozenset({sys.executable}))
+
+
+def test_stdio_accepts_portable_environment_name(tmp_path) -> None:
+    config = MCPServerConfig(
+        server_id="local",
+        transport="stdio",
+        command=sys.executable,
+        cwd=str(tmp_path),
+        workspace_root=str(tmp_path),
+        env={"_MCP_TEST2": "value"},
+    )
+    connection = MCPConnection(config, allowed_commands=frozenset({sys.executable}))
+    assert connection.config.env == {"_MCP_TEST2": "value"}
+
+
+def test_stdio_rejects_nul_in_arguments(tmp_path) -> None:
+    config = MCPServerConfig(
+        server_id="local",
+        transport="stdio",
+        command=sys.executable,
+        cwd=str(tmp_path),
+        workspace_root=str(tmp_path),
+        args=("valid", "bad\x00argument"),
+    )
+    with pytest.raises(ValueError, match="NUL"):
+        MCPConnection(config, allowed_commands=frozenset({sys.executable}))
