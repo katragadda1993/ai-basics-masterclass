@@ -94,4 +94,17 @@ Three approval designs were considered: reusable argument digests (simple but re
 5. Additional providers/workflows after compatibility and security testing.
 
 License follows repository MIT; dependencies retain their own licenses.
-\n## Durable MCP approval store (new, verification pending)\n\n```python\nfrom agent_platform.mcp.approval_store import SQLiteApprovalStore\nfrom agent_platform.mcp.catalog import CatalogCache\nfrom agent_platform.mcp.host import MCPHost\n\ncatalog = CatalogCache()\n# Populate catalog from the connected server's validated tools first.\nhost = MCPHost(catalog, approval_store=SQLiteApprovalStore(\"./data/approvals.sqlite3\"))\n```\n\nThe ledger persists only ticket hashes, exact request digests and expiry timestamps. It atomically consumes a ticket before tool dispatch. Keep the SQLite file on a private local filesystem with restrictive permissions and back it up with the task database. Do not share it over an untrusted network filesystem. A remote timeout remains ambiguous and must not trigger automatic replay.\n
+
+## Durable MCP approval store (new, verification pending)
+
+```python
+from agent_platform.mcp.approval_store import SQLiteApprovalStore
+from agent_platform.mcp.catalog import CatalogCache
+from agent_platform.mcp.host import MCPHost
+
+catalog = CatalogCache()
+# Populate catalog from the connected server's validated tools first.
+host = MCPHost(catalog, approval_store=SQLiteApprovalStore(\"./data/approvals.sqlite3\"))
+```
+
+The ledger persists only ticket hashes, exact request digests and expiry timestamps. It atomically consumes a ticket before tool dispatch. Keep the SQLite file on a private local filesystem with restrictive permissions and back it up with the task database. Do not share it over an untrusted network filesystem. A remote timeout remains ambiguous and must not trigger automatic replay.
