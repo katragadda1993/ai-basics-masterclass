@@ -143,18 +143,21 @@ class MCPConnection:
         items: list[Any] = []
         seen_cursors: set[str] = set()
         item_attribute = {"list_tools": "tools", "list_resources": "resources", "list_resource_templates": "resource_templates", "list_prompts": "prompts"}[method_name]
-        for _ in range(self.max_pages):
-            result = await asyncio.wait_for(method(cursor=cursor), timeout=self.timeout_seconds)
-            page_items = getattr(result, item_attribute)
-            if len(page_items) > self.max_items - len(items):
-                raise RuntimeError(f"MCP listing exceeded the {self.max_items} item limit")
-            items.extend(page_items)
-            cursor = result.next_cursor
-            if cursor is None:
-                return items
-            if cursor in seen_cursors:
-                raise RuntimeError("MCP server repeated a pagination cursor")
-            seen_cursors.add(cursor)
+        # A listing is one logical operation: pagination must share one deadline.
+        # Per-page timeouts let a slow server multiply the caller's wait by max_pages.
+        async with asyncio.timeout(self.timeout_seconds):
+            for _ in range(self.max_pages):
+                result = await method(cursor=cursor)
+                page_items = getattr(result, item_attribute)
+                if len(page_items) > self.max_items - len(items):
+                    raise RuntimeError(f"MCP listing exceeded the {self.max_items} item limit")
+                items.extend(page_items)
+                cursor = result.next_cursor
+                if cursor is None:
+                    return items
+                if cursor in seen_cursors:
+                    raise RuntimeError("MCP server repeated a pagination cursor")
+                seen_cursors.add(cursor)
         raise RuntimeError(f"MCP pagination exceeded {self.max_pages} pages")
 
     async def list_tools(self) -> list[dict[str, Any]]:
