@@ -162,3 +162,21 @@ The change protects against a configured database filename that already resolves
 1. Page-count limit only: insufficient because one page may contain arbitrarily many items.
 2. Aggregate item budget in the shared paginator (selected): consistent across tools/resources/templates/prompts and rejects before retaining an over-budget page.
 3. Separate streaming iterator with backpressure: potentially lower peak memory, but would change the current list-returning API and all discovery callers; defer until a real consumer needs streaming.
+
+
+## Quality-gate record — 2026-12-11 (MCP discovery end-to-end deadline)
+
+- Repository inspected: paginated MCP discovery applied the full timeout independently to every page. With a configured 30-second timeout and 100-page cap, a slow server could keep one logical listing alive far longer than 30 seconds.
+- Change committed: `_list_all` now wraps the complete pagination loop in one `asyncio.timeout` deadline. The item/page caps and repeated-cursor checks remain in place.
+- Regression test committed: two deliberately slow pages must hit the one-second overall deadline rather than receive one second each.
+- Commits: `4b50561ce6c78a4ccc5599f98c5eee1765e610e4` (implementation), `fa34a29077097d869df730a4a10f0cb51a9794a1` (test), `47eaa1d85355a758d02d4d2788c32afa19ce2004` (transport docs).
+- Runtime pytest, Ruff, mypy, security scan and smoke test: not run; this run had GitHub repository access but no checked-out execution environment.
+- Benchmark impact: not measured. This closes a bounded-latency defect; no throughput or token-efficiency improvement is claimed.
+- Residual risk: SDK transport cleanup and remote-side cancellation semantics remain transport-dependent. A timeout cannot establish that a remote write did not complete; no automatic retry is permitted for ambiguous writes.
+- No external MCP server or credentials used; no hosted CI configuration changed.
+
+### Alternatives reviewed
+
+1. Per-page timeout (previous behavior): simple but permits timeout multiplication by page count.
+2. One end-to-end deadline (selected): matches caller expectations and bounds total operation duration.
+3. Separate page and overall deadlines: offers tuning flexibility but adds configuration and confusing failure semantics without measured need.
