@@ -135,6 +135,18 @@ class MCPHost:
                     reason="Approval is invalid, expired, already consumed, or bound to different arguments.",
                 )
 
+        # Approval consumption may await a durable store. Re-read the catalog
+        # afterwards: a server refresh during that await must invalidate the
+        # approval rather than dispatch against a capability definition the
+        # operator did not review.
+        current = self._catalog.get(server_id)
+        if current is None or current.fingerprint != snapshot.fingerprint:
+            return Invocation(
+                Decision.REQUIRE_APPROVAL,
+                reason="MCP catalog changed while approval was being checked; review the current tool definition and approve again.",
+            )
+        self._catalog.validate_arguments(server_id, tool_name, stable_arguments)
+
         # No automatic retry: a timeout may happen after a remote write committed.
         raw = await transport.call_tool(tool_name, stable_arguments)
         try:
