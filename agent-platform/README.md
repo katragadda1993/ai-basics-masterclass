@@ -181,3 +181,8 @@ The focused regression suite is `pytest tests/test_mcp_catalog_limits.py -v`; it
 ## MCP invocation argument integrity
 
 Before validation, policy evaluation and approval, the host snapshots caller arguments through strict JSON serialization. The same stable snapshot is used for approval binding and transport dispatch. This prevents a concurrent caller from changing nested arguments while the approval await is in progress. Non-JSON values and non-finite numbers are rejected before any tool call. This does not provide remote idempotency: after an ambiguous timeout, inspect remote state and request fresh approval rather than replaying a write.
+
+
+## GitHub MCP operator guide
+
+A step-by-step guide for configuring the official GitHub MCP Server through a local stdio profile is available at [docs/integrations/github-mcp.md](docs/integrations/github-mcp.md). It documents environment-variable secret references, Docker executable allowlisting, least-privilege setup and current limitations. The guide does not imply that GitHub credentials or a live connection are configured.
