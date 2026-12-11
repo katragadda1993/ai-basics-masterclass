@@ -27,9 +27,11 @@ class FakeTransport:
     def __init__(self, result: Any = None) -> None:
         self.result = result if result is not None else {"content": [{"type": "text", "text": "ok"}]}
         self.calls = 0
+        self.last_arguments: dict[str, Any] | None = None
 
     async def call_tool(self, name: str, arguments: dict[str, Any]) -> Any:
         self.calls += 1
+        self.last_arguments = arguments
         return self.result
 
 
@@ -163,3 +165,56 @@ async def test_expired_approval_ticket_cannot_dispatch(setup: tuple[MCPHost, Too
 def test_approval_ttl_configuration_is_bounded() -> None:
     with pytest.raises(ValueError, match="approval_ttl_seconds"):
         MCPHost(CatalogCache(), approval_ttl_seconds=0)
+
+
+@pytest.mark.asyncio
+async def test_arguments_are_snapshotted_before_approval_await(setup: tuple[MCPHost, ToolGrant]) -> None:
+    host, _ = setup
+    write = ToolGrant("local", "read_item", ToolRisk.WRITE, allow_write=True)
+    transport = FakeTransport()
+    args = {"key": "approved"}
+    pending = await host.invoke(server_id="local", tool_name="read_item", arguments=args, grant=write, transport=transport)
+    assert pending.approval_id
+
+    entered = asyncio.Event()
+    release = asyncio.Event()
+
+    class BlockingStore:
+        def issue(self, ticket: str, digest: str, expires_at: float, *, limit: int) -> bool:
+            return True
+        def consume(self, ticket: str, digest: str, now: float) -> bool:
+            return True
+
+    class BlockingHost(MCPHost):
+        async def _consume_approval(self, ticket: str, digest: str) -> bool:
+            entered.set()
+            await release.wait()
+            return True
+
+    blocking_host = BlockingHost(host._catalog, approval_store=BlockingStore())
+    task = asyncio.create_task(
+        blocking_host.invoke(
+            server_id="local", tool_name="read_item", arguments=args,
+            grant=write, transport=transport, approval_id=pending.approval_id,
+        )
+    )
+    await entered.wait()
+    args["key"] = "changed-after-approval"
+    release.set()
+    result = await task
+
+    assert result.decision is Decision.ALLOW
+    assert transport.calls == 1
+    assert transport.last_arguments == {"key": "approved"}
+
+
+@pytest.mark.asyncio
+async def test_non_json_arguments_are_rejected_before_transport(setup: tuple[MCPHost, ToolGrant]) -> None:
+    host, grant = setup
+    transport = FakeTransport()
+    with pytest.raises(ValueError, match="only JSON values"):
+        await host.invoke(
+            server_id="local", tool_name="read_item",
+            arguments={"key": object()}, grant=grant, transport=transport,
+        )
+    assert transport.calls == 0
