@@ -245,3 +245,56 @@ async def test_sdk_client_handle_survives_failed_shutdown(monkeypatch) -> None:
     await connection.__aexit__(None, None, None)
     assert connection._client is None
     assert client.attempts == 2
+
+
+
+def test_stdio_rejects_too_many_environment_variables(tmp_path) -> None:
+    config = MCPServerConfig(
+        server_id="local",
+        transport="stdio",
+        command=sys.executable,
+        cwd=str(tmp_path),
+        workspace_root=str(tmp_path),
+        env={f"MCP_VALUE_{index}": "x" for index in range(65)},
+    )
+    with pytest.raises(ValueError, match="64 variable limit"):
+        MCPConnection(config, allowed_commands=frozenset({sys.executable}))
+
+
+def test_stdio_rejects_oversized_environment_value(tmp_path) -> None:
+    config = MCPServerConfig(
+        server_id="local",
+        transport="stdio",
+        command=sys.executable,
+        cwd=str(tmp_path),
+        workspace_root=str(tmp_path),
+        env={"MCP_VALUE": "x" * 16_385},
+    )
+    with pytest.raises(ValueError, match="value limit"):
+        MCPConnection(config, allowed_commands=frozenset({sys.executable}))
+
+
+def test_stdio_rejects_oversized_aggregate_environment(tmp_path) -> None:
+    config = MCPServerConfig(
+        server_id="local",
+        transport="stdio",
+        command=sys.executable,
+        cwd=str(tmp_path),
+        workspace_root=str(tmp_path),
+        env={"MCP_A": "x" * 16_000, "MCP_B": "y" * 16_000, "MCP_C": "z" * 16_000, "MCP_D": "w" * 16_000},
+    )
+    with pytest.raises(ValueError, match="aggregate limit"):
+        MCPConnection(config, allowed_commands=frozenset({sys.executable}))
+
+
+def test_stdio_rejects_non_string_environment_mapping_key(tmp_path) -> None:
+    config = MCPServerConfig(
+        server_id="local",
+        transport="stdio",
+        command=sys.executable,
+        cwd=str(tmp_path),
+        workspace_root=str(tmp_path),
+        env={1: "value"},
+    )
+    with pytest.raises(ValueError, match="names must be strings"):
+        MCPConnection(config, allowed_commands=frozenset({sys.executable}))
