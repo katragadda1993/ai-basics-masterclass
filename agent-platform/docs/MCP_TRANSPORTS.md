@@ -18,7 +18,7 @@ is needed. This is not a substitute for the pending remote-server acceptance sui
 Use a stable server ID, transport="stdio", an absolute executable path, immutable
 argument tuple, cwd, workspace_root and only explicitly approved environment
 variables. Pass the exact executable in allowed_commands. The SDK uses a small
-platform environment allowlist and merges only the explicit env mapping. Keep
+platform environment allowlist and merges only the explicit env mapping. Runtime-loader and interpreter override variables (including `LD_*`, `DYLD_*`, `PYTHONPATH`, `PYTHONHOME`, `NODE_OPTIONS`, shell startup variables and related keys) are rejected in the SDK adapter itself, even when callers bypass the declarative registry. Keep
 credentials out of command-line arguments and source files. UI and OS-keychain
 secret resolution are not implemented.
 
