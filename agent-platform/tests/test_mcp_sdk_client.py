@@ -115,6 +115,27 @@ def test_stdio_rejects_non_ascii_environment_names(tmp_path) -> None:
         MCPConnection(config, allowed_commands=frozenset({sys.executable}))
 
 
+@pytest.mark.parametrize(
+    "key",
+    [
+        "LD_PRELOAD", "LD_LIBRARY_PATH", "LD_AUDIT", "DYLD_INSERT_LIBRARIES",
+        "PYTHONPATH", "PYTHONHOME", "NODE_OPTIONS", "BASH_ENV", "ENV",
+        "GCONV_PATH", "IFS", "PERL5OPT", "RUBYOPT", "CDPATH",
+    ],
+)
+def test_direct_sdk_config_rejects_runtime_environment_injection(tmp_path, key: str) -> None:
+    config = MCPServerConfig(
+        server_id="local",
+        transport="stdio",
+        command=sys.executable,
+        cwd=str(tmp_path),
+        workspace_root=str(tmp_path),
+        env={key: "untrusted-value"},
+    )
+    with pytest.raises(ValueError, match="alter child-process runtime loading"):
+        MCPConnection(config, allowed_commands=frozenset({sys.executable}))
+
+
 def test_stdio_accepts_portable_environment_name(tmp_path) -> None:
     config = MCPServerConfig(
         server_id="local",
