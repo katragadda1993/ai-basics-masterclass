@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import json
 import secrets
 import time
@@ -107,10 +108,19 @@ class MCPHost:
         request = ToolRequest(server_id, tool_name, stable_arguments)
         self._catalog.validate_arguments(server_id, tool_name, stable_arguments)
         policy = evaluate(request, grant)
+        snapshot = self._catalog.get(server_id)
+        if snapshot is None:
+            raise KeyError(f"No catalog is cached for server {server_id!r}")
+        # Bind approval to the exact catalog version and locally assigned risk.
+        # If a server changes its schema between review and dispatch, the old
+        # approval cannot authorize the new capability definition.
+        approval_digest = hashlib.sha256(
+            f"{request_digest(request)}:{snapshot.fingerprint}:{grant.risk.value if grant else 'none'}".encode("utf-8")
+        ).hexdigest()
         if policy.decision is Decision.DENY:
             return Invocation(Decision.DENY, reason=policy.reason)
         if policy.decision is Decision.REQUIRE_APPROVAL:
-            digest = request_digest(request)
+            digest = approval_digest
             if approval_id is None:
                 ticket = await self._issue_approval(digest)
                 if ticket is None:
