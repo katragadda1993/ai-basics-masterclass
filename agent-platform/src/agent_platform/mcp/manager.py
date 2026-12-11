@@ -1,8 +1,7 @@
 """Explicit MCP connection lifecycle manager.
 
 Configuration never starts a process by itself. Operators call start() after
-reviewing the server entry; the manager resolves secret references only at the
-connection boundary and never returns resolved values in status responses.
+reviewing the server entry; secrets are resolved only at the connection boundary.
 """
 from __future__ import annotations
 
@@ -37,12 +36,16 @@ class MCPManager:
         allowed_commands: frozenset[str] = frozenset(),
         allowed_http_hosts: frozenset[str] = frozenset(),
         connection_factory: Callable[..., Any] = MCPConnection,
+        startup_timeout: float = 30.0,
     ) -> None:
+        if startup_timeout <= 0:
+            raise ValueError("startup_timeout must be positive")
         self.registry = registry
         self.workspace_root = workspace_root.resolve(strict=True)
         self.allowed_commands = allowed_commands
         self.allowed_http_hosts = allowed_http_hosts
         self.connection_factory = connection_factory
+        self.startup_timeout = startup_timeout
         self._connections: dict[str, Any] = {}
         self._status: dict[str, ServerStatus] = {}
         self._locks: dict[str, asyncio.Lock] = {}
@@ -53,8 +56,6 @@ class MCPManager:
             return self._locks.setdefault(name.casefold(), asyncio.Lock())
 
     def _config(self, entry: MCPServerConfig) -> SDKConfig:
-        # Secret values are resolved at the last responsible moment and are
-        # never persisted in registry configuration or exposed by status().
         resolved_env: dict[str, str] = {}
         for key, reference in entry.env_refs.items():
             value = os.environ.get(reference)
@@ -88,31 +89,39 @@ class MCPManager:
             self._status[key] = ServerStatus(entry.name, "starting")
             connection = None
             try:
-                connection = self.connection_factory(
-                    self._config(entry),
-                    allowed_commands=self.allowed_commands,
-                    allowed_http_hosts=self.allowed_http_hosts,
-                )
-                await connection.__aenter__()
-                tools, resources, prompts = await asyncio.gather(
-                    connection.list_tools(),
-                    connection.list_resources(),
-                    connection.list_prompts(),
-                )
+                async with asyncio.timeout(self.startup_timeout):
+                    connection = self.connection_factory(
+                        self._config(entry),
+                        allowed_commands=self.allowed_commands,
+                        allowed_http_hosts=self.allowed_http_hosts,
+                    )
+                    await connection.__aenter__()
+                    # TaskGroup cancels sibling discovery calls on the first
+                    # failure, avoiding background work against a closing session.
+                    async with asyncio.TaskGroup() as group:
+                        tools_task = group.create_task(connection.list_tools())
+                        resources_task = group.create_task(connection.list_resources())
+                        prompts_task = group.create_task(connection.list_prompts())
+                    tools = tools_task.result()
+                    resources = resources_task.result()
+                    prompts = prompts_task.result()
                 self._connections[key] = connection
                 status = ServerStatus(entry.name, "connected", len(tools),
                                       len(resources), len(prompts))
                 self._status[key] = status
                 return status
-            except Exception as exc:
+            except BaseException as exc:
                 if connection is not None:
                     try:
                         await connection.__aexit__(type(exc), exc, exc.__traceback__)
-                    except Exception:
+                    except BaseException:
+                        # Preserve the original startup failure; expose only its
+                        # type because server exception text is untrusted.
                         pass
-                # Exception text from an untrusted server can contain secrets.
-                self._status[key] = ServerStatus(entry.name, "error",
-                                                  error=type(exc).__name__)
+                state = "stopped" if isinstance(exc, asyncio.CancelledError) else "error"
+                self._status[key] = ServerStatus(
+                    entry.name, state, error=None if state == "stopped" else type(exc).__name__
+                )
                 raise
 
     async def stop(self, name: str) -> ServerStatus:
@@ -131,7 +140,6 @@ class MCPManager:
         return sorted(self._status.values(), key=lambda item: item.name.casefold())
 
     async def close(self) -> None:
-        # Stop all connections even if one server fails to shut down cleanly.
         results = await asyncio.gather(
             *(self.stop(status.name) for status in self.status()
               if status.state in {"connected", "error", "starting"}),
