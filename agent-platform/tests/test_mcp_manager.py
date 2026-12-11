@@ -129,3 +129,36 @@ async def test_failed_discovery_cancels_sibling_and_closes(manager):
     assert sibling_cancelled.is_set()
     assert instances[0].closed
     assert manager.status()[0].error == "ExceptionGroup"
+
+
+@pytest.mark.asyncio
+async def test_failed_stop_retains_connection_for_cleanup_retry(manager):
+    instances = []
+
+    class FlakyCloseConnection(FakeConnection):
+        def __init__(self, config, **kwargs):
+            super().__init__(config, **kwargs)
+            self.close_attempts = 0
+            instances.append(self)
+
+        async def __aexit__(self, *args):
+            self.close_attempts += 1
+            if self.close_attempts == 1:
+                raise OSError("sensitive transport detail")
+            self.closed = True
+
+    manager.connection_factory = FlakyCloseConnection
+    await manager.start("local")
+    with pytest.raises(OSError):
+        await manager.stop("local")
+
+    assert len(manager._connections) == 1
+    status = manager.status()[0]
+    assert status.state == "error"
+    assert status.error == "OSError"
+    assert "sensitive transport detail" not in repr(status)
+
+    stopped = await manager.stop("local")
+    assert stopped.state == "stopped"
+    assert not manager._connections
+    assert instances[0].close_attempts == 2
