@@ -53,11 +53,16 @@ class CatalogCache:
 
     def _check_schema_complexity(self, name: str, schema: dict[str, Any]) -> None:
         """Bound traversal work before invoking the JSON Schema validator."""
-        stack: list[tuple[Any, int]] = [(schema, 1)]
-        seen: set[int] = set()
+        # Track only the active DFS ancestry: shared immutable subtrees are valid,
+        # while an object reachable from its own descendants is a true cycle.
+        stack: list[tuple[Any, int, bool]] = [(schema, 1, False)]
+        active: set[int] = set()
         nodes = 0
         while stack:
-            value, depth = stack.pop()
+            value, depth, exiting = stack.pop()
+            if exiting:
+                active.remove(id(value))
+                continue
             nodes += 1
             if nodes > self.max_schema_nodes:
                 raise ValueError(f"Tool {name!r} schema exceeds the node limit")
@@ -65,11 +70,12 @@ class CatalogCache:
                 raise ValueError(f"Tool {name!r} schema exceeds the depth limit")
             if isinstance(value, (dict, list)):
                 identity = id(value)
-                if identity in seen:
+                if identity in active:
                     raise ValueError(f"Tool {name!r} schema contains a cyclic structure")
-                seen.add(identity)
-                children = value.values() if isinstance(value, dict) else value
-                stack.extend((child, depth + 1) for child in children)
+                active.add(identity)
+                stack.append((value, depth, True))
+                children = list(value.values()) if isinstance(value, dict) else value
+                stack.extend((child, depth + 1, False) for child in reversed(children))
 
     def update(self, server_id: str, tools: list[dict[str, Any]]) -> CatalogSnapshot:
         if not server_id or len(server_id) > 200:
