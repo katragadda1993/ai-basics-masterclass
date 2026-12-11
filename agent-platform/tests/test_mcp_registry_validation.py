@@ -29,6 +29,31 @@ def test_rejects_non_portable_environment_reference_names(env_refs: dict[str, st
         make_stdio(env_refs=env_refs)
 
 
+@pytest.mark.parametrize(
+    "key",
+    [
+        "LD_PRELOAD",
+        "LD_LIBRARY_PATH",
+        "LD_AUDIT",
+        "DYLD_INSERT_LIBRARIES",
+        "PYTHONPATH",
+        "PYTHONHOME",
+        "NODE_OPTIONS",
+        "BASH_ENV",
+        "ENV",
+        "GCONV_PATH",
+    ],
+)
+def test_rejects_environment_references_that_can_inject_code(key: str) -> None:
+    with pytest.raises(ValidationError, match="alter child-process runtime loading"):
+        make_stdio(env_refs={key: "AGENT_SECRET_REFERENCE"})
+
+
+def test_accepts_safe_application_secret_reference() -> None:
+    config = make_stdio(env_refs={"SERVICE_TOKEN": "AGENT_SERVICE_TOKEN"})
+    assert config.env_refs == {"SERVICE_TOKEN": "AGENT_SERVICE_TOKEN"}
+
+
 def test_accepts_underscore_prefixed_environment_reference() -> None:
     config = make_stdio(env_refs={"_SERVICE_TOKEN": "_AGENT_SERVICE_TOKEN"})
     assert config.env_refs == {"_SERVICE_TOKEN": "_AGENT_SERVICE_TOKEN"}
