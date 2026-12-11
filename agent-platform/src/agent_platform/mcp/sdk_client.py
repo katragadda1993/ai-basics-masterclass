@@ -15,6 +15,15 @@ from urllib.parse import urlsplit
 from mcp import Client, StdioServerParameters
 
 
+# Direct adapter callers must receive the same environment restrictions as registry users.
+_DANGEROUS_ENV_KEYS = frozenset({
+    "BASH_ENV", "ENV", "GCONV_PATH", "IFS", "LD_PRELOAD",
+    "LD_LIBRARY_PATH", "LD_AUDIT", "NODE_OPTIONS", "NODE_PATH",
+    "PERL5OPT", "PERL5LIB", "PYTHONHOME", "PYTHONPATH", "RUBYOPT",
+    "RUBYLIB", "SHELLOPTS", "CDPATH",
+})
+
+
 @dataclass(frozen=True, slots=True)
 class MCPServerConfig:
     server_id: str
@@ -37,6 +46,8 @@ def _validate_env(env: dict[str, str]) -> None:
         )
         if not valid_name:
             raise ValueError(f"Invalid environment variable name: {key!r}")
+        if key.upper() in _DANGEROUS_ENV_KEYS or key.upper().startswith(("DYLD_", "LD_")):
+            raise ValueError(f"Environment variable {key!r} can alter child-process runtime loading and is not permitted")
         if not isinstance(value, str) or "\x00" in value:
             raise ValueError(f"Invalid environment variable value for {key!r}")
 
