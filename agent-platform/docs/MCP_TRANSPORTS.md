@@ -34,7 +34,7 @@ headers, dynamic DNS/IP pinning and UI-managed host grants are not implemented.
 Use the connection as an async context manager. Leaving the context closes the
 SDK client and stdio child process. Reconnect by creating a fresh connection.
 Tool/resource/template/prompt listing follows next_cursor until complete, with
-page limits and repeated-cursor detection. Each list/call operation has a deadline.
+page limits and repeated-cursor detection. Each list/call operation has a deadline. A paginated discovery operation shares one end-to-end deadline across every page, so a slow server cannot multiply the configured timeout by the page limit.
 A timeout cancels the local request coroutine, but a remote server may already
 have completed a write; never retry an ambiguous write automatically.
 
