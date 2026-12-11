@@ -75,3 +75,17 @@ def test_catalog_rejects_cyclic_schema_without_recursion() -> None:
     cache = CatalogCache()
     with pytest.raises(ValueError, match="cyclic"):
         cache.update("server", [{"name": "cycle", "inputSchema": schema}])
+
+def test_catalog_accepts_shared_schema_subtrees() -> None:
+    shared: dict[str, Any] = {"type": "string"}
+    schema = {
+        "type": "object",
+        "properties": {"first": shared, "second": shared},
+        "additionalProperties": False,
+    }
+    snapshot = CatalogCache().update(
+        "server", [{"name": "shared", "inputSchema": schema}]
+    )
+    assert snapshot.tools[0]["inputSchema"]["properties"]["first"] == shared
+    assert snapshot.tools[0]["inputSchema"]["properties"]["second"] == shared
+
