@@ -25,13 +25,17 @@ class CatalogCache:
     """One in-memory snapshot per server; changed metadata replaces it atomically."""
 
     def __init__(self, *, max_tools: int = 512, max_catalog_bytes: int = 4_000_000,
-                 max_tool_bytes: int = 256_000, max_description_chars: int = 16_000) -> None:
-        if min(max_tools, max_catalog_bytes, max_tool_bytes, max_description_chars) < 1:
+                 max_tool_bytes: int = 256_000, max_description_chars: int = 16_000,
+                 max_schema_depth: int = 32, max_schema_nodes: int = 10_000) -> None:
+        if min(max_tools, max_catalog_bytes, max_tool_bytes, max_description_chars,
+               max_schema_depth, max_schema_nodes) < 1:
             raise ValueError("Catalog limits must be positive")
         self.max_tools = max_tools
         self.max_catalog_bytes = max_catalog_bytes
         self.max_tool_bytes = max_tool_bytes
         self.max_description_chars = max_description_chars
+        self.max_schema_depth = max_schema_depth
+        self.max_schema_nodes = max_schema_nodes
         self._snapshots: dict[str, CatalogSnapshot] = {}
 
     @staticmethod
@@ -46,6 +50,26 @@ class CatalogCache:
             Draft202012Validator.check_schema(schema)
         except SchemaError as exc:
             raise ValueError(f"Tool {name!r} has an invalid JSON Schema: {exc.message}") from exc
+
+    def _check_schema_complexity(self, name: str, schema: dict[str, Any]) -> None:
+        """Bound traversal work before invoking the JSON Schema validator."""
+        stack: list[tuple[Any, int]] = [(schema, 1)]
+        seen: set[int] = set()
+        nodes = 0
+        while stack:
+            value, depth = stack.pop()
+            nodes += 1
+            if nodes > self.max_schema_nodes:
+                raise ValueError(f"Tool {name!r} schema exceeds the node limit")
+            if depth > self.max_schema_depth:
+                raise ValueError(f"Tool {name!r} schema exceeds the depth limit")
+            if isinstance(value, (dict, list)):
+                identity = id(value)
+                if identity in seen:
+                    raise ValueError(f"Tool {name!r} schema contains a cyclic structure")
+                seen.add(identity)
+                children = value.values() if isinstance(value, dict) else value
+                stack.extend((child, depth + 1) for child in children)
 
     def update(self, server_id: str, tools: list[dict[str, Any]]) -> CatalogSnapshot:
         if not server_id or len(server_id) > 200:
@@ -73,6 +97,7 @@ class CatalogCache:
             total_bytes += len(encoded)
             if total_bytes > self.max_catalog_bytes:
                 raise ValueError("MCP catalog exceeds the configured metadata limit")
+            self._check_schema_complexity(name, schema)
             self._validate_schema(name, schema)
             names.add(name)
             normalized.append(copy.deepcopy(tool))
