@@ -4,6 +4,7 @@ from __future__ import annotations
 import hashlib
 import os
 import sqlite3
+import stat
 import time
 from contextlib import closing
 from pathlib import Path
@@ -15,6 +16,7 @@ class SQLiteApprovalStore:
     def __init__(self, database_path: str) -> None:
         self.path = Path(database_path).expanduser()
         self.path.parent.mkdir(parents=True, exist_ok=True)
+        self._prepare_database_file()
         with closing(self._connect()) as connection:
             connection.execute(
                 """CREATE TABLE IF NOT EXISTS mcp_approvals (
@@ -28,6 +30,28 @@ class SQLiteApprovalStore:
                 "ON mcp_approvals(expires_at)"
             )
         os.chmod(self.path, 0o600)
+
+    def _prepare_database_file(self) -> None:
+        """Create/open only a regular, non-symlink database file.
+
+        O_NOFOLLOW prevents a pre-existing final-component symlink from redirecting
+        SQLite to an unrelated file. The descriptor is closed before SQLite opens it;
+        callers must still keep the containing directory private to the application
+        user to prevent same-user path replacement races.
+        """
+        flags = os.O_RDWR | os.O_NOFOLLOW
+        try:
+            descriptor = os.open(self.path, flags)
+        except FileNotFoundError:
+            descriptor = os.open(
+                self.path, flags | os.O_CREAT | os.O_EXCL, 0o600
+            )
+        try:
+            if not stat.S_ISREG(os.fstat(descriptor).st_mode):
+                raise ValueError("Approval database path must be a regular file")
+            os.fchmod(descriptor, 0o600)
+        finally:
+            os.close(descriptor)
 
     def _connect(self) -> sqlite3.Connection:
         connection = sqlite3.connect(self.path, timeout=10, isolation_level=None)
