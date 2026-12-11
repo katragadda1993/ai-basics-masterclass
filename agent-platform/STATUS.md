@@ -279,3 +279,15 @@ Run the MCP acceptance suite in a checked-out environment, then integrate the ex
 - Alternatives considered: (1) leave boundary semantics implicit in SQL comparison — rejected because an off-by-one regression could silently extend approval validity; (2) assert exact expiry and digest-mismatch burn — selected as two focused, deterministic invariants; (3) add a new expiry-state migration — unnecessary because existing schema already records expiry timestamps.
 - Remaining risks: the full MCP acceptance suite and actual runtime remain unverified. The digest-mismatch burn is intentionally fail-closed and can deny recovery from a caller mistake; a fresh approval is required.
 - No credentials, external MCP servers, or external side effects were used. No hosted CI configuration was changed. No production-readiness claim.
+
+
+## Quality-gate record — 2026-12-12 (approval ledger input validation)
+
+- Repository inspected: SQLite approval-store methods are public persistence boundaries. Although the MCP host supplies a fixed positive pending-ticket limit and finite timestamps, direct callers could pass a boolean/non-integer/non-positive limit or NaN/infinite timestamps. SQLite accepts floating-point NaN/Infinity in ways that make expiry ordering and enforcement difficult to reason about.
+- Implementation committed: `SQLiteApprovalStore.issue` now rejects empty ticket/digest values, non-positive or non-integer limits (including bool), and non-finite expiry timestamps. `consume` rejects empty identifiers/digests and non-finite current timestamps before opening a transaction.
+- Regression tests committed: invalid limits (0, -1, True, fractional) leave the ledger empty; NaN and positive/negative infinity are rejected for issue and consume.
+- Commits: `c5be4f83512a4de48f49e66df78b7a2eef0380af` (implementation), `fc1dfa09f63570e444204ffb0836df10b3bf4b96` (tests).
+- Verification: GitHub accepted both file updates. Runtime pytest, Ruff, mypy, security scans and application smoke test were not run because this execution has repository connector access but no checked-out runtime. No test-pass claim is made.
+- Benchmark impact: not measured; this hardens the persistence boundary and does not claim token, latency or task-success gains.
+- Alternatives reviewed: (1) trust the host's current caller validation — rejected because the store is independently callable; (2) validate at the SQLite store boundary — selected, preserving schema/API and failing before transaction; (3) add SQL CHECK constraints and migration — deferred because API validation closes the immediate invalid-input path without migration, while database constraints may be appropriate for future schema versioning.
+- Residual risks: the ledger is local single-user state and does not implement tenant policy versions; timestamps still rely on wall-clock time across processes. OS directory ownership and platform-specific file protections remain operator responsibilities. No external MCP server or credentials were used; no hosted CI changes; no production-readiness claim.
