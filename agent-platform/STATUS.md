@@ -198,3 +198,16 @@ The change protects against a configured database filename that already resolves
 1. Permit all syntactically valid names: rejected because loader/runtime variables can alter child execution before MCP initialization.
 2. Deny all environment entries: safest but prevents legitimate server authentication and configuration.
 3. Deny runtime-loading and interpreter-startup controls while retaining application credential references (selected): a targeted defense-in-depth improvement; the OS sandbox and least-privilege environment remain required.
+
+
+## Quality-gate record — 2026-12-11 (SDK direct-call environment boundary)
+
+- Repository inspection found that the declarative MCP registry rejected dangerous runtime environment keys, but the lower-level SDK adapter accepted a directly constructed `MCPServerConfig`. That allowed callers bypassing the registry to pass variables such as `LD_PRELOAD`, `PYTHONPATH` or `NODE_OPTIONS` into a stdio child process.
+- Change committed: the SDK adapter now independently rejects the same runtime-loader/interpreter/shell-startup variables and all `LD_*`/`DYLD_*` keys. The guard executes during connection configuration, before process launch.
+- Regression tests committed: 14 direct-adapter negative cases, including dynamic-loader, interpreter, shell and environment-conversion keys. Existing safe application-variable test remains.
+- Commits: `55e4725a2943472f56fc5e58a89a4b32fcf8d6c4` (implementation), `b302337a04ed13cff5024d3cc36a0d2afa94672f` (tests), `5cf39ddab5d09c46e9883f0f0a521b6e0a9da685` (transport docs).
+- Quality gates: source and test diffs inspected through repository reads; pytest, Ruff, mypy, dependency/secret scans and runtime smoke test not run because this session has repository connector access but no checked-out execution environment.
+- Benchmark impact: not measured. This closes a defense-in-depth bypass; no throughput or token reduction is claimed.
+- Residual risk: environment allowlisting is not process sandboxing. A permitted executable can still access resources available to the application account. Use a separate OS identity/container, filesystem/network restrictions and explicit secret injection before connecting untrusted servers.
+- Alternatives: registry-only validation (rejected because direct SDK callers bypass it); duplicate validation at the process boundary (selected, minimal and fail-closed); a single typed constructor that makes direct construction impossible (not practical for the current public adapter API).
+- No credentials or external MCP servers used; no hosted CI configuration changed.
