@@ -91,13 +91,13 @@ class CatalogCache:
             description = tool.get("description", "")
             if not isinstance(description, str) or len(description) > self.max_description_chars:
                 raise ValueError(f"Tool {name!r} has an invalid or oversized description")
+            self._check_schema_complexity(name, schema)
             encoded = self._canonical(tool)
             if len(encoded) > self.max_tool_bytes:
                 raise ValueError(f"Tool {name!r} exceeds the per-tool metadata limit")
             total_bytes += len(encoded)
             if total_bytes > self.max_catalog_bytes:
                 raise ValueError("MCP catalog exceeds the configured metadata limit")
-            self._check_schema_complexity(name, schema)
             self._validate_schema(name, schema)
             names.add(name)
             normalized.append(copy.deepcopy(tool))
