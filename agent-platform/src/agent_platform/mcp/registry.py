@@ -18,6 +18,17 @@ from urllib.parse import urlparse
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
+# These variables can change code loading, executable resolution, or shell startup
+# for a child process. MCP profiles may pass application credentials, but must
+# not be able to silently replace the runtime or its trust roots.
+_DANGEROUS_ENV_KEYS = frozenset({
+    "BASH_ENV", "ENV", "GCONV_PATH", "IFS", "LD_PRELOAD",
+    "LD_LIBRARY_PATH", "LD_AUDIT", "NODE_OPTIONS", "NODE_PATH",
+    "PERL5OPT", "PERL5LIB", "PYTHONHOME", "PYTHONPATH", "RUBYOPT",
+    "RUBYLIB", "SHELLOPTS", "CDPATH",
+})
+
+
 class MCPServerConfig(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
@@ -36,6 +47,8 @@ class MCPServerConfig(BaseModel):
         for key, ref in value.items():
             if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", key) or not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", ref):
                 raise ValueError("Environment entries must map valid names to environment-variable references")
+            if key.upper() in _DANGEROUS_ENV_KEYS or key.upper().startswith(("DYLD_", "LD_")):
+                raise ValueError(f"Environment variable {key!r} can alter child-process runtime loading and is not permitted")
         return value
 
     @field_validator("args")
