@@ -24,7 +24,14 @@ class CatalogSnapshot:
 class CatalogCache:
     """One in-memory snapshot per server; changed metadata replaces it atomically."""
 
-    def __init__(self) -> None:
+    def __init__(self, *, max_tools: int = 512, max_catalog_bytes: int = 4_000_000,
+                 max_tool_bytes: int = 256_000, max_description_chars: int = 16_000) -> None:
+        if min(max_tools, max_catalog_bytes, max_tool_bytes, max_description_chars) < 1:
+            raise ValueError("Catalog limits must be positive")
+        self.max_tools = max_tools
+        self.max_catalog_bytes = max_catalog_bytes
+        self.max_tool_bytes = max_tool_bytes
+        self.max_description_chars = max_description_chars
         self._snapshots: dict[str, CatalogSnapshot] = {}
 
     @staticmethod
@@ -43,8 +50,11 @@ class CatalogCache:
     def update(self, server_id: str, tools: list[dict[str, Any]]) -> CatalogSnapshot:
         if not server_id or len(server_id) > 200:
             raise ValueError("Invalid MCP server identity")
+        if len(tools) > self.max_tools:
+            raise ValueError(f"MCP catalog exceeds the {self.max_tools}-tool limit")
         names: set[str] = set()
         normalized: list[dict[str, Any]] = []
+        total_bytes = 0
         for tool in tools:
             if not isinstance(tool, dict):
                 raise ValueError("Each MCP tool definition must be an object")
@@ -54,8 +64,16 @@ class CatalogCache:
                 raise ValueError("MCP tool names must be unique, non-empty strings")
             if not isinstance(schema, dict):
                 raise ValueError(f"Tool {name!r} has no valid inputSchema")
+            description = tool.get("description", "")
+            if not isinstance(description, str) or len(description) > self.max_description_chars:
+                raise ValueError(f"Tool {name!r} has an invalid or oversized description")
+            encoded = self._canonical(tool)
+            if len(encoded) > self.max_tool_bytes:
+                raise ValueError(f"Tool {name!r} exceeds the per-tool metadata limit")
+            total_bytes += len(encoded)
+            if total_bytes > self.max_catalog_bytes:
+                raise ValueError("MCP catalog exceeds the configured metadata limit")
             self._validate_schema(name, schema)
-            self._canonical(tool)
             names.add(name)
             normalized.append(copy.deepcopy(tool))
         normalized.sort(key=lambda item: item["name"])
