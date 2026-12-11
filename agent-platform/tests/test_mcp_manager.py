@@ -78,3 +78,54 @@ async def test_concurrent_start_creates_one_connection(manager):
     assert len(manager._connections) == 1
     await manager.close()
     assert manager.status()[0].state == "stopped"
+
+
+
+@pytest.mark.asyncio
+async def test_startup_timeout_closes_partial_connection(manager):
+    instances = []
+
+    class SlowConnection(FakeConnection):
+        def __init__(self, config, **kwargs):
+            super().__init__(config, **kwargs)
+            instances.append(self)
+
+        async def list_tools(self):
+            await asyncio.sleep(1)
+            return []
+
+    manager.connection_factory = SlowConnection
+    manager.startup_timeout = 0.01
+    with pytest.raises(TimeoutError):
+        await manager.start("local")
+    assert instances and instances[0].closed
+    assert manager.status()[0].state == "error"
+    assert manager.status()[0].error == "TimeoutError"
+
+
+@pytest.mark.asyncio
+async def test_failed_discovery_cancels_sibling_and_closes(manager):
+    sibling_cancelled = asyncio.Event()
+    instances = []
+
+    class FailingConnection(FakeConnection):
+        def __init__(self, config, **kwargs):
+            super().__init__(config, **kwargs)
+            instances.append(self)
+
+        async def list_tools(self):
+            raise ValueError("untrusted server error")
+
+        async def list_resources(self):
+            try:
+                await asyncio.sleep(10)
+            except asyncio.CancelledError:
+                sibling_cancelled.set()
+                raise
+
+    manager.connection_factory = FailingConnection
+    with pytest.raises(ExceptionGroup):
+        await manager.start("local")
+    assert sibling_cancelled.is_set()
+    assert instances[0].closed
+    assert manager.status()[0].error == "ExceptionGroup"
