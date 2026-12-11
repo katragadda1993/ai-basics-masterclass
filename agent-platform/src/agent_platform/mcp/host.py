@@ -94,8 +94,18 @@ class MCPHost:
         transport: MCPTransport,
         approval_id: str | None = None,
     ) -> Invocation:
-        request = ToolRequest(server_id, tool_name, arguments)
-        self._catalog.validate_arguments(server_id, tool_name, arguments)
+        # Snapshot caller-controlled input before validation, approval hashing, or
+        # any await. This prevents mutation between approval and dispatch.
+        if not isinstance(arguments, dict):
+            raise ValueError("MCP tool arguments must be an object")
+        try:
+            stable_arguments = json.loads(
+                json.dumps(arguments, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
+            )
+        except (TypeError, ValueError) as exc:
+            raise ValueError("MCP tool arguments must contain only JSON values") from exc
+        request = ToolRequest(server_id, tool_name, stable_arguments)
+        self._catalog.validate_arguments(server_id, tool_name, stable_arguments)
         policy = evaluate(request, grant)
         if policy.decision is Decision.DENY:
             return Invocation(Decision.DENY, reason=policy.reason)
@@ -116,7 +126,7 @@ class MCPHost:
                 )
 
         # No automatic retry: a timeout may happen after a remote write committed.
-        raw = await transport.call_tool(tool_name, arguments)
+        raw = await transport.call_tool(tool_name, stable_arguments)
         try:
             encoded = json.dumps(
                 raw, ensure_ascii=False, allow_nan=False, separators=(",", ":")
