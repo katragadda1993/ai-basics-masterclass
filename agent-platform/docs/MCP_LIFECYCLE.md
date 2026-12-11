@@ -9,9 +9,11 @@ contain counts and state only, never secret values or raw exception messages.
 
 `start()` connects using the official SDK adapter and discovers tools,
 resources and prompts. `stop()` closes the session. `close()` attempts to
-close every tracked session and reports aggregate shutdown failure. A failed
-start records only the exception class in status and closes a partially
-opened session. Reconnect is an explicit stop/start (a new SDK client); no
+close every tracked session and reports aggregate shutdown failure. Startup is bounded by `startup_timeout` (30 seconds by default; configure a
+positive value when constructing the manager). A timeout records `TimeoutError`
+and closes a partially opened session. Capability discovery uses an
+`asyncio.TaskGroup`: if one discovery request fails, sibling requests are
+cancelled before the session is closed. Status records only the exception class. Reconnect is an explicit stop/start (a new SDK client); no
 automatic retry is performed.
 
 This lifecycle layer does not grant tools. Every invocation must still pass
