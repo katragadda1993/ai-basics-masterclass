@@ -37,3 +37,18 @@ status = await manager.start("review-tools")
 
 Do not populate `allowed_commands` or `allowed_http_hosts` from registry
 input. They are operator policy, not model- or server-controlled settings.
+
+
+## Invocation deadlines and cancellation
+
+The MCP host applies a configurable per-tool invocation deadline (default: 60
+seconds) around transport dispatch. A timeout cancels the in-flight coroutine
+and propagates as `TimeoutError`; caller cancellation is propagated unchanged.
+The host does not retry. In particular, if a remote write times out, the remote
+server may already have committed it. Inspect remote state and obtain a fresh
+approval before any retry. A client-side cancellation is not proof that a
+remote server stopped processing.
+
+Configure the host with `MCPHost(catalog, invocation_timeout=30.0)`. The value
+must be positive. This deadline bounds the local await, not the remote server's
+durability or rollback behavior.
