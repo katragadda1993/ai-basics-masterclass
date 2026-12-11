@@ -125,3 +125,22 @@ The change protects against a configured database filename that already resolves
 - Benchmark impact: none; documentation-only change.
 - Remaining risk: Docker access is a powerful host capability and requires a trusted operator; the environment reference is not an OS keychain. The current registry/API/UI still does not start or connect the profile.
 - No hosted CI configuration changed; no production-readiness claim.
+
+
+
+## Quality-gate record — 2026-12-11 (stdio lifecycle regression coverage)
+
+- Inspected the existing official-SDK adapter and credential-free stdio fixture.
+- Added a reconnect regression: open the local fixture, invoke a deterministic tool, close the context, then create a fresh connection and invoke it again. This tests the documented reconnect contract rather than attempting to reuse a closed SDK session.
+- Existing deadline regression remains in the same test module and asserts that a deliberately slow fixture tool raises `TimeoutError` at the configured client deadline.
+- Commit: `23773b0f55c6dff4d6daf27cba90009e73214a38`.
+- Verification: GitHub API confirmed the file update and commit. Tests were not executed because this session has repository connector access but no checked-out Python runtime. No pass result is claimed.
+- Benchmark impact: none measured; this is lifecycle regression coverage, not a performance result.
+- Remaining risks: client-side timeout does not guarantee remote execution stopped; the fixture's sleep may continue until the child process is shut down. Reconnect is a new process/session, not transparent in-place session recovery. The complete two-server acceptance suite, OAuth, live GitHub discovery, cancellation propagation and catalog invalidation against server notifications remain unverified/planned.
+- No credentials accessed, no external side effects, and no hosted CI changes.
+
+### Alternatives reviewed
+
+1. Reuse a closed SDK client: rejected because transport/session state is no longer valid.
+2. Recreate a fresh connection per reconnect (tested contract): selected; makes initialization and capability discovery explicit.
+3. Add an always-on supervisor with exponential restart: deferred until lifecycle manager and durable task semantics exist; premature supervision could duplicate ambiguous writes.
