@@ -229,3 +229,25 @@ The change protects against a configured database filename that already resolves
 1. Rely on operating-system exec limits and surface subprocess errors: minimal code but inconsistent failure behavior and no product-level bound.
 2. Bound count, each value and aggregate bytes at the SDK boundary (selected): predictable resource ceiling even when callers bypass the registry.
 3. Replace arbitrary environment maps with named secret handles only: stronger secret management direction, but requires a vault/keychain resolver and UI lifecycle not yet implemented; pursue separately rather than conflating it with size validation.
+
+
+## Quality-gate record — 2026-12-12 (UTF-8 environment byte accounting)
+
+- Repository inspection found a boundary mismatch in the MCP stdio environment validator: the 16 KiB per-value budget was checked using Unicode character count, while the aggregate budget used UTF-8 bytes. A value containing multibyte characters could therefore exceed the documented byte budget.
+- Implementation committed: compute UTF-8 encoded byte length once and enforce the per-value limit against that value.
+- Regression tests committed: reject a three-byte UTF-8 value exceeding 16 KiB, and accept a multibyte value below the limit.
+- GitHub commits: `befaca716f59813c218af1b9c2c6870868b3da51` (implementation), `0fb3fd0d9328c589c6ffbea6b1905946544751d1` (tests).
+- Runtime pytest, Ruff, mypy, security scan and smoke test: not run; this session has repository connector access but no checked-out Python runtime.
+- Benchmark impact: not measured. The change closes a resource-limit bypass; it is not evidence of improved task success or token efficiency.
+- Residual risk: aggregate accounting is a byte budget over key plus value content, not the exact serialized environment block size imposed by every operating system. OS-specific process limits still apply.
+- No MCP server was launched and no credentials were accessed.
+
+### Design alternatives
+
+1. Character-count limits: rejected because Unicode makes character count diverge from encoded process-environment size.
+2. UTF-8 byte limits at the adapter boundary: selected; deterministic and aligned with the existing aggregate accounting.
+3. Platform-specific native environment-block estimation: deferred until supported OS targets and their actual process APIs are defined.
+
+### Next milestone
+
+Run the MCP acceptance suite in a checked-out environment, then integrate the existing SDK adapter with the server registry and durable audit/approval layer. Do not claim live GitHub MCP integration until an actual server is configured and exercised.
