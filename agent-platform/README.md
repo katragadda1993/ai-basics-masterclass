@@ -11,7 +11,7 @@ A standalone, local-first agentic software product, separate from the AI learnin
 - SQLite persistence for successful and failed tasks; history via `GET /v1/tasks` and `GET /v1/tasks/{task_id}`.
 - Loopback-only Ollama URL validation, redirects disabled, environment proxy use disabled and bounded HTTP timeouts.
 - Local-only privacy mode by default; no cloud provider or fallback.
-- Official MCP Python SDK 2.x transport adapter with stdio and Streamable HTTP support, bounded pagination, operation deadlines, command/workspace/host allowlists. It is not yet wired into the web settings UI or server registry.
+- Official MCP Python SDK 2.x transport adapter with stdio and Streamable HTTP support, bounded pagination, one end-to-end deadline per discovery operation, command/workspace/host allowlists. It is not yet wired into the web settings UI or server registry.
 - Opaque, argument-bound, single-use approval tickets; optional SQLite ledger supports restart-safe, cross-process atomic consumption.
 - MCP configuration page at `/mcp` for stdio/Streamable HTTP profiles, environment-variable references and inert tool allowlist metadata. It does not connect servers or grant permissions.
 
