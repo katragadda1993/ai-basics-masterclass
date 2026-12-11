@@ -140,3 +140,53 @@ def test_store_rejects_non_finite_expiry_and_consume_time(tmp_path: Any) -> None
     for invalid_now in (float("nan"), float("inf"), float("-inf")):
         with pytest.raises(ValueError, match="finite timestamp"):
             store.consume("ticket", "digest", invalid_now)
+
+@pytest.mark.asyncio
+async def test_catalog_change_during_approval_consumption_blocks_dispatch() -> None:
+    catalog = CatalogCache()
+    original = {
+        "name": "write_item",
+        "inputSchema": {
+            "type": "object",
+            "properties": {"value": {"type": "string"}},
+            "required": ["value"],
+            "additionalProperties": False,
+        },
+    }
+    catalog.update("local", [original])
+
+    class RefreshingApprovalStore:
+        def issue(self, ticket: str, digest: str, expires_at: float, *, limit: int) -> bool:
+            return True
+
+        def consume(self, ticket: str, digest: str, now: float) -> bool:
+            # Simulate a concurrent capability refresh while the host awaits
+            # durable approval consumption.
+            catalog.update("local", [{
+                "name": "write_item",
+                "inputSchema": {
+                    "type": "object",
+                    "properties": {"value": {"type": "string"}, "admin": {"type": "boolean"}},
+                    "required": ["value", "admin"],
+                    "additionalProperties": False,
+                },
+            }])
+            return True
+
+    host = MCPHost(catalog, approval_store=RefreshingApprovalStore())
+    transport = Transport()
+    grant = ToolGrant("local", "write_item", ToolRisk.WRITE, allow_write=True)
+    pending = await host.invoke(
+        server_id="local", tool_name="write_item", arguments={"value": "safe"},
+        grant=grant, transport=transport,
+    )
+    assert pending.approval_id
+
+    result = await host.invoke(
+        server_id="local", tool_name="write_item", arguments={"value": "safe"},
+        grant=grant, transport=transport, approval_id=pending.approval_id,
+    )
+    assert result.decision is Decision.REQUIRE_APPROVAL
+    assert "catalog changed" in result.reason
+    assert transport.calls == 0
+
