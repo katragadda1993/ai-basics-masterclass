@@ -176,3 +176,8 @@ Start the backend and open `http://127.0.0.1:8000/mcp`. The page calls the loopb
 Untrusted server catalogs are bounded before caching. Defaults are 512 tools per server, 4 MB aggregate canonical metadata, 256 KB per tool, 16,000 description characters, 32 schema nesting levels and 10,000 schema nodes. The schema depth/node preflight is iterative and runs before canonicalization and JSON Schema validation. Rejected updates leave the last valid snapshot unchanged. These are defensive input budgets, not a substitute for fuzzing or process-level resource isolation.
 
 The focused regression suite is `pytest tests/test_mcp_catalog_limits.py -v`; it is committed but has not been executed in the connector-only environment for this change.
+
+
+## MCP invocation argument integrity
+
+Before validation, policy evaluation and approval, the host snapshots caller arguments through strict JSON serialization. The same stable snapshot is used for approval binding and transport dispatch. This prevents a concurrent caller from changing nested arguments while the approval await is in progress. Non-JSON values and non-finite numbers are rejected before any tool call. This does not provide remote idempotency: after an ambiguous timeout, inspect remote state and request fresh approval rather than replaying a write.
