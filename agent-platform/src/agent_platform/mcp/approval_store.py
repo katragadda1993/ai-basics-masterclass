@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hashlib
+import math
 import os
 import sqlite3
 import stat
@@ -64,6 +65,14 @@ class SQLiteApprovalStore:
 
     def issue(self, ticket: str, digest: str, expires_at: float, *, limit: int) -> bool:
         """Persist a ticket, cleaning expired rows and enforcing a hard pending limit."""
+        if not isinstance(ticket, str) or not ticket:
+            raise ValueError("Approval ticket must be a non-empty string")
+        if not isinstance(digest, str) or not digest:
+            raise ValueError("Approval digest must be a non-empty string")
+        if isinstance(limit, bool) or not isinstance(limit, int) or limit < 1:
+            raise ValueError("Approval pending limit must be a positive integer")
+        if not isinstance(expires_at, (int, float)) or not math.isfinite(expires_at):
+            raise ValueError("Approval expiry must be a finite timestamp")
         with closing(self._connect()) as connection:
             connection.execute("BEGIN IMMEDIATE")
             connection.execute("DELETE FROM mcp_approvals WHERE expires_at <= ?", (time.time(),))
@@ -80,6 +89,12 @@ class SQLiteApprovalStore:
 
     def consume(self, ticket: str, digest: str, now: float) -> bool:
         """Atomically consume one live ticket and opportunistically prune expired tickets."""
+        if not isinstance(ticket, str) or not ticket:
+            raise ValueError("Approval ticket must be a non-empty string")
+        if not isinstance(digest, str) or not digest:
+            raise ValueError("Approval digest must be a non-empty string")
+        if not isinstance(now, (int, float)) or not math.isfinite(now):
+            raise ValueError("Current time must be a finite timestamp")
         with closing(self._connect()) as connection:
             connection.execute("BEGIN IMMEDIATE")
             row = connection.execute(
