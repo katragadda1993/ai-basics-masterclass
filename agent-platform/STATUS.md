@@ -291,3 +291,21 @@ Run the MCP acceptance suite in a checked-out environment, then integrate the ex
 - Benchmark impact: not measured; this hardens the persistence boundary and does not claim token, latency or task-success gains.
 - Alternatives reviewed: (1) trust the host's current caller validation — rejected because the store is independently callable; (2) validate at the SQLite store boundary — selected, preserving schema/API and failing before transaction; (3) add SQL CHECK constraints and migration — deferred because API validation closes the immediate invalid-input path without migration, while database constraints may be appropriate for future schema versioning.
 - Residual risks: the ledger is local single-user state and does not implement tenant policy versions; timestamps still rely on wall-clock time across processes. OS directory ownership and platform-specific file protections remain operator responsibilities. No external MCP server or credentials were used; no hosted CI changes; no production-readiness claim.
+
+## Quality-gate record — 2026-12-12 (approval/catalog refresh race)
+
+- Repository inspected: `MCPHost.invoke` bound approval to the catalog fingerprint captured before awaiting approval consumption, but did not re-check that fingerprint afterwards. A concurrent catalog refresh during a slow durable-store operation could therefore leave a stale approval eligible for dispatch.
+- Change committed: after consuming an approval, the host re-reads the catalog, rejects dispatch if the snapshot is missing or its fingerprint changed, and validates the stable argument snapshot again against the current schema.
+- Regression test committed: a deterministic fake approval store changes the catalog during `consume`; the host must return `REQUIRE_APPROVAL` and the transport must receive zero calls.
+- Commits: `777fd56cd70a19c0ddab43e5b0a5df00639b83fe` (implementation), `d671a3af4a79c0e1f1620e1b88be46e99790f5f2` (regression test).
+- Runtime pytest, lint, type checks, security scan and smoke test: not run; this run has repository connector access but no checked-out Python runtime.
+- Benchmark impact: not measured. This is a fail-closed race-condition fix; no throughput or token-efficiency improvement is claimed.
+- Residual risk: the re-check narrows the approval-await race but does not make catalog refresh and transport dispatch one atomic operation. A refresh can still occur after the final re-check; a future lifecycle manager should serialize per-server catalog mutation and dispatch or use a generation lease held through dispatch. Remote timeout ambiguity still forbids automatic replay.
+- No external MCP server or account credentials used; no hosted CI configuration changed.
+
+### Alternatives reviewed
+
+1. Ignore refreshes after approval issuance: rejected because the tool's capability definition can change before dispatch.
+2. Re-check fingerprint and schema immediately after approval consumption (selected as the smallest safe incremental fix).
+3. Add a per-server read/write lock held from final validation through dispatch: stronger atomicity, but requires lifecycle-wide lock ownership and cancellation-safe lock semantics; defer until the registry and live connection manager are integrated.
+
