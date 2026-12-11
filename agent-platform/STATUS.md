@@ -159,3 +159,14 @@ A follow-up review found that comparing only the Origin hostname with Host still
 - Verification: source and test commits accepted by GitHub. Runtime pytest, Ruff, mypy, API smoke tests and MCP subprocess integration were not executed in this environment. Benchmark impact is unmeasured.
 - Alternatives considered: discard the handle on close error (unsafe because cleanup becomes unretryable); mark stopped regardless (false lifecycle state); retain handle and expose a sanitized error until explicit retry (selected).
 - Failure analysis: repeated close attempts may themselves fail; no automatic retry is performed because transport shutdown semantics are implementation-specific. Process restart still loses in-memory handles; durable process supervision is a separate milestone.
+
+## MCP SDK shutdown retry regression (2026-12-11)
+
+- A deeper review of the SDK adapter found that MCPConnection.__aexit__() cleared its underlying SDK Client reference before awaiting transport shutdown. The manager retained its wrapper, but a failed SDK close still discarded the only retry handle.
+- Changed shutdown ordering: retain _client until Client.__aexit__() completes successfully; clear it only after success.
+- Added a regression test with a fake SDK client whose first shutdown raises and second succeeds. It asserts the exact client remains reachable after the first failure and is cleared after successful retry.
+- Commits: implementation 135bbd5de3b7d6ed1a032f8e71168c17250c1f5a; regression 9add56d472f7b36c172e8e7dd7c4d3f723bb9e90.
+- Verification: both GitHub file updates accepted. Runtime pytest, Ruff, mypy, SDK subprocess smoke test and full MCP acceptance suite were not executed in this run. Benchmark impact unmeasured.
+- Alternatives: discard client on attempted close (rejected; unrecoverable transport cleanup); mark wrapper stopped despite failure (rejected; false state); retain the underlying SDK client until successful close (selected).
+- Failure boundary: repeated close can still fail and requires operator intervention; no automatic retries. A process crash still loses in-memory transports. This patch does not wire the manager into API/UI or establish remote GitHub connectivity.
+- Next: execute focused SDK and manager tests in a real checkout, then add lifecycle API actions with explicit server allowlists, independent tool grants and audit records.
