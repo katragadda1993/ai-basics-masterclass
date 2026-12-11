@@ -128,10 +128,19 @@ class MCPManager:
         lock = await self._lock_for(name)
         async with lock:
             key = name.casefold()
-            connection = self._connections.pop(key, None)
+            connection = self._connections.get(key)
             current = self._status.get(key, ServerStatus(name, "stopped"))
             if connection is not None:
-                await connection.__aexit__(None, None, None)
+                try:
+                    await connection.__aexit__(None, None, None)
+                except BaseException as exc:
+                    # Retain the handle so close()/stop() can retry cleanup.
+                    # Never report "stopped" when transport shutdown failed.
+                    self._status[key] = ServerStatus(
+                        current.name, "error", error=type(exc).__name__
+                    )
+                    raise
+                self._connections.pop(key, None)
             stopped = ServerStatus(current.name, "stopped")
             self._status[key] = stopped
             return stopped
