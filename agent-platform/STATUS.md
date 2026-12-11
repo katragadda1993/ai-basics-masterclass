@@ -79,3 +79,19 @@ The change protects against a configured database filename that already resolves
 2. Active-ancestry iterative DFS (selected): accurately detects cycles, preserves stack safety, and has bounded traversal.
 3. Deep-copy/canonicalize first: still risks recursion or CPU costs and adds memory pressure; not selected.
 
+## Quality-gate record — 2026-12-11 (catalog determinism and isolation)
+
+- Added regression tests proving tool-order-independent catalog fingerprints and stable name ordering.
+- Added task-scoped selection test proving callers receive defensive copies and cannot mutate cached schemas.
+- Added per-server invalidation test proving invalidating one connection leaves other server catalogs intact.
+- Commit: `715268f86cbd22231a75a4c78319531ef5103e71`.
+- Runtime pytest, lint, type checks, security scan and smoke test: not run; this session has repository connector access only.
+- Benchmark impact: not measured. These tests lock down deterministic cache behavior and prevent cross-server invalidation regressions; no token or latency savings are claimed.
+- Residual risk: cache is process-local and is not yet bound to live MCP server lifecycle notifications. The UI registry remains configuration-only.
+- No credentials or external MCP servers used; no hosted CI configuration changed.
+
+### Alternatives reviewed
+
+1. Inject every connected tool schema into every model request: simple but wastes context and increases exposure to untrusted metadata.
+2. Select explicit task-scoped tool names from a per-server deterministic cache (current direction): lower context overhead and clearer audit scope.
+3. Build a semantic retrieval/ranking layer over all tool descriptions: potentially convenient, but adds prompt-injection and ranking failure modes before the basic lifecycle is integrated. Defer until benchmark data supports it.
