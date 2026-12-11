@@ -169,3 +169,12 @@ environment.
 ## MCP settings page (new; runtime verification pending)
 
 Start the backend and open `http://127.0.0.1:8000/mcp`. The page calls the loopback-only configuration API to add, list and remove declarative profiles. Its enabled flag and allowed-tool list are metadata only: the page cannot start processes, connect to endpoints, resolve secrets or create effective tool grants. The form accepts environment-variable references, never credential values. See [docs/MCP_SETTINGS_UI.md](docs/MCP_SETTINGS_UI.md). No live MCP connection is implied.
+
+
+## MCP invocation deadline
+
+The host now bounds each tool dispatch with `invocation_timeout` (default 60
+seconds). Caller cancellation is propagated; a timeout cancels the local
+transport coroutine. No automatic retry occurs. A timed-out remote write may
+already have committed, so inspect remote state and request fresh approval
+before retrying. See [MCP lifecycle](docs/MCP_LIFECYCLE.md).
