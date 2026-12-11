@@ -118,3 +118,25 @@ def test_digest_mismatch_burns_ticket_and_cannot_be_replayed(tmp_path: Any) -> N
 
     assert not store.consume("bound-ticket", "different-request-digest", 20.0)
     assert not store.consume("bound-ticket", "approved-request-digest", 20.0)
+
+ 
+ 
+def test_issue_rejects_invalid_pending_limit_before_database_write(tmp_path: Any) -> None:
+    store = SQLiteApprovalStore(str(tmp_path / "approvals.sqlite3"))
+    for invalid_limit in (0, -1, True, 1.5):
+        with pytest.raises(ValueError, match="positive integer"):
+            store.issue("ticket", "digest", 100.0, limit=invalid_limit)  # type: ignore[arg-type]
+
+    with sqlite3.connect(store.path) as connection:
+        count = connection.execute("SELECT COUNT(*) FROM mcp_approvals").fetchone()[0]
+    assert count == 0
+
+
+def test_store_rejects_non_finite_expiry_and_consume_time(tmp_path: Any) -> None:
+    store = SQLiteApprovalStore(str(tmp_path / "approvals.sqlite3"))
+    for invalid_expiry in (float("nan"), float("inf"), float("-inf")):
+        with pytest.raises(ValueError, match="finite timestamp"):
+            store.issue("ticket", "digest", invalid_expiry, limit=10)
+    for invalid_now in (float("nan"), float("inf"), float("-inf")):
+        with pytest.raises(ValueError, match="finite timestamp"):
+            store.consume("ticket", "digest", invalid_now)
