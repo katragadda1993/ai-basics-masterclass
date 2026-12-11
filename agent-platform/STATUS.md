@@ -144,3 +144,21 @@ The change protects against a configured database filename that already resolves
 1. Reuse a closed SDK client: rejected because transport/session state is no longer valid.
 2. Recreate a fresh connection per reconnect (tested contract): selected; makes initialization and capability discovery explicit.
 3. Add an always-on supervisor with exponential restart: deferred until lifecycle manager and durable task semantics exist; premature supervision could duplicate ambiguous writes.
+
+
+## Quality-gate record — 2026-12-11 (aggregate MCP discovery budget)
+
+- Repository inspected: the SDK adapter bounded page count but appended every item returned by each page without an aggregate item ceiling. A server could return very large pages and consume unbounded memory despite the page limit.
+- Change committed: added a configurable aggregate listing ceiling (default 10,000 items; accepted configuration 1–100,000) and reject a page before appending when it would exceed the remaining budget. This applies to tools, resources, resource templates and prompts through the shared paginator.
+- Regression tests committed: aggregate overflow across pages is rejected; a result exactly at the configured limit is accepted; invalid limits are rejected.
+- Commits: `e2c18fb9a415d5cfb9d6bd1bb93b40a23b7d525c` (implementation), `185732a2fcba81897504f9f2366e805d7c5be4b0` (tests).
+- Runtime pytest, Ruff, mypy, dependency/security scan and application smoke test: not run; this session has repository connector access but no checked-out runtime. GitHub API verified the two commits and file updates only.
+- Benchmark impact: not measured. The change bounds the number of retained discovery objects; memory/latency measurements and compatibility tests against real MCP servers remain outstanding.
+- Residual risk: an individual server response page is decoded by the SDK before the adapter checks its item count. Transport response-byte limits and server-side page sizing are still needed to bound peak memory for a single oversized response.
+- No credentials or external MCP servers used. No hosted CI changes. No production-readiness claim.
+
+### Alternatives reviewed
+
+1. Page-count limit only: insufficient because one page may contain arbitrarily many items.
+2. Aggregate item budget in the shared paginator (selected): consistent across tools/resources/templates/prompts and rejects before retaining an over-budget page.
+3. Separate streaming iterator with backpressure: potentially lower peak memory, but would change the current list-returning API and all discovery callers; defer until a real consumer needs streaming.
