@@ -22,6 +22,9 @@ _DANGEROUS_ENV_KEYS = frozenset({
     "PERL5OPT", "PERL5LIB", "PYTHONHOME", "PYTHONPATH", "RUBYOPT",
     "RUBYLIB", "SHELLOPTS", "CDPATH",
 })
+_MAX_ENV_VARS = 64
+_MAX_ENV_VALUE_BYTES = 16_384
+_MAX_ENV_TOTAL_BYTES = 65_536
 
 
 @dataclass(frozen=True, slots=True)
@@ -37,7 +40,15 @@ class MCPServerConfig:
 
 
 def _validate_env(env: dict[str, str]) -> None:
+    if not isinstance(env, dict):
+        raise ValueError("MCP environment must be a dictionary of string keys and values")
+    if len(env) > _MAX_ENV_VARS:
+        raise ValueError(f"MCP environment exceeds the {_MAX_ENV_VARS} variable limit")
+
+    total_bytes = 0
     for key, value in env.items():
+        if not isinstance(key, str):
+            raise ValueError("MCP environment variable names must be strings")
         valid_name = (
             bool(key)
             and key[0].isascii()
@@ -50,6 +61,12 @@ def _validate_env(env: dict[str, str]) -> None:
             raise ValueError(f"Environment variable {key!r} can alter child-process runtime loading and is not permitted")
         if not isinstance(value, str) or "\x00" in value:
             raise ValueError(f"Invalid environment variable value for {key!r}")
+        if len(value) > _MAX_ENV_VALUE_BYTES:
+            raise ValueError(f"Environment variable {key!r} exceeds the {_MAX_ENV_VALUE_BYTES}-byte value limit")
+        value_bytes = len(value.encode("utf-8"))
+        total_bytes += len(key) + value_bytes
+        if total_bytes > _MAX_ENV_TOTAL_BYTES:
+            raise ValueError(f"MCP environment exceeds the {_MAX_ENV_TOTAL_BYTES}-byte aggregate limit")
 
 
 def _validate_http_endpoint(endpoint: str, allowed_hosts: frozenset[str]) -> None:
