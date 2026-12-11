@@ -149,3 +149,17 @@ A follow-up review found that comparing only the Origin hostname with Host still
 - Runtime tests, Ruff, mypy, packaging and live MCP integration were not executed. Benchmark impact is unmeasured.
 - Not yet wired into FastAPI/UI or MCPHost invocation routes. Lifecycle state is process-local and is lost on restart. Remote OAuth/header credential support, DNS pinning/egress enforcement and persistent lifecycle recovery remain outstanding.
 - Design review: compared auto-start on registry write, API-only configuration, and explicit manager start. Chose explicit start to avoid configuration writes launching arbitrary local processes. Compared automatic reconnect with operator-controlled reconnect; chose explicit reconnect because a timed-out operation may have committed remotely. Permission grants remain a separate MCPHost concern.
+
+
+## MCP host invocation deadline (2026-12-11)
+
+- Added a configurable positive per-invocation timeout to `MCPHost` (default 60 seconds).
+- Timeout cancellation is scoped around transport dispatch; caller cancellation propagates unchanged. No retry is attempted, especially for writes with ambiguous remote completion.
+- Added regression tests for timeout-driven cancellation, caller cancellation propagation and invalid timeout configuration.
+- Documented the timeout semantics and ambiguous-write recovery in README and `docs/MCP_LIFECYCLE.md`.
+- Branch: `automation/run-11-mcp-invocation-deadlines`; commits: `a12026f5` (host), `fde40bbb` (tests), `303ca49f` (lifecycle docs), `091978c2` (README).
+- Verification: repository files were re-fetched before editing and GitHub accepted all commits. Python tests, Ruff, mypy, package install, smoke tests and security scans were not run; no checked-out runtime is available. No pass result is claimed.
+- Benchmark impact: unmeasured; no task-success/token/latency evaluation dataset was run.
+- Alternatives considered: unbounded calls (rejected), automatic retry (rejected because remote writes may have committed), and bounded dispatch with propagated cancellation/no replay (selected).
+- Remaining risks: cancellation is local transport cancellation, not proof of remote rollback; process-level worker durability and persisted run state remain unimplemented. Full MCP server integration tests and live remote-server checks remain outstanding.
+- Next milestone: wire the existing registry, manager, catalog and host through an authenticated/loopback-safe lifecycle API with explicit grants, durable audit and mock-server end-to-end tests.
