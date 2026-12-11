@@ -44,15 +44,19 @@ class MCPHost:
         max_result_bytes: int = 256_000,
         approval_ttl_seconds: float = 300.0,
         approval_store: ApprovalStore | None = None,
+        invocation_timeout: float = 60.0,
     ) -> None:
         if max_result_bytes < 1:
             raise ValueError("max_result_bytes must be positive")
+        if invocation_timeout <= 0:
+            raise ValueError("invocation_timeout must be positive")
         if not 1.0 <= approval_ttl_seconds <= 86_400.0:
             raise ValueError("approval_ttl_seconds must be between 1 second and 24 hours")
         self._catalog = catalog
         self._max_result_bytes = max_result_bytes
         self._approval_ttl_seconds = approval_ttl_seconds
         self._approval_store = approval_store
+        self._invocation_timeout = invocation_timeout
         self._approval_lock = asyncio.Lock()
         self._pending_approvals: dict[str, tuple[str, float]] = {}
         self._max_pending_approvals = 10_000
@@ -116,7 +120,10 @@ class MCPHost:
                 )
 
         # No automatic retry: a timeout may happen after a remote write committed.
-        raw = await transport.call_tool(tool_name, arguments)
+        # Bound every remote call, including reads. Cancellation is propagated to
+        # the transport; a timed-out write remains ambiguous and is never replayed.
+        async with asyncio.timeout(self._invocation_timeout):
+            raw = await transport.call_tool(tool_name, arguments)
         try:
             encoded = json.dumps(
                 raw, ensure_ascii=False, allow_nan=False, separators=(",", ":")
