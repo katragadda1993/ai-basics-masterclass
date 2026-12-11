@@ -6,7 +6,7 @@ Last repository update: 2026-12-11
 |---|---|---|
 | Standalone product folder | Implemented | Separate from curriculum |
 | Web UI, Ollama chat, SQLite task history | Implemented | Local model must be installed |
-| MCP policy, catalog, schema validation and invocation gate | Implemented | Transport-independent primitives |
+| MCP policy, catalog, schema validation and invocation gate | Implemented | Transport-independent primitives; catalog now enforces tool-count, per-tool, total metadata and description limits |
 | MCP one-time approval tickets | Implemented; runtime verification pending | Optional hash-only SQLite ledger; symlink-safe final database path on POSIX |
 | MCP stdio/Streamable HTTP adapter | Implemented; partial integration test added | Official SDK 2.x, allowlists, bounded pagination/deadlines |
 | Local mock MCP server | Implemented; tests added, execution pending | Real stdio subprocess; tool/resource/prompt, invocation and client deadline fixture |
@@ -37,3 +37,15 @@ Last repository update: 2026-12-11
 Three approaches were considered: (1) rely on `Path.is_symlink()` before SQLite opens the file, (2) use `O_NOFOLLOW` and validate the opened descriptor, or (3) move the ledger to a service-managed database with an OS-specific secure file policy. Chose (2) as a small local hardening step that preserves the current SQLite schema and API. A pre-check alone has a check/use race; a separate service is disproportionate at this stage.
 
 The change protects against a configured database filename that already resolves through a final-component symlink. It does not protect against a malicious same-user process replacing parent directories, nor does it solve network-filesystem locking semantics. Tests deliberately assert the target file's contents and mode remain unchanged on rejection.
+
+
+## Quality-gate record — 2026-12-11 (catalog resource bounds)
+
+- Repository inspected: MCP catalog accepted arbitrarily large tool lists and descriptions before copying and caching untrusted server metadata.
+- Change committed: catalog constructor now accepts positive resource budgets (defaults: 512 tools, 4 MB aggregate canonical metadata, 256 KB per tool, 16,000 description characters). Updates reject over-budget metadata before replacing the existing snapshot.
+- Regression tests added: tool-count limit, description limit, per-tool byte limit, aggregate byte limit, positive configuration, and preservation of the previous valid snapshot after a rejected update.
+- GitHub commits: `744bfb4893fefe1cac99e72df67c60f13524e4d1` (implementation), `94bab2f3a61e4d6258e79553f4076fd03536b862` (tests).
+- Runtime pytest, lint, type checks, security scan and smoke test: not run; this automation environment has repository connector access but no checked-out runtime.
+- Benchmark impact: not measured. This change bounds worst-case catalog memory/context pressure; task success and token savings have not been benchmarked.
+- Residual risk: JSON Schema validation itself can still be CPU-intensive for deeply nested schemas within the byte budget. Add a schema-depth/complexity budget if adversarial fixtures demonstrate a practical issue; do not infer safety solely from byte size.
+- No external MCP server was started and no credentials were accessed.
