@@ -79,7 +79,7 @@ class SQLiteApprovalStore:
             return True
 
     def consume(self, ticket: str, digest: str, now: float) -> bool:
-        """Atomically delete a ticket before returning whether it matched and was live."""
+        """Atomically consume one live ticket and opportunistically prune expired tickets."""
         with closing(self._connect()) as connection:
             connection.execute("BEGIN IMMEDIATE")
             row = connection.execute(
@@ -88,6 +88,11 @@ class SQLiteApprovalStore:
             ).fetchone()
             connection.execute(
                 "DELETE FROM mcp_approvals WHERE ticket_hash=?", (self._hash(ticket),)
+            )
+            # Expired tickets must not accumulate indefinitely when the application
+            # only consumes approvals and does not issue new ones.
+            connection.execute(
+                "DELETE FROM mcp_approvals WHERE expires_at <= ?", (now,)
             )
             connection.commit()
         return bool(row and row[1] > now and row[0] == digest)
