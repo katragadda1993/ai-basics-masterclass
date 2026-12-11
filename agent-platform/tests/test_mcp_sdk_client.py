@@ -298,3 +298,30 @@ def test_stdio_rejects_non_string_environment_mapping_key(tmp_path) -> None:
     )
     with pytest.raises(ValueError, match="names must be strings"):
         MCPConnection(config, allowed_commands=frozenset({sys.executable}))
+
+
+def test_stdio_rejects_multibyte_environment_value_over_byte_limit(tmp_path) -> None:
+    # 5,462 three-byte UTF-8 characters exceed 16 KiB despite being fewer than 16,384 chars.
+    config = MCPServerConfig(
+        server_id="local",
+        transport="stdio",
+        command=sys.executable,
+        cwd=str(tmp_path),
+        workspace_root=str(tmp_path),
+        env={"MCP_LABEL": "€" * 5_462},
+    )
+    with pytest.raises(ValueError, match="16,384-byte value limit"):
+        MCPConnection(config, allowed_commands=frozenset({sys.executable}))
+
+
+def test_stdio_accepts_multibyte_environment_value_at_byte_limit(tmp_path) -> None:
+    config = MCPServerConfig(
+        server_id="local",
+        transport="stdio",
+        command=sys.executable,
+        cwd=str(tmp_path),
+        workspace_root=str(tmp_path),
+        env={"MCP_LABEL": "€" * 5_461},
+    )
+    connection = MCPConnection(config, allowed_commands=frozenset({sys.executable}))
+    assert len(connection.config.env["MCP_LABEL"].encode("utf-8")) == 16_383
