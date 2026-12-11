@@ -180,3 +180,21 @@ The change protects against a configured database filename that already resolves
 1. Per-page timeout (previous behavior): simple but permits timeout multiplication by page count.
 2. One end-to-end deadline (selected): matches caller expectations and bounds total operation duration.
 3. Separate page and overall deadlines: offers tuning flexibility but adds configuration and confusing failure semantics without measured need.
+
+
+## Quality-gate record — 2026-12-11 (stdio child environment injection)
+
+- Security review found that environment-variable references were validated syntactically but not semantically. A profile could map a credential value into variables such as LD_PRELOAD, PYTHONPATH, NODE_OPTIONS or shell startup hooks, changing how the stdio child loads code before the MCP protocol starts.
+- Change committed: registry validation now rejects dynamic-loader prefixes (LD_ and DYLD_) and a denylist of interpreter/runtime/shell injection variables. Ordinary application secret references remain supported.
+- Regression tests committed for LD_PRELOAD, LD_LIBRARY_PATH, LD_AUDIT, DYLD_INSERT_LIBRARIES, PYTHONPATH, PYTHONHOME, NODE_OPTIONS, BASH_ENV, ENV and GCONV_PATH, plus acceptance of safe application credentials.
+- Commits: 29dedd863f4657098dac02b3d659f6fbc55168b8 (implementation), 0c6f0c096ed2b729ee20a5baa7cbd778f0b23eb7 (tests), 492333d9a24afa327db288ffa313b804c383b3dd (security documentation).
+- Verification: GitHub API confirmed each file update and commit. Runtime pytest, Ruff, mypy, dependency/security scan and application smoke test were not run because this execution has repository connector access but no checked-out runtime.
+- Benchmark impact: none measured; this reduces a subprocess configuration attack surface and does not claim task throughput or token improvements.
+- Residual risks: this denylist is not a subprocess sandbox and does not sanitize every possible environment interaction. Executable allowlisting, minimal parent environment, OS-level filesystem/network restrictions and a scoped credential broker remain necessary before enabling untrusted servers.
+- No external server or credentials used; no hosted CI changes; no production-readiness claim.
+
+### Alternatives reviewed
+
+1. Permit all syntactically valid names: rejected because loader/runtime variables can alter child execution before MCP initialization.
+2. Deny all environment entries: safest but prevents legitimate server authentication and configuration.
+3. Deny runtime-loading and interpreter-startup controls while retaining application credential references (selected): a targeted defense-in-depth improvement; the OS sandbox and least-privilege environment remain required.
