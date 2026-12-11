@@ -96,3 +96,25 @@ def test_consume_prunes_expired_tickets_without_new_issue(tmp_path: Any) -> None
             "SELECT ticket_hash FROM mcp_approvals"
         ).fetchall()
     assert rows == [(store._hash("live-ticket"),)]
+
+
+def test_expiry_boundary_is_exclusive_and_ticket_is_pruned(tmp_path: Any) -> None:
+    path = str(tmp_path / "approvals.sqlite3")
+    store = SQLiteApprovalStore(path)
+    assert store.issue("boundary-ticket", "digest", 50.0, limit=10)
+
+    # A ticket is no longer valid at the exact expiry instant.
+    assert not store.consume("boundary-ticket", "digest", 50.0)
+
+    with sqlite3.connect(path) as connection:
+        count = connection.execute("SELECT COUNT(*) FROM mcp_approvals").fetchone()[0]
+    assert count == 0
+
+
+def test_digest_mismatch_burns_ticket_and_cannot_be_replayed(tmp_path: Any) -> None:
+    path = str(tmp_path / "approvals.sqlite3")
+    store = SQLiteApprovalStore(path)
+    assert store.issue("bound-ticket", "approved-request-digest", 100.0, limit=10)
+
+    assert not store.consume("bound-ticket", "different-request-digest", 20.0)
+    assert not store.consume("bound-ticket", "approved-request-digest", 20.0)
