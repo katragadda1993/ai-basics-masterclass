@@ -187,3 +187,40 @@ def test_stdio_rejects_oversized_argument_vector(tmp_path) -> None:
     )
     with pytest.raises(ValueError, match="32 KiB"):
         MCPConnection(config, allowed_commands=frozenset({sys.executable}))
+
+
+@pytest.mark.asyncio
+async def test_sdk_client_handle_survives_failed_shutdown(monkeypatch) -> None:
+    from agent_platform.mcp import sdk_client
+
+    class FlakyClient:
+        def __init__(self, target):
+            self.attempts = 0
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            self.attempts += 1
+            if self.attempts == 1:
+                raise OSError("sensitive shutdown detail")
+
+    monkeypatch.setattr(sdk_client, "Client", FlakyClient)
+    config = MCPServerConfig(
+        server_id="local-http",
+        transport="streamable_http",
+        endpoint="http://127.0.0.1:8000/mcp",
+    )
+    connection = MCPConnection(config)
+    await connection.__aenter__()
+    client = connection._client
+
+    with pytest.raises(OSError):
+        await connection.__aexit__(None, None, None)
+
+    assert connection._client is client
+    assert client.attempts == 1
+
+    await connection.__aexit__(None, None, None)
+    assert connection._client is None
+    assert client.attempts == 2
