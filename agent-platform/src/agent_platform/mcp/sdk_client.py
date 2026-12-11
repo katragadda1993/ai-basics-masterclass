@@ -121,9 +121,12 @@ class MCPConnection:
         return self
 
     async def __aexit__(self, exc_type: Any, exc: Any, tb: Any) -> None:
-        client, self._client = self._client, None
+        # Retain the SDK client until shutdown succeeds. If transport cleanup
+        # fails, callers can retry __aexit__ on this same connection object.
+        client = self._client
         if client is not None:
             await client.__aexit__(exc_type, exc, tb)
+            self._client = None
 
     def _connected(self) -> Client:
         if self._client is None:
