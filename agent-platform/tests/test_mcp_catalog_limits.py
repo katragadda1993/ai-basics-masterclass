@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from typing import Any
+
 import pytest
 
 from agent_platform.mcp.catalog import CatalogCache
@@ -46,7 +48,7 @@ def test_catalog_limits_must_be_positive() -> None:
 
 
 def test_catalog_rejects_deep_schema_before_validation() -> None:
-    schema = {"type": "object"}
+    schema: dict[str, Any] = {"type": "object"}
     current = schema
     for index in range(8):
         child = {"type": "object"}
@@ -68,7 +70,7 @@ def test_catalog_rejects_schema_with_too_many_nodes() -> None:
 
 
 def test_catalog_rejects_cyclic_schema_without_recursion() -> None:
-    schema = {"type": "object"}
+    schema: dict[str, Any] = {"type": "object"}
     schema["properties"] = {"self": schema}
     cache = CatalogCache()
     with pytest.raises(ValueError, match="cyclic"):
