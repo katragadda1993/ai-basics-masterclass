@@ -149,3 +149,13 @@ A follow-up review found that comparing only the Origin hostname with Host still
 - Runtime tests, Ruff, mypy, packaging and live MCP integration were not executed. Benchmark impact is unmeasured.
 - Not yet wired into FastAPI/UI or MCPHost invocation routes. Lifecycle state is process-local and is lost on restart. Remote OAuth/header credential support, DNS pinning/egress enforcement and persistent lifecycle recovery remain outstanding.
 - Design review: compared auto-start on registry write, API-only configuration, and explicit manager start. Chose explicit start to avoid configuration writes launching arbitrary local processes. Compared automatic reconnect with operator-controlled reconnect; chose explicit reconnect because a timed-out operation may have committed remotely. Permission grants remain a separate MCPHost concern.
+
+
+## MCP shutdown retry correction (2026-12-11)
+
+- Corrected MCPManager.stop() to retain the live connection handle until __aexit__ succeeds. On close failure, status becomes error with only the exception type; the handle remains available for an explicit cleanup retry.
+- Added a flaky-transport regression test: first close raises, the manager retains the connection and redacts exception text, second close succeeds and removes it.
+- Commits: implementation 4e79643616a648ab8ca642c9941bf1fea2fa7a43; regression test 735a513d32a340ae3b4e4e029dce2be32f743e48.
+- Verification: source and test commits accepted by GitHub. Runtime pytest, Ruff, mypy, API smoke tests and MCP subprocess integration were not executed in this environment. Benchmark impact is unmeasured.
+- Alternatives considered: discard the handle on close error (unsafe because cleanup becomes unretryable); mark stopped regardless (false lifecycle state); retain handle and expose a sanitized error until explicit retry (selected).
+- Failure analysis: repeated close attempts may themselves fail; no automatic retry is performed because transport shutdown semantics are implementation-specific. Process restart still loses in-memory handles; durable process supervision is a separate milestone.
