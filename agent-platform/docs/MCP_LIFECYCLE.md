@@ -52,3 +52,17 @@ remote server stopped processing.
 Configure the host with `MCPHost(catalog, invocation_timeout=30.0)`. The value
 must be positive. This deadline bounds the local await, not the remote server's
 durability or rollback behavior.
+
+
+## Shutdown failure and recovery
+
+A connection is removed from the manager only after its transport shutdown
+completes successfully. If shutdown raises, the manager records an error state
+using the exception type only and retains the connection handle. An operator or
+the application shutdown path can retry `stop()`/ `close()`; the manager must
+not report `stopped` while cleanup is unresolved. This is best-effort process
+cleanup, not proof that a remote peer has terminated work already accepted.
+
+Do not automatically restart or replay a tool call after a shutdown failure.
+Inspect the audit trail and remote state first because a write may have taken
+effect before the transport failed.
