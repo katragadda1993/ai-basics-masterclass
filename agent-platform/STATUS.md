@@ -211,3 +211,21 @@ The change protects against a configured database filename that already resolves
 - Residual risk: environment allowlisting is not process sandboxing. A permitted executable can still access resources available to the application account. Use a separate OS identity/container, filesystem/network restrictions and explicit secret injection before connecting untrusted servers.
 - Alternatives: registry-only validation (rejected because direct SDK callers bypass it); duplicate validation at the process boundary (selected, minimal and fail-closed); a single typed constructor that makes direct construction impossible (not practical for the current public adapter API).
 - No credentials or external MCP servers used; no hosted CI configuration changed.
+
+
+## Quality-gate record — 2026-12-11 (MCP subprocess environment resource bounds)
+
+- Repository inspected: the SDK boundary rejected dangerous environment variable names and NUL values, but accepted arbitrarily many variables and arbitrarily large values. A trusted configuration error or compromised registry caller could therefore create oversized child-process environments and trigger launch failures or resource pressure.
+- Change committed: SDK-level validation now requires a dictionary with string keys/values, at most 64 variables, at most 16 KiB per value, and at most 64 KiB aggregate UTF-8 key/value bytes. Limits are enforced before constructing stdio launch parameters.
+- Regression tests committed: too many variables, oversized individual value, oversized aggregate mapping and non-string key rejection. Existing valid small environment mappings remain covered.
+- Commits: `6cf8144cff1084e7fc946d46c098ed430289f4d7` (implementation), `23703661042736885a1e5a5050ad7cc212502c7c` (tests), `753469bfb9f36d137ae0ae51ab01a189a9aec626` (documentation).
+- Verification: GitHub API accepted each file update and returned commit identifiers. Python tests, Ruff, mypy, dependency/security scans and application smoke test were not run because this run has repository connector access but no checked-out execution environment. No test-pass claim is made.
+- Benchmark impact: not measured. This is a bounded-resource/security improvement; no token, latency or task-success gain is claimed.
+- Remaining risks: limits do not make an untrusted executable safe; executable allowlisting and workspace scoping remain mandatory. A single UTF-8 encoding operation is bounded by the 16 KiB character precheck (UTF-8 bytes cannot be smaller than character count). OS-specific environment size ceilings can be lower than this product cap, so launch errors must remain visible and actionable.
+- No credentials or external MCP servers used. No hosted CI configuration changed. No production-readiness claim.
+
+### Alternatives reviewed
+
+1. Rely on operating-system exec limits and surface subprocess errors: minimal code but inconsistent failure behavior and no product-level bound.
+2. Bound count, each value and aggregate bytes at the SDK boundary (selected): predictable resource ceiling even when callers bypass the registry.
+3. Replace arbitrary environment maps with named secret handles only: stronger secret management direction, but requires a vault/keychain resolver and UI lifecycle not yet implemented; pursue separately rather than conflating it with size validation.
