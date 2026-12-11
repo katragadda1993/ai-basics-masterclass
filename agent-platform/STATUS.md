@@ -95,3 +95,21 @@ The change protects against a configured database filename that already resolves
 1. Inject every connected tool schema into every model request: simple but wastes context and increases exposure to untrusted metadata.
 2. Select explicit task-scoped tool names from a per-server deterministic cache (current direction): lower context overhead and clearer audit scope.
 3. Build a semantic retrieval/ranking layer over all tool descriptions: potentially convenient, but adds prompt-injection and ranking failure modes before the basic lifecycle is integrated. Defer until benchmark data supports it.
+
+
+## Quality-gate record — 2026-12-11 (MCP argument snapshot isolation)
+
+- Security review found a time-of-check/time-of-use gap: MCPHost.invoke validated and approval-hashed a caller-owned mutable dictionary, then awaited approval consumption before passing that same dictionary to the transport. A concurrent caller could mutate nested arguments during the await, causing dispatch to differ from the approved request.
+- Change committed: invocation now requires a dictionary, serializes and parses it as strict JSON before policy/schema validation, approval digest creation and dispatch. The transport receives only this stable snapshot; non-JSON values and NaN/Infinity are rejected before dispatch.
+- Regression tests committed: mutate caller arguments while approval consumption is blocked and verify the transport receives the originally approved snapshot; reject non-JSON values before transport.
+- Commits: 43844e117e2bfa6caa24f8a9b1de41951511168d (implementation), 2918d46593f0930a8c30d2645b6445b61d99d8ad (tests).
+- Runtime pytest, Ruff, mypy, security scan and smoke test: not run; this environment has repository connector access only.
+- Benchmark impact: not measured. This is a correctness/security fix; no throughput or token improvement is claimed.
+- Residual risk: this snapshot prevents caller mutation after the JSON snapshot is made. It does not provide network-side idempotency for remote writes; timeout ambiguity still requires state inspection and fresh approval. The approval-store contract remains synchronous and should stay short/non-blocking.
+- No credentials, external MCP servers or hosted CI configuration were changed.
+
+### Alternatives reviewed
+
+1. Trust callers not to mutate dictionaries: rejected; a public async API cannot safely rely on that convention.
+2. Deep-copy arbitrary Python objects: rejected; custom objects and non-JSON values create ambiguous serialization and validation semantics.
+3. Strict JSON round-trip snapshot before validation (selected): creates the exact data shape sent over MCP, rejects non-JSON values and binds approval to dispatched arguments.
