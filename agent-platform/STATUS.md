@@ -49,3 +49,15 @@ The change protects against a configured database filename that already resolves
 - Benchmark impact: not measured. This change bounds worst-case catalog memory/context pressure; task success and token savings have not been benchmarked.
 - Residual risk: JSON Schema validation itself can still be CPU-intensive for deeply nested schemas within the byte budget. Add a schema-depth/complexity budget if adversarial fixtures demonstrate a practical issue; do not infer safety solely from byte size.
 - No external MCP server was started and no credentials were accessed.
+
+
+## Quality-gate record — 2026-12-11 (schema complexity bounds)
+
+- Repository inspected: catalog byte and count budgets did not bound JSON Schema nesting depth or node count before validation; deeply nested schemas could cause excessive recursion/work.
+- Change committed: CatalogCache now enforces configurable schema limits (32 nested levels and 10,000 nodes by default) using iterative traversal before canonicalization and JSON Schema validation. Cyclic in-memory structures are rejected explicitly.
+- Regression tests committed: deep schema, wide schema and cyclic schema rejection.
+- Runtime pytest, Ruff, mypy, security scan and smoke test: not run; connector-only repository access in this session.
+- Benchmark impact: not measured. This bounds pre-validation traversal work; no task-success or token-efficiency improvement is claimed.
+- Residual risk: the JSON Schema implementation still has its own validation costs within the bounded schema size. Fuzzing and dependency-version-specific tests remain necessary. MCP payloads arrive as JSON, so cyclic structures are not representable on the wire; the explicit check hardens internal callers.
+- No external server or credentials used; no hosted CI configuration changed.
+- Design alternatives: (1) byte budget only, (2) iterative depth/node preflight plus existing schema validation (selected), (3) a separate schema-validation worker with OS resource limits (deferred until profiling justifies operational complexity).
