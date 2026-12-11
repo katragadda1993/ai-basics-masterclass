@@ -113,3 +113,15 @@ The change protects against a configured database filename that already resolves
 1. Trust callers not to mutate dictionaries: rejected; a public async API cannot safely rely on that convention.
 2. Deep-copy arbitrary Python objects: rejected; custom objects and non-JSON values create ambiguous serialization and validation semantics.
 3. Strict JSON round-trip snapshot before validation (selected): creates the exact data shape sent over MCP, rejects non-JSON values and binds approval to dispatched arguments.
+
+
+## Quality-gate record — 2026-12-11 (GitHub MCP operator documentation)
+
+- Inspected the current MCP registry, manager, SDK adapter, settings API/UI, status matrix and setup instructions before documenting integration.
+- Added `docs/integrations/github-mcp.md` with the official `ghcr.io/github/github-mcp-server` stdio/Docker profile, host environment-variable reference pattern, absolute executable allowlisting, least-privilege recommendations, independent verification and credential rotation guidance.
+- Explicitly documented current limitations: settings are declarative only; no connection test or live discovery UI; no HTTP authorization-header/OAuth flow; configured tool names are not effective grants; GitHub credentials are not configured by this commit.
+- Design alternatives: remote OAuth (not yet supported by the product HTTP adapter), local stdio with environment reference (documented current path), and direct native GitHub integration (rejected because it would bypass the MCP-first connector boundary).
+- Quality gates: repository file inspection and documentation cross-check performed; Python tests, lint, type checks, secret scan and live MCP handshake not run. No GitHub token was read or used.
+- Benchmark impact: none; documentation-only change.
+- Remaining risk: Docker access is a powerful host capability and requires a trusted operator; the environment reference is not an OS keychain. The current registry/API/UI still does not start or connect the profile.
+- No hosted CI configuration changed; no production-readiness claim.
