@@ -17,5 +17,11 @@ The MCP configuration API is declarative CRUD only. It never launches a process,
 - Make local-only egress restrictions enforceable and test them.
 - Record security-relevant actions in an append-only audit trail.
 
+## Stdio environment hardening
+
+A stdio server inherits a process environment. Environment entries configured through the registry are references to host environment variables, not secret values. The registry rejects variables that can replace runtime loading or interpreter startup behavior, including dynamic-loader variables with LD_ or DYLD_ prefixes, Python path/home overrides, Node options, shell startup hooks and related loader controls. Application credentials such as a service token remain configurable through a safe environment-variable reference.
+
+This is defense in depth, not a complete subprocess sandbox: the executable and its arguments still require explicit operator allowlisting, and the child process must run with a restricted filesystem and network policy. A future credential broker should pass only per-server scoped credentials rather than broad parent-process secrets.
+
 ## Threats to test
 Prompt injection, malicious repository instructions, malicious MCP server metadata, confused-deputy attacks, path traversal, command injection, SSRF, credential leakage, replayed approvals, duplicate side effects, cross-origin browser requests and denial of service.
