@@ -62,3 +62,18 @@ def test_listing_item_limit_must_be_bounded() -> None:
         MCPConnection(config, max_items=0)
     with pytest.raises(ValueError, match="max_items"):
         MCPConnection(config, max_items=100_001)
+
+
+@pytest.mark.asyncio
+async def test_paginated_listing_uses_one_end_to_end_deadline() -> None:
+    import asyncio
+
+    class SlowPagedClient:
+        async def list_tools(self, *, cursor: str | None = None) -> object:
+            await asyncio.sleep(0.6)
+            return SimpleNamespace(tools=[object()], next_cursor="next" if cursor is None else None)
+
+    connection = make_connection(SlowPagedClient(), max_items=10)
+    connection.timeout_seconds = 1
+    with pytest.raises(TimeoutError):
+        await connection.list_tools()
