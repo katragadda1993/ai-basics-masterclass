@@ -163,3 +163,54 @@ async def test_expired_approval_ticket_cannot_dispatch(setup: tuple[MCPHost, Too
 def test_approval_ttl_configuration_is_bounded() -> None:
     with pytest.raises(ValueError, match="approval_ttl_seconds"):
         MCPHost(CatalogCache(), approval_ttl_seconds=0)
+
+
+@pytest.mark.asyncio
+async def test_tool_invocation_deadline_cancels_transport(setup: tuple[MCPHost, ToolGrant]) -> None:
+    host, grant = setup
+    host._invocation_timeout = 0.01
+    cancelled = asyncio.Event()
+
+    class SlowTransport(FakeTransport):
+        async def call_tool(self, name: str, arguments: dict[str, Any]) -> Any:
+            try:
+                await asyncio.sleep(10)
+            except asyncio.CancelledError:
+                cancelled.set()
+                raise
+
+    with pytest.raises(TimeoutError):
+        await host.invoke(
+            server_id="local", tool_name="read_item", arguments={"key": "x"},
+            grant=grant, transport=SlowTransport(),
+        )
+    assert cancelled.is_set()
+
+
+@pytest.mark.asyncio
+async def test_caller_cancellation_propagates_to_transport(setup: tuple[MCPHost, ToolGrant]) -> None:
+    host, grant = setup
+    cancelled = asyncio.Event()
+
+    class SlowTransport(FakeTransport):
+        async def call_tool(self, name: str, arguments: dict[str, Any]) -> Any:
+            try:
+                await asyncio.sleep(10)
+            except asyncio.CancelledError:
+                cancelled.set()
+                raise
+
+    task = asyncio.create_task(host.invoke(
+        server_id="local", tool_name="read_item", arguments={"key": "x"},
+        grant=grant, transport=SlowTransport(),
+    ))
+    await asyncio.sleep(0)
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+    assert cancelled.is_set()
+
+
+def test_invocation_timeout_must_be_positive() -> None:
+    with pytest.raises(ValueError, match="invocation_timeout"):
+        MCPHost(CatalogCache(), invocation_timeout=0)
