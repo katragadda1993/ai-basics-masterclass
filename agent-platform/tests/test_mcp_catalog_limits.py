@@ -89,3 +89,28 @@ def test_catalog_accepts_shared_schema_subtrees() -> None:
     assert snapshot.tools[0]["inputSchema"]["properties"]["first"] == shared
     assert snapshot.tools[0]["inputSchema"]["properties"]["second"] == shared
 
+def test_catalog_fingerprint_is_independent_of_server_tool_order() -> None:
+    cache = CatalogCache()
+    first = cache.update("server", [tool("zeta"), tool("alpha")])
+    second = cache.update("server", [tool("alpha"), tool("zeta")])
+    assert first.fingerprint == second.fingerprint
+    assert [item["name"] for item in second.tools] == ["alpha", "zeta"]
+
+
+def test_catalog_selection_is_task_scoped_and_returns_defensive_copies() -> None:
+    cache = CatalogCache()
+    cache.update("server", [tool("read"), tool("write")])
+    selected = cache.select("server", {"read"})
+    assert [item["name"] for item in selected] == ["read"]
+    selected[0]["description"] = "mutated by caller"
+    assert cache.select("server", {"read"})[0]["description"] == "safe description"
+
+
+def test_catalog_invalidation_removes_only_the_requested_server() -> None:
+    cache = CatalogCache()
+    first = cache.update("first", [tool("read")])
+    second = cache.update("second", [tool("lookup")])
+    cache.invalidate("first")
+    assert cache.get("first") is None
+    assert cache.get("second").fingerprint == second.fingerprint
+    assert first.server_id == "first"
