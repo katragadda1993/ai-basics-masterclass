@@ -73,16 +73,19 @@ def _validate_http_endpoint(endpoint: str, allowed_hosts: frozenset[str]) -> Non
 class MCPConnection:
     """Connected official-SDK client exposing bounded, paginated operations."""
 
-    def __init__(self, config: MCPServerConfig, *, allowed_commands: frozenset[str] = frozenset(), allowed_http_hosts: frozenset[str] = frozenset(), timeout_seconds: float = 30.0, max_pages: int = 100) -> None:
+    def __init__(self, config: MCPServerConfig, *, allowed_commands: frozenset[str] = frozenset(), allowed_http_hosts: frozenset[str] = frozenset(), timeout_seconds: float = 30.0, max_pages: int = 100, max_items: int = 10_000) -> None:
         if not config.server_id or len(config.server_id) > 200:
             raise ValueError("Invalid MCP server id")
         if not 1 <= timeout_seconds <= 600:
             raise ValueError("timeout_seconds must be between 1 and 600")
         if not 1 <= max_pages <= 1000:
             raise ValueError("max_pages must be between 1 and 1000")
+        if not 1 <= max_items <= 100_000:
+            raise ValueError("max_items must be between 1 and 100000")
         self.config = config
         self.timeout_seconds = timeout_seconds
         self.max_pages = max_pages
+        self.max_items = max_items
         self._client: Client | None = None
         if config.transport == "stdio":
             if not config.command or not Path(config.command).is_absolute():
@@ -142,7 +145,10 @@ class MCPConnection:
         item_attribute = {"list_tools": "tools", "list_resources": "resources", "list_resource_templates": "resource_templates", "list_prompts": "prompts"}[method_name]
         for _ in range(self.max_pages):
             result = await asyncio.wait_for(method(cursor=cursor), timeout=self.timeout_seconds)
-            items.extend(getattr(result, item_attribute))
+            page_items = getattr(result, item_attribute)
+            if len(page_items) > self.max_items - len(items):
+                raise RuntimeError(f"MCP listing exceeded the {self.max_items} item limit")
+            items.extend(page_items)
             cursor = result.next_cursor
             if cursor is None:
                 return items
