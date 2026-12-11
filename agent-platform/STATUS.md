@@ -61,3 +61,21 @@ The change protects against a configured database filename that already resolves
 - Residual risk: the JSON Schema implementation still has its own validation costs within the bounded schema size. Fuzzing and dependency-version-specific tests remain necessary. MCP payloads arrive as JSON, so cyclic structures are not representable on the wire; the explicit check hardens internal callers.
 - No external server or credentials used; no hosted CI configuration changed.
 - Design alternatives: (1) byte budget only, (2) iterative depth/node preflight plus existing schema validation (selected), (3) a separate schema-validation worker with OS resource limits (deferred until profiling justifies operational complexity).
+
+## Quality-gate record — 2026-12-11 (schema graph correctness)
+
+- Repository inspected: schema complexity preflight used a global visited-object set. This rejected valid in-memory JSON-like schemas that reused the same child object in multiple branches, even though no cycle existed.
+- Change committed: iterative depth-first traversal now tracks the active ancestor chain and removes nodes on exit. True back-edges are rejected; shared subtrees are traversed and accepted. Node/depth budgets still bound total traversal work.
+- Regression test committed: shared property schema reused under two sibling keys is accepted; existing cycle-rejection regression remains.
+- Commits: `9cb490918d7d567c37a7c1903d202ab93cd9c751` (fix), `322c00d7ca3655622c0bd638dd4bb170c2b72677` (test).
+- Runtime pytest, lint, type checks, security scan and smoke test: not run; repository connector access only.
+- Benchmark impact: not measured. This fixes a correctness false-positive without changing the configured resource budgets.
+- Residual risk: schema validation cost within the accepted depth/node/byte bounds still depends on the pinned JSON Schema implementation; fuzz and runtime tests remain required.
+- No external MCP server or credentials used; no hosted CI configuration changed.
+
+### Alternatives reviewed
+
+1. Global visited set: simple but incorrectly conflates DAG sharing with cycles.
+2. Active-ancestry iterative DFS (selected): accurately detects cycles, preserves stack safety, and has bounded traversal.
+3. Deep-copy/canonicalize first: still risks recursion or CPU costs and adds memory pressure; not selected.
+
