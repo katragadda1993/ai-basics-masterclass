@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import sqlite3
 from typing import Any
 
 import pytest
@@ -76,8 +77,22 @@ def test_store_persists_only_ticket_hash(tmp_path: Any) -> None:
     path = str(tmp_path / "approvals.sqlite3")
     store = SQLiteApprovalStore(path)
     store.issue("secret-bearer-ticket", "digest", 9999999999, limit=10)
-    import sqlite3
     with sqlite3.connect(path) as connection:
         row = connection.execute("SELECT ticket_hash FROM mcp_approvals").fetchone()
     assert row is not None
     assert row[0] != "secret-bearer-ticket"
+
+
+def test_consume_prunes_expired_tickets_without_new_issue(tmp_path: Any) -> None:
+    path = str(tmp_path / "approvals.sqlite3")
+    store = SQLiteApprovalStore(path)
+    assert store.issue("expired-ticket", "digest", 10.0, limit=10)
+    assert store.issue("live-ticket", "digest", 100.0, limit=10)
+
+    assert not store.consume("missing-ticket", "digest", 20.0)
+
+    with sqlite3.connect(path) as connection:
+        rows = connection.execute(
+            "SELECT ticket_hash FROM mcp_approvals"
+        ).fetchall()
+    assert rows == [(store._hash("live-ticket"),)]
