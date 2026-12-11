@@ -61,9 +61,9 @@ def _validate_env(env: dict[str, str]) -> None:
             raise ValueError(f"Environment variable {key!r} can alter child-process runtime loading and is not permitted")
         if not isinstance(value, str) or "\x00" in value:
             raise ValueError(f"Invalid environment variable value for {key!r}")
-        if len(value) > _MAX_ENV_VALUE_BYTES:
-            raise ValueError(f"Environment variable {key!r} exceeds the {_MAX_ENV_VALUE_BYTES}-byte value limit")
         value_bytes = len(value.encode("utf-8"))
+        if value_bytes > _MAX_ENV_VALUE_BYTES:
+            raise ValueError(f"Environment variable {key!r} exceeds the {_MAX_ENV_VALUE_BYTES}-byte value limit")
         total_bytes += len(key) + value_bytes
         if total_bytes > _MAX_ENV_TOTAL_BYTES:
             raise ValueError(f"MCP environment exceeds the {_MAX_ENV_TOTAL_BYTES}-byte aggregate limit")
