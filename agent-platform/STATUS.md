@@ -163,3 +163,16 @@ A follow-up review found that comparing only the Origin hostname with Host still
 - Alternatives considered: unbounded calls (rejected), automatic retry (rejected because remote writes may have committed), and bounded dispatch with propagated cancellation/no replay (selected).
 - Remaining risks: cancellation is local transport cancellation, not proof of remote rollback; process-level worker durability and persisted run state remain unimplemented. Full MCP server integration tests and live remote-server checks remain outstanding.
 - Next milestone: wire the existing registry, manager, catalog and host through an authenticated/loopback-safe lifecycle API with explicit grants, durable audit and mock-server end-to-end tests.
+
+
+## MCP shutdown failure recovery (2026-12-11)
+
+- Fixed a lifecycle state inconsistency: previously `stop()` removed a connection handle before awaiting transport shutdown. If shutdown failed, status could remain connected while the manager had lost the handle needed to retry cleanup.
+- `stop()` now retains the handle on shutdown failure, records an error state using only the exception type, and removes the handle only after successful shutdown.
+- Added a regression test that injects one shutdown failure, verifies the connection remains tracked and is not reported stopped, then retries cleanup successfully.
+- Documented recovery semantics and the warning not to replay tool calls after ambiguous transport failure.
+- Commits: `fa1decb4` (manager), `891e9156` (regression test), `3a77ef9d` (lifecycle docs).
+- Verification: source/test/doc files were re-fetched before editing and GitHub accepted all three commits. Runtime pytest, Ruff, mypy, smoke tests and security scans were not executed because no repository checkout/runtime is available in this run.
+- Benchmark impact: unmeasured; this is lifecycle reliability, not a measured coding-task success improvement.
+- Alternatives considered: drop the handle and report an error (rejected because cleanup cannot be retried), mark stopped regardless (rejected as false state), and retain the handle until successful close (selected).
+- Remaining risk: a retained connection may be partially closed; retrying shutdown is best-effort and does not prove remote work was rolled back. Manager lifecycle is still not wired to the browser UI/API and is process-local.
