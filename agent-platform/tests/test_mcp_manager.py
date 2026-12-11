@@ -129,3 +129,33 @@ async def test_failed_discovery_cancels_sibling_and_closes(manager):
     assert sibling_cancelled.is_set()
     assert instances[0].closed
     assert manager.status()[0].error == "ExceptionGroup"
+
+
+
+@pytest.mark.asyncio
+async def test_stop_failure_is_not_reported_as_stopped_and_can_be_retried(manager):
+    instances = []
+
+    class FlakyCloseConnection(FakeConnection):
+        async def __aenter__(self):
+            instances.append(self)
+            return await super().__aenter__()
+
+        async def __aexit__(self, *args):
+            if len(instances) == 1 and not getattr(self, "close_failed", False):
+                self.close_failed = True
+                raise OSError("simulated transport shutdown failure")
+            await super().__aexit__(*args)
+
+    manager.connection_factory = FlakyCloseConnection
+    await manager.start("local")
+    with pytest.raises(OSError):
+        await manager.stop("local")
+
+    assert manager.status()[0].state == "error"
+    assert manager.status()[0].error == "OSError"
+    assert len(manager._connections) == 1
+
+    stopped = await manager.stop("local")
+    assert stopped.state == "stopped"
+    assert manager._connections == {}
