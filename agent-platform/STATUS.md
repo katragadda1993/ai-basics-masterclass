@@ -251,3 +251,20 @@ The change protects against a configured database filename that already resolves
 ### Next milestone
 
 Run the MCP acceptance suite in a checked-out environment, then integrate the existing SDK adapter with the server registry and durable audit/approval layer. Do not claim live GitHub MCP integration until an actual server is configured and exercised.
+
+
+## Quality-gate record — 2026-12-12 (approval capability binding)
+
+- Repository inspected: approval tickets were bound to server/tool/arguments, but not to the catalog fingerprint or locally assigned risk classification. If an MCP server changed a tool definition while a ticket was pending, the ticket could otherwise authorize the changed definition with the same name and arguments.
+- Change committed: the approval digest now includes the stable catalog fingerprint and local risk level as well as the exact request digest. Existing one-time, expiry, and atomic-consumption semantics are unchanged.
+- Regression tests added: a catalog description/schema metadata change invalidates an outstanding approval; escalation from WRITE to CONSEQUENTIAL cannot reuse a WRITE approval.
+- Runtime pytest, Ruff, mypy, security scan and smoke test: not run; repository connector access only, without a checked-out runtime.
+- Benchmark impact: not measured. This is a security correctness fix; no throughput or token savings are claimed.
+- Residual risk: approval tickets are still not bound to a complete versioned policy/grant identifier. Current invocation re-evaluates the current grant and fails closed for missing/disabled permissions; a future policy-version mechanism should bind team/tenant policy changes explicitly if multi-user support is introduced.
+- No external MCP server or credentials used; no hosted CI configuration changed.
+
+### Alternatives reviewed
+
+1. Bind only arguments: insufficient when server capability metadata changes.
+2. Bind arguments + catalog fingerprint + local risk (selected): small deterministic extension with no schema migration.
+3. Persist a full policy snapshot/version in every approval record: stronger governance for multi-user policy administration, but premature before tenant-scoped policy exists.
