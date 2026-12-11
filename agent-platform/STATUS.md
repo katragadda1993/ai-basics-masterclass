@@ -268,3 +268,14 @@ Run the MCP acceptance suite in a checked-out environment, then integrate the ex
 1. Bind only arguments: insufficient when server capability metadata changes.
 2. Bind arguments + catalog fingerprint + local risk (selected): small deterministic extension with no schema migration.
 3. Persist a full policy snapshot/version in every approval record: stronger governance for multi-user policy administration, but premature before tenant-scoped policy exists.
+
+## Quality-gate record — 2026-12-12 (approval expiry boundary regressions)
+
+- Re-inspected the SQLite approval ledger and its existing regression suite. The implementation invalidates tickets when `expires_at <= now` and consumes a ticket even when the supplied request digest does not match. These are important security invariants that were not separately asserted at the exact boundary.
+- Added two regression tests: a ticket is invalid and pruned at the exact expiry instant; a digest-mismatch attempt burns the ticket so it cannot subsequently be replayed with the originally approved digest.
+- Commit: `64e17ab48fe8a6787dd6394360cebe64c6a64350` (tests only).
+- Verification: GitHub accepted the update. The file was fetched before editing and the returned commit SHA confirms the write. Python tests, Ruff, mypy, dependency/secret scans and application smoke tests were not executable in this repository-connector-only run; no runtime pass is claimed.
+- Benchmark impact: not measured; this adds security regression coverage and makes no performance claim.
+- Alternatives considered: (1) leave boundary semantics implicit in SQL comparison — rejected because an off-by-one regression could silently extend approval validity; (2) assert exact expiry and digest-mismatch burn — selected as two focused, deterministic invariants; (3) add a new expiry-state migration — unnecessary because existing schema already records expiry timestamps.
+- Remaining risks: the full MCP acceptance suite and actual runtime remain unverified. The digest-mismatch burn is intentionally fail-closed and can deny recovery from a caller mistake; a fresh approval is required.
+- No credentials, external MCP servers, or external side effects were used. No hosted CI configuration was changed. No production-readiness claim.
