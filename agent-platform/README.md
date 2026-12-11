@@ -169,3 +169,10 @@ environment.
 ## MCP settings page (new; runtime verification pending)
 
 Start the backend and open `http://127.0.0.1:8000/mcp`. The page calls the loopback-only configuration API to add, list and remove declarative profiles. Its enabled flag and allowed-tool list are metadata only: the page cannot start processes, connect to endpoints, resolve secrets or create effective tool grants. The form accepts environment-variable references, never credential values. See [docs/MCP_SETTINGS_UI.md](docs/MCP_SETTINGS_UI.md). No live MCP connection is implied.
+
+
+## MCP catalog resource limits
+
+Untrusted server catalogs are bounded before caching. Defaults are 512 tools per server, 4 MB aggregate canonical metadata, 256 KB per tool, 16,000 description characters, 32 schema nesting levels and 10,000 schema nodes. The schema depth/node preflight is iterative and runs before canonicalization and JSON Schema validation. Rejected updates leave the last valid snapshot unchanged. These are defensive input budgets, not a substitute for fuzzing or process-level resource isolation.
+
+The focused regression suite is `pytest tests/test_mcp_catalog_limits.py -v`; it is committed but has not been executed in the connector-only environment for this change.
