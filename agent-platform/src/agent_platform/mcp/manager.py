@@ -7,8 +7,10 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import hmac
 import json
 import os
+import secrets
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable
@@ -18,6 +20,11 @@ from agent_platform.mcp.sdk_client import MCPConnection, MCPServerConfig as SDKC
 from agent_platform.mcp.catalog import CatalogCache
 from agent_platform.mcp.host import Invocation, MCPHost
 from agent_platform.mcp.policy import ToolGrant
+
+
+# Process-local key prevents low-entropy credentials from being recovered by
+# comparing stored fingerprints against an offline dictionary of SHA-256 hashes.
+_FINGERPRINT_KEY = secrets.token_bytes(32)
 
 
 @dataclass(frozen=True, slots=True)
@@ -73,7 +80,7 @@ class MCPManager:
             "config": entry.model_dump(mode="json"),
             "resolved_env_digests": {
                 key: (
-                    hashlib.sha256(os.environ[reference].encode("utf-8")).hexdigest()
+                    hmac.new(_FINGERPRINT_KEY, os.environ[reference].encode("utf-8"), hashlib.sha256).hexdigest()
                     if reference in os.environ else None
                 )
                 for key, reference in sorted(entry.env_refs.items())
