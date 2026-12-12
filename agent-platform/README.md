@@ -186,3 +186,19 @@ Before validation, policy evaluation and approval, the host snapshots caller arg
 ## GitHub MCP operator guide
 
 A step-by-step guide for configuring the official GitHub MCP Server through a local stdio profile is available at [docs/integrations/github-mcp.md](docs/integrations/github-mcp.md). It documents environment-variable secret references, Docker executable allowlisting, least-privilege setup and current limitations. The guide does not imply that GitHub credentials or a live connection are configured.
+
+
+
+## MCP invocation cancellation regression (2026-12-12)
+
+A manager-level regression test now cancels an active tool invocation and checks
+that cancellation propagates to the transport, the connection remains registered,
+and the per-server generation lease is released for catalog refresh and a later
+invocation. Run it with:
+
+    pytest tests/test_mcp_manager.py::test_cancelled_invocation_releases_generation_lease_and_keeps_connection -v
+
+This test is committed; it was not executed in the repository connector environment.
+Cancellation is cooperative: the transport must respond to task cancellation.
+A server that ignores cancellation may still require process-level termination
+and recovery, which is not yet guaranteed by the manager.
