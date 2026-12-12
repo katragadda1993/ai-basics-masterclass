@@ -162,3 +162,63 @@ async def test_failed_stop_retains_connection_for_cleanup_retry(manager):
     assert stopped.state == "stopped"
     assert not manager._connections
     assert instances[0].close_attempts == 2
+
+
+
+@pytest.mark.asyncio
+async def test_refresh_waits_for_active_dispatch_generation_lease(tmp_path, monkeypatch):
+    from agent_platform.mcp.catalog import CatalogCache
+    from agent_platform.mcp.host import MCPHost
+    from agent_platform.mcp.policy import ToolGrant, ToolRisk, Decision
+
+    registry = MCPRegistry(tmp_path / "servers.json")
+    registry.upsert(MCPServerConfig(name="local", transport="stdio",
+                                    command="/usr/bin/python3", enabled=True))
+    entered = asyncio.Event()
+    release = asyncio.Event()
+
+    class BlockingConnection(FakeConnection):
+        async def list_tools(self):
+            return [{"name": "read", "inputSchema": {"type": "object", "properties": {},
+                                                       "additionalProperties": False}}]
+
+        async def call_tool(self, name, arguments):
+            entered.set()
+            await release.wait()
+            return {"content": [{"type": "text", "text": "ok"}]}
+
+    manager = MCPManager(registry, workspace_root=tmp_path,
+                         allowed_commands=frozenset({"/usr/bin/python3"}),
+                         connection_factory=BlockingConnection)
+    catalog = CatalogCache()
+    manager.bind_invocation(catalog, MCPHost(catalog))
+    await manager.start("local")
+
+    grant = ToolGrant("local", "read", ToolRisk.READ, allow_read=True)
+    invocation = asyncio.create_task(manager.invoke(
+        server_id="local", tool_name="read", arguments={}, grant=grant
+    ))
+    await entered.wait()
+    refresh = asyncio.create_task(manager.refresh_catalog("local"))
+    await asyncio.sleep(0)
+    assert not refresh.done(), "refresh must not publish during active dispatch"
+    release.set()
+    result = await invocation
+    assert result.decision is Decision.ALLOW
+    assert (await refresh).state == "connected"
+    await manager.close()
+    assert catalog.get("local") is None
+
+
+@pytest.mark.asyncio
+async def test_manager_rejects_invocation_when_disconnected(tmp_path):
+    from agent_platform.mcp.catalog import CatalogCache
+    from agent_platform.mcp.host import MCPHost
+
+    registry = MCPRegistry(tmp_path / "servers.json")
+    manager = MCPManager(registry, workspace_root=tmp_path)
+    catalog = CatalogCache()
+    manager.bind_invocation(catalog, MCPHost(catalog))
+    with pytest.raises(RuntimeError, match="not connected"):
+        await manager.invoke(server_id="missing", tool_name="x", arguments={},
+                             grant=None)
