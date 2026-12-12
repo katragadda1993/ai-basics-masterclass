@@ -232,6 +232,13 @@ class MCPManager:
                     tools = tools_task.result()
                     resources = resources_task.result()
                     prompts = prompts_task.result()
+                # Configuration may be edited or credentials rotated while the
+                # handshake/discovery awaits the remote server. Do not publish a
+                # live session whose identity is already stale at startup.
+                if self._config_fingerprint(entry) != config_fingerprint:
+                    raise PermissionError(
+                        "MCP server configuration changed during connection startup"
+                    )
                 if self._catalog is not None:
                     self._catalog.update(entry.name, self._plain_tools(tools))
                 self._connections[key] = connection
