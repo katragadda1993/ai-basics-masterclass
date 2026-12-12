@@ -369,3 +369,17 @@ Alternatives: a global lock was rejected because it blocks unrelated servers; a 
 - Residual risks: retrying a close may itself fail repeatedly; the operator must keep the manager alive and retry or terminate the parent process under a documented recovery procedure. A process crash still relies on OS child-process semantics. No remote server was connected and no credentials were used.
 - No hosted CI settings were changed. No production-readiness claim.
 - Test-fixture follow-up: the regression now explicitly injects a second cancellation while compensating close is blocked, so it reaches the intended failure branch instead of waiting indefinitely. Commit: 63040750cb5f5f36125d78d08cae46af6bfc1b7f.
+
+
+## Quality-gate record — 2026-12-12 (fail-closed capability refresh)
+
+- Re-inspected the manager, catalog and lifecycle tests. A failed capability refresh previously left the prior catalog and a connected status intact; managed invocation could therefore continue using stale schemas after the server's current capabilities became unknown.
+- Changed refresh to use asyncio.TaskGroup, cancelling sibling discovery operations on failure. On any refresh failure or cancellation, the manager now invalidates that server's catalog, records a sanitized error state, and re-raises. Invocation requires both an owned connection and a healthy connected status. A successful explicit refresh restores the connected state and publishes a fresh catalog.
+- Added a regression test for stale-catalog invalidation, blocked invocation, and recovery after a subsequent successful refresh.
+- Commits: 04e616eb020b23c370af36d45c0d756b9cac3608 (fail-closed status and invocation guard), 0fc3da47ed54633d0ae6ab245359b6d3201f392a (TaskGroup sibling cancellation), 8d120a8461468da258482a741203f89e2e454881 (regression test).
+- Verification: GitHub accepted all three file updates. Runtime pytest, Ruff, mypy, security checks and smoke tests were not run; this run has connector-only repository access and no checked-out Python runtime. No runtime pass is claimed.
+- Benchmark impact: not measured. This is a fail-closed security/reliability invariant; no task-success or latency gain is claimed.
+- Alternatives reviewed: (1) retain stale catalog and allow calls during refresh error — rejected; (2) invalidate only after successful refresh — rejected because it leaves stale authority usable; (3) invalidate and mark unhealthy on every failed refresh, then require explicit rediscovery before invocation — selected. TaskGroup was chosen over gather because a failed discovery must cancel sibling calls before the generation lease is released.
+- Residual risks: direct callers can still mutate the public CatalogCache outside MCPManager; transport cancellation remains server-dependent; no live GitHub server or remote OAuth flow was exercised. A refresh can fail transiently and require operator retry, intentionally preferring fail-closed behavior over availability.
+- No credentials accessed, no external side effects, and no hosted CI changes. No production-readiness claim.
+- Next milestone: encapsulate catalog mutation, then run the complete credential-free mock MCP acceptance suite in a checked-out environment.
