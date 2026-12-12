@@ -319,3 +319,15 @@ Run the MCP acceptance suite in a checked-out environment, then integrate the ex
 - Verification: ADR created and GitHub returned commit SHA. No source behavior changed. Python tests, lint, type checks, security scans and smoke test not run; no local checkout/runtime is available in this session.
 - Benchmark impact: none; architecture decision only. No performance or reliability improvement is claimed before implementation and tests.
 - Remaining risks: lifecycle manager is not wired; current catalog methods remain independently mutable. No GitHub MCP server or credentials were configured, no external side effects occurred, and hosted CI remains unchanged.
+
+
+## Quality-gate record — 2026-12-12 (lifecycle lock scope audit)
+
+- Inspected the live `MCPManager`, `CatalogCache` and `MCPHost` implementations after ADR-0004.
+- Found that manager per-server locks currently serialize only `start()` and `stop()`; catalog updates/invalidation and host invocation do not acquire them. Therefore they do not close the documented catalog-refresh/dispatch race.
+- Updated ADR-0004 to explicitly distinguish existing lifecycle serialization from the still-unimplemented generation gate and to require a single guarded catalog/invocation ownership boundary.
+- No source behavior changed. No tests, lint, type checks, security scan or smoke tests were run; this was a repository-only inspection.
+- Benchmark impact: none measured. This is an accuracy/security-governance clarification, not a reliability fix.
+- Remaining risk: the race remains open until all catalog mutation and dispatch paths share the same per-server gate. Direct CatalogCache mutation must not remain available to untrusted application call sites after integration.
+- Alternatives: (1) assume current start/stop locks cover the gate — rejected; (2) add a lock only in MCPHost — insufficient while catalog mutation bypasses it; (3) make the manager own both catalog mutation and invocation, or inject one shared gate everywhere — required direction.
+- No credentials or external MCP servers used; no hosted CI changes; no production-readiness claim.
