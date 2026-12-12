@@ -1,5 +1,6 @@
 """HTTP API and minimal browser UI for the local-first agent foundation."""
 
+from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
@@ -9,18 +10,18 @@ from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 
 from agent_platform import __version__
-from agent_platform.core.config import get_settings
-from agent_platform.core.tasks import execute_prompt
-from agent_platform.models.ollama import OllamaProvider, ProviderError
-from agent_platform.storage.sqlite import TaskStore
 from agent_platform.api.mcp_lifecycle import router as mcp_lifecycle_router
 from agent_platform.api.mcp_routes import registry as mcp_registry
 from agent_platform.api.mcp_routes import router as mcp_router
 from agent_platform.api.mcp_ui import router as mcp_ui_router
+from agent_platform.core.config import get_settings
+from agent_platform.core.tasks import execute_prompt
 from agent_platform.mcp.approval_store import SQLiteApprovalStore
 from agent_platform.mcp.catalog import CatalogCache
 from agent_platform.mcp.host import MCPHost
 from agent_platform.mcp.manager import MCPManager
+from agent_platform.models.ollama import OllamaProvider, ProviderError
+from agent_platform.storage.sqlite import TaskStore
 
 settings = get_settings()
 if not settings.database_url.startswith("sqlite:///"):
@@ -30,7 +31,7 @@ store = TaskStore(database_path)
 provider = OllamaProvider(settings)
 
 @asynccontextmanager
-async def lifespan(application: FastAPI):
+async def lifespan(application: FastAPI) -> AsyncIterator[None]:
     """Own MCP connections and approval persistence for the app lifetime."""
     catalog = CatalogCache()
     approval_store = SQLiteApprovalStore("data/mcp-approvals.db")
