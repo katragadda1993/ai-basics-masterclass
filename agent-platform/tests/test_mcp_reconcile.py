@@ -143,3 +143,25 @@ async def test_reconcile_propagates_cancellation_during_startup(setup, monkeypat
 
     with pytest.raises(asyncio.CancelledError):
         await manager.reconcile()
+
+
+
+@pytest.mark.asyncio
+async def test_reconcile_cancellation_does_not_start_later_servers(setup, monkeypatch):
+    registry, manager = setup
+    registry.upsert(MCPServerConfig(
+        name="later", transport="stdio", command="/usr/bin/python3", enabled=True
+    ))
+    calls: list[str] = []
+
+    async def cancel_first(name):
+        calls.append(name)
+        raise asyncio.CancelledError
+
+    monkeypatch.setattr(manager, "start", cancel_first)
+
+    with pytest.raises(asyncio.CancelledError):
+        await manager.reconcile()
+
+    assert calls == ["local"]
+    assert not manager._connections
