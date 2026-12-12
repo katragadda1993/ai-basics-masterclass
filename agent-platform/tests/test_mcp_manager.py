@@ -467,3 +467,50 @@ async def test_cancelled_startup_retains_connection_when_cleanup_fails(tmp_path)
     assert not manager._connections
     assert instances[0].close_attempts == 2
 
+
+
+@pytest.mark.asyncio
+async def test_failed_refresh_invalidates_stale_catalog_and_blocks_invocation(tmp_path):
+    from agent_platform.mcp.catalog import CatalogCache
+    from agent_platform.mcp.host import MCPHost
+    from agent_platform.mcp.policy import ToolGrant, ToolRisk
+
+    registry = MCPRegistry(tmp_path / "servers.json")
+    registry.upsert(MCPServerConfig(name="local", transport="stdio",
+                                    command="/usr/bin/python3", enabled=True))
+    class RefreshFailureConnection(FakeConnection):
+        fail_refresh = False
+        async def list_tools(self):
+            if self.fail_refresh:
+                raise ValueError("untrusted discovery failure")
+            return [{"name": "read", "inputSchema": {
+                "type": "object", "properties": {}, "additionalProperties": False
+            }}]
+        async def call_tool(self, name, arguments):
+            return {"content": [{"type": "text", "text": "ok"}]}
+
+    manager = MCPManager(registry, workspace_root=tmp_path,
+                         allowed_commands=frozenset({"/usr/bin/python3"}),
+                         connection_factory=RefreshFailureConnection)
+    catalog = CatalogCache()
+    host = MCPHost(catalog)
+    manager.bind_invocation(catalog, host)
+    await manager.start("local")
+    assert catalog.get("local") is not None
+    manager._connections["local"].fail_refresh = True
+
+    with pytest.raises(ExceptionGroup):
+        await manager.refresh_catalog("local")
+
+    assert catalog.get("local") is None
+    assert manager.status()[0].state == "error"
+    with pytest.raises(RuntimeError, match="not connected and healthy"):
+        await manager.invoke(server_id="local", tool_name="read", arguments={},
+                             grant=ToolGrant("local", "read", ToolRisk.READ, allow_read=True))
+
+    manager._connections["local"].fail_refresh = False
+    assert (await manager.refresh_catalog("local")).state == "connected"
+    result = await manager.invoke(server_id="local", tool_name="read", arguments={},
+                                  grant=ToolGrant("local", "read", ToolRisk.READ, allow_read=True))
+    assert result.decision.value == "allow"
+    await manager.close()
