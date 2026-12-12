@@ -202,3 +202,20 @@ This test is committed; it was not executed in the repository connector environm
 Cancellation is cooperative: the transport must respond to task cancellation.
 A server that ignores cancellation may still require process-level termination
 and recovery, which is not yet guaranteed by the manager.
+
+
+## MCP shutdown cancellation regression (2026-12-12)
+
+The manager test suite also covers cancellation while a transport is closing.
+If cancellation interrupts `__aexit__`, the manager retains the connection handle,
+reports a sanitized `CancelledError` state, and permits a later cleanup retry.
+This avoids losing the only reference to a subprocess/session that may still be
+alive. Run both lifecycle cancellation regressions with:
+
+```bash
+pytest tests/test_mcp_manager.py -k 'cancelled_invocation or cancelled_shutdown' -v
+```
+
+The test is committed but has not been executed in this environment. A second
+cleanup attempt is an operator action; the manager does not silently restart or
+replay tools after interrupted shutdown.
