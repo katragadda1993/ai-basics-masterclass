@@ -68,10 +68,20 @@ class MCPManager:
 
     @staticmethod
     def _config_fingerprint(entry: MCPServerConfig) -> str:
-        """Stable identity for the security-relevant configuration of a live session."""
-        payload = json.dumps(entry.model_dump(mode="json"), sort_keys=True,
-                             separators=(",", ":"), ensure_ascii=True)
-        return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+        """Fingerprint config and referenced secret values without retaining plaintext."""
+        payload = {
+            "config": entry.model_dump(mode="json"),
+            "resolved_env_digests": {
+                key: (
+                    hashlib.sha256(os.environ[reference].encode("utf-8")).hexdigest()
+                    if reference in os.environ else None
+                )
+                for key, reference in sorted(entry.env_refs.items())
+            },
+        }
+        canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"),
+                               ensure_ascii=True)
+        return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
     def _config(self, entry: MCPServerConfig) -> SDKConfig:
         resolved_env: dict[str, str] = {}
