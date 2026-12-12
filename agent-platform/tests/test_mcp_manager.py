@@ -1,1 +1,417 @@
+from __future__ import annotations
 
+import asyncio
+from pathlib import Path
+
+import pytest
+
+from agent_platform.mcp.manager import MCPManager
+from agent_platform.mcp.registry import MCPRegistry, MCPServerConfig
+
+
+class FakeConnection:
+    def __init__(self, config, **kwargs):
+        self.config = config
+        self.entered = False
+        self.closed = False
+
+    async def __aenter__(self):
+        self.entered = True
+        return self
+
+    async def __aexit__(self, *args):
+        self.closed = True
+
+    async def list_tools(self):
+        return [{"name": "read"}]
+
+    async def list_resources(self):
+        return []
+
+    async def list_prompts(self):
+        return [{"name": "summarize"}]
+
+
+@pytest.fixture
+def manager(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    registry = MCPRegistry(tmp_path / "servers.json")
+    registry.upsert(MCPServerConfig(name="local", transport="stdio",
+                                    command="/usr/bin/python3", enabled=True,
+                                    env_refs={"API_TOKEN": "TEST_MCP_TOKEN"}))
+    monkeypatch.setenv("TEST_MCP_TOKEN", "secret-value")
+    return MCPManager(registry, workspace_root=tmp_path,
+                      allowed_commands=frozenset({"/usr/bin/python3"}),
+                      connection_factory=FakeConnection)
+
+
+@pytest.mark.asyncio
+async def test_start_discovers_capabilities_and_stop_closes(manager):
+    status = await manager.start("local")
+    assert (status.state, status.tools, status.resources, status.prompts) == (
+        "connected", 1, 0, 1
+    )
+    assert "secret-value" not in repr(manager.status())
+    stopped = await manager.stop("local")
+    assert stopped.state == "stopped"
+
+
+@pytest.mark.asyncio
+async def test_disabled_server_cannot_start(manager):
+    entry = manager.registry.list()[0]
+    manager.registry.upsert(entry.model_copy(update={"enabled": False}))
+    with pytest.raises(PermissionError):
+        await manager.start("local")
+
+
+@pytest.mark.asyncio
+async def test_missing_secret_reference_fails_closed(manager, monkeypatch):
+    monkeypatch.delenv("TEST_MCP_TOKEN")
+    with pytest.raises(ValueError, match="not set"):
+        await manager.start("local")
+    assert manager.status()[0].state == "error"
+
+
+@pytest.mark.asyncio
+async def test_concurrent_start_creates_one_connection(manager):
+    results = await asyncio.gather(manager.start("local"), manager.start("local"))
+    assert results[0] == results[1]
+    assert len(manager._connections) == 1
+    await manager.close()
+    assert manager.status()[0].state == "stopped"
+
+
+@pytest.mark.asyncio
+async def test_startup_timeout_closes_partial_connection(manager):
+    instances = []
+
+    class SlowConnection(FakeConnection):
+        def __init__(self, config, **kwargs):
+            super().__init__(config, **kwargs)
+            instances.append(self)
+
+        async def list_tools(self):
+            await asyncio.sleep(1)
+            return []
+
+    manager.connection_factory = SlowConnection
+    manager.startup_timeout = 0.01
+    with pytest.raises(TimeoutError):
+        await manager.start("local")
+    assert instances and instances[0].closed
+    assert manager.status()[0].state == "error"
+    assert manager.status()[0].error == "TimeoutError"
+
+
+@pytest.mark.asyncio
+async def test_failed_discovery_cancels_sibling_and_closes(manager):
+    sibling_cancelled = asyncio.Event()
+    instances = []
+
+    class FailingConnection(FakeConnection):
+        def __init__(self, config, **kwargs):
+            super().__init__(config, **kwargs)
+            instances.append(self)
+
+        async def list_tools(self):
+            raise ValueError("untrusted server error")
+
+        async def list_resources(self):
+            try:
+                await asyncio.sleep(10)
+            except asyncio.CancelledError:
+                sibling_cancelled.set()
+                raise
+
+    manager.connection_factory = FailingConnection
+    with pytest.raises(ExceptionGroup):
+        await manager.start("local")
+    assert sibling_cancelled.is_set()
+    assert instances[0].closed
+    assert manager.status()[0].error == "ExceptionGroup"
+
+
+@pytest.mark.asyncio
+async def test_failed_stop_retains_connection_for_cleanup_retry(manager):
+    instances = []
+
+    class FlakyCloseConnection(FakeConnection):
+        def __init__(self, config, **kwargs):
+            super().__init__(config, **kwargs)
+            self.close_attempts = 0
+            instances.append(self)
+
+        async def __aexit__(self, *args):
+            self.close_attempts += 1
+            if self.close_attempts == 1:
+                raise OSError("sensitive transport detail")
+            self.closed = True
+
+    manager.connection_factory = FlakyCloseConnection
+    await manager.start("local")
+    with pytest.raises(OSError):
+        await manager.stop("local")
+
+    assert len(manager._connections) == 1
+    status = manager.status()[0]
+    assert status.state == "error"
+    assert status.error == "OSError"
+    assert "sensitive transport detail" not in repr(status)
+
+    stopped = await manager.stop("local")
+    assert stopped.state == "stopped"
+    assert not manager._connections
+    assert instances[0].close_attempts == 2
+
+
+@pytest.mark.asyncio
+async def test_refresh_waits_for_active_dispatch_generation_lease(tmp_path, monkeypatch):
+    from agent_platform.mcp.catalog import CatalogCache
+    from agent_platform.mcp.host import MCPHost
+    from agent_platform.mcp.policy import ToolGrant, ToolRisk, Decision
+
+    registry = MCPRegistry(tmp_path / "servers.json")
+    registry.upsert(MCPServerConfig(name="local", transport="stdio",
+                                    command="/usr/bin/python3", enabled=True))
+    entered = asyncio.Event()
+    release = asyncio.Event()
+
+    class BlockingConnection(FakeConnection):
+        async def list_tools(self):
+            return [{"name": "read", "inputSchema": {"type": "object", "properties": {},
+                                                       "additionalProperties": False}}]
+
+        async def call_tool(self, name, arguments):
+            entered.set()
+            await release.wait()
+            return {"content": [{"type": "text", "text": "ok"}]}
+
+    manager = MCPManager(registry, workspace_root=tmp_path,
+                         allowed_commands=frozenset({"/usr/bin/python3"}),
+                         connection_factory=BlockingConnection)
+    catalog = CatalogCache()
+    manager.bind_invocation(catalog, MCPHost(catalog))
+    await manager.start("local")
+
+    grant = ToolGrant("local", "read", ToolRisk.READ, allow_read=True)
+    invocation = asyncio.create_task(manager.invoke(
+        server_id="local", tool_name="read", arguments={}, grant=grant
+    ))
+    await entered.wait()
+    refresh = asyncio.create_task(manager.refresh_catalog("local"))
+    await asyncio.sleep(0)
+    assert not refresh.done(), "refresh must not publish during active dispatch"
+    release.set()
+    result = await invocation
+    assert result.decision is Decision.ALLOW
+    assert (await refresh).state == "connected"
+    await manager.close()
+    assert catalog.get("local") is None
+
+
+@pytest.mark.asyncio
+async def test_manager_rejects_invocation_when_disconnected(tmp_path):
+    from agent_platform.mcp.catalog import CatalogCache
+    from agent_platform.mcp.host import MCPHost
+
+    registry = MCPRegistry(tmp_path / "servers.json")
+    manager = MCPManager(registry, workspace_root=tmp_path)
+    catalog = CatalogCache()
+    manager.bind_invocation(catalog, MCPHost(catalog))
+    with pytest.raises(RuntimeError, match="not connected"):
+        await manager.invoke(server_id="missing", tool_name="x", arguments={},
+                             grant=None)
+
+
+@pytest.mark.asyncio
+async def test_generation_lease_isolated_between_servers(tmp_path):
+    from agent_platform.mcp.catalog import CatalogCache
+    from agent_platform.mcp.host import MCPHost
+    from agent_platform.mcp.policy import ToolGrant, ToolRisk, Decision
+
+    registry = MCPRegistry(tmp_path / "servers.json")
+    for name in ("alpha", "beta"):
+        registry.upsert(MCPServerConfig(name=name, transport="stdio",
+                                        command="/usr/bin/python3", enabled=True))
+    entered = asyncio.Event()
+    release = asyncio.Event()
+
+    class TwoServerConnection(FakeConnection):
+        async def list_tools(self):
+            return [{"name": "read", "inputSchema": {
+                "type": "object", "properties": {}, "additionalProperties": False
+            }}]
+
+        async def call_tool(self, name, arguments):
+            if self.config.server_id == "alpha":
+                entered.set()
+                await release.wait()
+            return {"content": [{"type": "text", "text": self.config.server_id}]}
+
+    manager = MCPManager(registry, workspace_root=tmp_path,
+                         allowed_commands=frozenset({"/usr/bin/python3"}),
+                         connection_factory=TwoServerConnection)
+    catalog = CatalogCache()
+    manager.bind_invocation(catalog, MCPHost(catalog))
+    await asyncio.gather(manager.start("alpha"), manager.start("beta"))
+
+    active = asyncio.create_task(manager.invoke(
+        server_id="alpha", tool_name="read", arguments={},
+        grant=ToolGrant("alpha", "read", ToolRisk.READ, allow_read=True)
+    ))
+    await entered.wait()
+
+    # A long call on alpha must not block beta's catalog refresh.
+    beta_refresh = await asyncio.wait_for(manager.refresh_catalog("beta"), timeout=0.2)
+    assert beta_refresh.state == "connected"
+    release.set()
+    assert (await active).decision is Decision.ALLOW
+    await manager.close()
+
+
+@pytest.mark.asyncio
+async def test_cancelled_waiter_does_not_poison_server_generation_lock(tmp_path):
+    from agent_platform.mcp.catalog import CatalogCache
+    from agent_platform.mcp.host import MCPHost
+    from agent_platform.mcp.policy import ToolGrant, ToolRisk
+
+    registry = MCPRegistry(tmp_path / "servers.json")
+    registry.upsert(MCPServerConfig(name="local", transport="stdio",
+                                    command="/usr/bin/python3", enabled=True))
+    entered = asyncio.Event()
+    release = asyncio.Event()
+
+    class BlockingConnection(FakeConnection):
+        async def list_tools(self):
+            return [{"name": "read", "inputSchema": {
+                "type": "object", "properties": {}, "additionalProperties": False
+            }}]
+
+        async def call_tool(self, name, arguments):
+            entered.set()
+            await release.wait()
+            return {"content": [{"type": "text", "text": "ok"}]}
+
+    manager = MCPManager(registry, workspace_root=tmp_path,
+                         allowed_commands=frozenset({"/usr/bin/python3"}),
+                         connection_factory=BlockingConnection)
+    catalog = CatalogCache()
+    manager.bind_invocation(catalog, MCPHost(catalog))
+    await manager.start("local")
+    grant = ToolGrant("local", "read", ToolRisk.READ, allow_read=True)
+
+    active = asyncio.create_task(manager.invoke(
+        server_id="local", tool_name="read", arguments={}, grant=grant
+    ))
+    await entered.wait()
+    waiter = asyncio.create_task(manager.refresh_catalog("local"))
+    await asyncio.sleep(0)
+    waiter.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await waiter
+
+    release.set()
+    await active
+    assert (await manager.refresh_catalog("local")).state == "connected"
+    await manager.close()
+
+
+@pytest.mark.asyncio
+async def test_cancelled_invocation_releases_generation_lease_and_keeps_connection(tmp_path):
+    from agent_platform.mcp.catalog import CatalogCache
+    from agent_platform.mcp.host import MCPHost
+    from agent_platform.mcp.policy import ToolGrant, ToolRisk, Decision
+
+    registry = MCPRegistry(tmp_path / "servers.json")
+    registry.upsert(MCPServerConfig(name="local", transport="stdio",
+                                    command="/usr/bin/python3", enabled=True))
+    entered = asyncio.Event()
+    cancelled = asyncio.Event()
+
+    class CancellableConnection(FakeConnection):
+        def __init__(self, config, **kwargs):
+            super().__init__(config, **kwargs)
+            self.calls = 0
+
+        async def list_tools(self):
+            return [{"name": "read", "inputSchema": {
+                "type": "object", "properties": {}, "additionalProperties": False
+            }}]
+
+        async def call_tool(self, name, arguments):
+            self.calls += 1
+            if self.calls == 1:
+                entered.set()
+                try:
+                    await asyncio.Event().wait()
+                except asyncio.CancelledError:
+                    cancelled.set()
+                    raise
+            return {"content": [{"type": "text", "text": "recovered"}]}
+
+    manager = MCPManager(registry, workspace_root=tmp_path,
+                         allowed_commands=frozenset({"/usr/bin/python3"}),
+                         connection_factory=CancellableConnection)
+    catalog = CatalogCache()
+    manager.bind_invocation(catalog, MCPHost(catalog))
+    await manager.start("local")
+    grant = ToolGrant("local", "read", ToolRisk.READ, allow_read=True)
+
+    active = asyncio.create_task(manager.invoke(
+        server_id="local", tool_name="read", arguments={}, grant=grant
+    ))
+    await entered.wait()
+    active.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await active
+
+    assert cancelled.is_set()
+    assert manager.status()[0].state == "connected"
+    assert (await manager.refresh_catalog("local")).state == "connected"
+    result = await manager.invoke(
+        server_id="local", tool_name="read", arguments={}, grant=grant
+    )
+    assert result.decision is Decision.ALLOW
+    await manager.close()
+
+
+@pytest.mark.asyncio
+async def test_cancelled_shutdown_retains_connection_for_cleanup_retry(tmp_path):
+    registry = MCPRegistry(tmp_path / "servers.json")
+    registry.upsert(MCPServerConfig(name="local", transport="stdio",
+                                    command="/usr/bin/python3", enabled=True))
+    closing = asyncio.Event()
+    instances = []
+
+    class CancellableCloseConnection(FakeConnection):
+        def __init__(self, config, **kwargs):
+            super().__init__(config, **kwargs)
+            self.close_attempts = 0
+            instances.append(self)
+
+        async def __aexit__(self, *args):
+            self.close_attempts += 1
+            if self.close_attempts == 1:
+                closing.set()
+                await asyncio.Event().wait()
+            self.closed = True
+
+    manager = MCPManager(registry, workspace_root=tmp_path,
+                         allowed_commands=frozenset({"/usr/bin/python3"}),
+                         connection_factory=CancellableCloseConnection)
+    await manager.start("local")
+
+    shutdown = asyncio.create_task(manager.stop("local"))
+    await closing.wait()
+    shutdown.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await shutdown
+
+    assert len(manager._connections) == 1
+    status = manager.status()[0]
+    assert status.state == "error"
+    assert status.error == "CancelledError"
+
+    stopped = await manager.stop("local")
+    assert stopped.state == "stopped"
+    assert not manager._connections
+    assert instances[0].close_attempts == 2
