@@ -205,7 +205,27 @@ class MCPManager:
         async with lock:
             key = name.casefold()
             if key in self._connections:
-                return self._status[key]
+                existing = self._status.get(key)
+                if existing is not None and existing.state == "connected":
+                    return existing
+                # A failed refresh can leave a transport owned but unhealthy.
+                # Reconcile must be able to recover it: close the old session
+                # before replacing it, and retain ownership if cleanup fails.
+                stale_connection = self._connections[key]
+                try:
+                    await stale_connection.__aexit__(None, None, None)
+                except BaseException as exc:
+                    if self._catalog is not None and existing is not None:
+                        self._catalog.invalidate(existing.name)
+                    self._status[key] = ServerStatus(
+                        existing.name if existing else name, "error",
+                        error=type(exc).__name__,
+                    )
+                    raise
+                self._connections.pop(key, None)
+                self._config_fingerprints.pop(key, None)
+                if self._catalog is not None and existing is not None:
+                    self._catalog.invalidate(existing.name)
             entry = next((item for item in self.registry.list()
                           if item.name.casefold() == key), None)
             if entry is None:
