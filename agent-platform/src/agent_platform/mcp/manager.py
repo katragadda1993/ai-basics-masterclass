@@ -181,16 +181,23 @@ class MCPManager:
                 self._status[key] = status
                 return status
             except BaseException as exc:
+                cleanup_error: BaseException | None = None
                 if connection is not None:
                     try:
                         await connection.__aexit__(type(exc), exc, exc.__traceback__)
-                    except BaseException:
-                        # Preserve the original startup failure; expose only its
-                        # type because server exception text is untrusted.
-                        pass
-                state = "stopped" if isinstance(exc, asyncio.CancelledError) else "error"
+                    except BaseException as close_exc:
+                        # Retain ownership when cleanup fails (including a
+                        # second cancellation). An operator can retry stop()
+                        # rather than orphaning a child process/session.
+                        cleanup_error = close_exc
+                        self._connections[key] = connection
+                state = "error" if cleanup_error is not None else (
+                    "stopped" if isinstance(exc, asyncio.CancelledError) else "error"
+                )
+                error_name = type(cleanup_error or exc).__name__
                 self._status[key] = ServerStatus(
-                    entry.name, state, error=None if state == "stopped" else type(exc).__name__
+                    entry.name, state,
+                    error=error_name if state == "error" else None,
                 )
                 raise
 
