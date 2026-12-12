@@ -13,6 +13,9 @@ from typing import Any, Callable
 
 from agent_platform.mcp.registry import MCPRegistry, MCPServerConfig
 from agent_platform.mcp.sdk_client import MCPConnection, MCPServerConfig as SDKConfig
+from agent_platform.mcp.catalog import CatalogCache
+from agent_platform.mcp.host import Invocation, MCPHost
+from agent_platform.mcp.policy import ToolGrant
 
 
 @dataclass(frozen=True, slots=True)
@@ -50,6 +53,11 @@ class MCPManager:
         self._status: dict[str, ServerStatus] = {}
         self._locks: dict[str, asyncio.Lock] = {}
         self._guard = asyncio.Lock()
+        # Once bound, this manager is the only supported catalog/dispatch path.
+        # The existing per-server lock is the generation lease: refresh, stop,
+        # and invocation for one server serialize; different servers do not.
+        self._catalog: CatalogCache | None = None
+        self._host: MCPHost | None = None
 
     async def _lock_for(self, name: str) -> asyncio.Lock:
         async with self._guard:
@@ -73,6 +81,65 @@ class MCPManager:
             env=resolved_env,
             endpoint=entry.endpoint,
         )
+
+    def bind_invocation(self, catalog: CatalogCache, host: MCPHost) -> None:
+        """Bind the shared catalog/host before starting managed connections."""
+        if self._connections:
+            raise RuntimeError("Bind the MCP invocation boundary before starting servers")
+        if host._catalog is not catalog:
+            raise ValueError("MCPHost must use the manager's exact CatalogCache instance")
+        self._catalog = catalog
+        self._host = host
+
+    @staticmethod
+    def _plain_tools(tools: list[Any]) -> list[dict[str, Any]]:
+        result: list[dict[str, Any]] = []
+        for tool in tools:
+            if isinstance(tool, dict):
+                item = tool
+            elif hasattr(tool, "model_dump"):
+                item = tool.model_dump(by_alias=True, exclude_none=True)
+            else:
+                raise ValueError("MCP SDK returned an unsupported tool definition")
+            result.append(item)
+        return result
+
+    async def refresh_catalog(self, name: str) -> ServerStatus:
+        """Rediscover and atomically publish a catalog under the server lease."""
+        if self._catalog is None:
+            raise RuntimeError("MCP invocation boundary is not bound")
+        key = name.casefold()
+        lock = await self._lock_for(name)
+        async with lock:
+            connection = self._connections.get(key)
+            if connection is None:
+                raise RuntimeError("MCP server is not connected")
+            tools, resources, prompts = await asyncio.gather(
+                connection.list_tools(), connection.list_resources(), connection.list_prompts()
+            )
+            self._catalog.update(name, self._plain_tools(tools))
+            current = self._status[key]
+            status = ServerStatus(current.name, "connected", len(tools), len(resources), len(prompts))
+            self._status[key] = status
+            return status
+
+    async def invoke(
+        self, *, server_id: str, tool_name: str, arguments: dict[str, Any],
+        grant: ToolGrant | None, approval_id: str | None = None,
+    ) -> Invocation:
+        """Serialize policy, approval, catalog generation and dispatch as one lease."""
+        if self._host is None:
+            raise RuntimeError("MCP invocation boundary is not bound")
+        key = server_id.casefold()
+        lock = await self._lock_for(server_id)
+        async with lock:
+            connection = self._connections.get(key)
+            if connection is None:
+                raise RuntimeError("MCP server is not connected")
+            return await self._host.invoke(
+                server_id=server_id, tool_name=tool_name, arguments=arguments,
+                grant=grant, transport=connection, approval_id=approval_id,
+            )
 
     async def start(self, name: str) -> ServerStatus:
         lock = await self._lock_for(name)
@@ -105,6 +172,8 @@ class MCPManager:
                     tools = tools_task.result()
                     resources = resources_task.result()
                     prompts = prompts_task.result()
+                if self._catalog is not None:
+                    self._catalog.update(entry.name, self._plain_tools(tools))
                 self._connections[key] = connection
                 status = ServerStatus(entry.name, "connected", len(tools),
                                       len(resources), len(prompts))
@@ -148,6 +217,8 @@ class MCPManager:
                 raise
 
             self._connections.pop(key, None)
+            if self._catalog is not None:
+                self._catalog.invalidate(current.name)
             stopped = ServerStatus(current.name, "stopped")
             self._status[key] = stopped
             return stopped
