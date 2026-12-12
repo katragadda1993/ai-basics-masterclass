@@ -331,3 +331,17 @@ Run the MCP acceptance suite in a checked-out environment, then integrate the ex
 - Remaining risk: the race remains open until all catalog mutation and dispatch paths share the same per-server gate. Direct CatalogCache mutation must not remain available to untrusted application call sites after integration.
 - Alternatives: (1) assume current start/stop locks cover the gate — rejected; (2) add a lock only in MCPHost — insufficient while catalog mutation bypasses it; (3) make the manager own both catalog mutation and invocation, or inject one shared gate everywhere — required direction.
 - No credentials or external MCP servers used; no hosted CI changes; no production-readiness claim.
+
+
+## Quality-gate record — 2026-12-12 (managed MCP generation lease)
+
+- Implemented in MCPManager: the per-server lifecycle lock now covers startup catalog publication, explicit catalog refresh, managed invocation (approval and transport completion), and catalog invalidation after successful stop.
+- Added bind_invocation(catalog, host), requiring the host to use the exact catalog instance, plus manager-owned refresh_catalog() and invoke() entry points. Different server IDs use independent locks; disconnected invocation fails closed.
+- Regression tests added: active dispatch blocks refresh until completion; stop invalidates the catalog; disconnected invocation is rejected.
+- Commits: 3c3a50cd4435c8d33c4a0926c0249f53cef77ba6 (implementation), f05a22a782aa121341cff8a29fd057a363e67284 (tests).
+- Runtime pytest, Ruff, mypy, security scan and smoke test: not run; connector-only environment, no checked-out Python runtime.
+- Benchmark impact: unmeasured. Same-server refresh/stop intentionally waits behind a long-running invocation.
+- Residual risk: CatalogCache.update/invalidate remain public synchronous methods, so direct callers can bypass the manager lease. All live call sites must route through the manager; encapsulation is still required before claiming race closure. A hung transport can delay refresh/stop. Cancellation releases the asyncio lock but does not prove the remote server stopped processing.
+- No external MCP server or credentials used; no hosted CI changes.
+
+Alternatives: a global lock was rejected because it blocks unrelated servers; a per-server manager lease was implemented as the smallest composable change; converting synchronous CatalogCache methods to async locking was deferred. The concurrency regression is committed but unexecuted.
