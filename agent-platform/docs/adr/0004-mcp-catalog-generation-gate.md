@@ -42,3 +42,12 @@ For long-running calls, the product must define a maximum lease duration and dis
 ## Consequences
 
 This decision is not implemented by the current host/catalog primitives. Do not describe the approval/catalog race as fully closed until the lifecycle manager owns every catalog mutation path and the tests above pass. The current post-consumption fingerprint recheck remains useful defense in depth.
+
+
+## Implementation audit — 2026-12-12
+
+A follow-up source inspection confirmed that `MCPManager` already has per-server locks, but they currently serialize only `start()` and `stop()`. They do not protect catalog mutation or `MCPHost.invoke()`; the ADR's selected gate is therefore not implemented by those locks. Do not count the existing lifecycle locks as partial dispatch serialization.
+
+The next change must make the manager the sole owner of the catalog and invocation path (or inject one shared gate into every mutation and invocation path). A manager-only lock is insufficient while callers can update `CatalogCache` directly. Preserve cancellation-safe release, avoid holding a global lock across transport I/O, and expose no public unguarded mutation path after integration.
+
+Audit outcome: no source changed in this review; no runtime tests executed. This clarification prevents a false-positive security claim and makes the integration boundary explicit.
