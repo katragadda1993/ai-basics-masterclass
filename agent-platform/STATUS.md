@@ -414,3 +414,21 @@ Alternatives: a global lock was rejected because it blocks unrelated servers; a 
 1. Re-read only the enabled flag: insufficient because command/endpoint/allowlist edits leave the old connection active.
 2. Compare the entire canonical config fingerprint on each dispatch (selected): deterministic, cheap, and catches all declarative changes without storing secret values.
 3. Tear down connections through registry change events: useful for prompt cleanup, but event delivery across processes and crash recovery are additional moving parts. Keep invocation-time enforcement as the security boundary even if event-driven cleanup is added later.
+
+
+## Quality-gate record — 2026-12-12 (MCP credential rotation)
+
+- Repository inspected: live MCP configuration identity already included server settings and environment-variable reference names, but not the current values behind those references. Rotating a token in the host environment without changing its variable name could leave an established session authorized with the old credential.
+- Change committed: the in-memory session fingerprint now includes SHA-256 digests of resolved environment-variable values. Plaintext credentials are neither stored in the fingerprint nor included in status output. A changed or missing referenced value changes the fingerprint and blocks new dispatch until the operator stops and restarts the session.
+- Regression test committed: rotate the referenced secret after connection, assert invocation is denied, verify the rotated value is absent from status/fingerprint representations, then explicitly restart.
+- Commits: `a36be66aa1f463964d1b03633c8dc66faddb01c2` (implementation), `030f307c03bfe4101d482851ea87e78573de6ec4` (test).
+- Verification: GitHub API accepted both file updates. Runtime pytest, Ruff, mypy, security scan and smoke test were not run; this session has repository connector access but no checked-out runtime.
+- Benchmark impact: not measured. This closes a credential-rotation authorization gap; no performance or token-efficiency improvement is claimed.
+- Residual risks: environment values are sampled when the fingerprint is computed, not continuously watched. An environment change immediately after the check can race with dispatch; the running process's environment is normally stable, but an explicit secret-provider version/lease would provide stronger semantics. Hashes of low-entropy secrets can be guessed if exposed; fingerprints remain process-local and must never be logged or persisted. Remote OAuth token refresh is not implemented by this change.
+- No external MCP server was started, no credentials were read beyond the configured environment reference during normal manager operation, no GitHub product integration was configured, and no hosted CI settings were changed.
+
+### Alternatives reviewed
+
+1. Fingerprint only the environment-variable reference name: low overhead but misses rotation under a stable name.
+2. Include a digest of each resolved value in the in-memory fingerprint (selected): detects value changes without retaining plaintext; digest is never exposed through status/logging.
+3. Introduce a secret-provider API with immutable version identifiers and revocation callbacks: stronger lifecycle semantics, but a larger interface change; defer until keychain/OAuth support is implemented.
