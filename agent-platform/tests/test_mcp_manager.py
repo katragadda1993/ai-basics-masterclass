@@ -639,3 +639,28 @@ async def test_start_fingerprints_the_exact_secret_snapshot_passed_to_transport(
         manager.registry.list()[0]
     )
     await manager.close()
+
+
+@pytest.mark.asyncio
+async def test_start_rejects_configuration_changed_during_discovery(manager):
+    instances = []
+
+    class MutatingDiscoveryConnection(FakeConnection):
+        def __init__(self, config, **kwargs):
+            super().__init__(config, **kwargs)
+            instances.append(self)
+
+        async def list_tools(self):
+            entry = manager.registry.list()[0]
+            manager.registry.upsert(entry.model_copy(update={"args": ("changed",)}))
+            return [{"name": "read"}]
+
+    manager.connection_factory = MutatingDiscoveryConnection
+    with pytest.raises(PermissionError, match="changed during connection startup"):
+        await manager.start("local")
+
+    assert len(instances) == 1
+    assert instances[0].closed, "stale startup session must be cleaned up"
+    assert not manager._connections, "stale session must never be published"
+    assert "local" not in manager._config_fingerprints
+    assert manager.status()[0].state == "error"
