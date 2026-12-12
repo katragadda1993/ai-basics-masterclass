@@ -315,3 +315,56 @@ async def test_cancelled_waiter_does_not_poison_server_generation_lock(tmp_path)
     await active
     assert (await manager.refresh_catalog("local")).state == "connected"
     await manager.close()
+
+
+
+@pytest.mark.asyncio
+async def test_cancelled_invocation_releases_generation_lease_and_keeps_connection(tmp_path):
+    from agent_platform.mcp.catalog import CatalogCache
+    from agent_platform.mcp.host import MCPHost
+    from agent_platform.mcp.policy import ToolGrant, ToolRisk, Decision
+
+    registry = MCPRegistry(tmp_path / "servers.json")
+    registry.upsert(MCPServerConfig(name="local", transport="stdio",
+                                    command="/usr/bin/python3", enabled=True))
+    entered = asyncio.Event()
+    cancelled = asyncio.Event()
+
+    class CancellableConnection(FakeConnection):
+        async def list_tools(self):
+            return [{"name": "read", "inputSchema": {
+                "type": "object", "properties": {}, "additionalProperties": False
+            }}]
+
+        async def call_tool(self, name, arguments):
+            entered.set()
+            try:
+                await asyncio.Event().wait()
+            except asyncio.CancelledError:
+                cancelled.set()
+                raise
+
+    manager = MCPManager(registry, workspace_root=tmp_path,
+                         allowed_commands=frozenset({"/usr/bin/python3"}),
+                         connection_factory=CancellableConnection)
+    catalog = CatalogCache()
+    manager.bind_invocation(catalog, MCPHost(catalog))
+    await manager.start("local")
+    grant = ToolGrant("local", "read", ToolRisk.READ, allow_read=True)
+
+    active = asyncio.create_task(manager.invoke(
+        server_id="local", tool_name="read", arguments={}, grant=grant
+    ))
+    await entered.wait()
+    active.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await active
+
+    assert cancelled.is_set()
+    assert manager.status()[0].state == "connected"
+    assert (await manager.refresh_catalog("local")).state == "connected"
+    result = await manager.invoke(
+        server_id="local", tool_name="read", arguments={}, grant=grant
+    )
+    assert result.decision is Decision.ALLOW
+    await manager.close()
