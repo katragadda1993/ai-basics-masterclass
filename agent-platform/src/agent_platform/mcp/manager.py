@@ -114,11 +114,21 @@ class MCPManager:
             connection = self._connections.get(key)
             if connection is None:
                 raise RuntimeError("MCP server is not connected")
-            tools, resources, prompts = await asyncio.gather(
-                connection.list_tools(), connection.list_resources(), connection.list_prompts()
-            )
             current = self._status[key]
-            self._catalog.update(current.name, self._plain_tools(tools))
+            try:
+                tools, resources, prompts = await asyncio.gather(
+                    connection.list_tools(), connection.list_resources(), connection.list_prompts()
+                )
+                normalized_tools = self._plain_tools(tools)
+                self._catalog.update(current.name, normalized_tools)
+            except BaseException as exc:
+                # A failed refresh cannot leave an old permission/schema snapshot
+                # usable against a server whose current capabilities are unknown.
+                self._catalog.invalidate(current.name)
+                self._status[key] = ServerStatus(
+                    current.name, "error", error=type(exc).__name__
+                )
+                raise
             status = ServerStatus(current.name, "connected", len(tools), len(resources), len(prompts))
             self._status[key] = status
             return status
@@ -134,9 +144,10 @@ class MCPManager:
         lock = await self._lock_for(server_id)
         async with lock:
             connection = self._connections.get(key)
-            if connection is None:
-                raise RuntimeError("MCP server is not connected")
-            canonical_server_id = self._status[key].name
+            current = self._status.get(key)
+            if connection is None or current is None or current.state != "connected":
+                raise RuntimeError("MCP server is not connected and healthy")
+            canonical_server_id = current.name
             return await self._host.invoke(
                 server_id=canonical_server_id, tool_name=tool_name, arguments=arguments,
                 grant=grant, transport=connection, approval_id=approval_id,
