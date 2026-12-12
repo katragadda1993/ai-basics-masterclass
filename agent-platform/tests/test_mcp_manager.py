@@ -222,3 +222,96 @@ async def test_manager_rejects_invocation_when_disconnected(tmp_path):
     with pytest.raises(RuntimeError, match="not connected"):
         await manager.invoke(server_id="missing", tool_name="x", arguments={},
                              grant=None)
+
+
+@pytest.mark.asyncio
+async def test_generation_lease_isolated_between_servers(tmp_path):
+    from agent_platform.mcp.catalog import CatalogCache
+    from agent_platform.mcp.host import MCPHost
+    from agent_platform.mcp.policy import ToolGrant, ToolRisk, Decision
+
+    registry = MCPRegistry(tmp_path / "servers.json")
+    for name in ("alpha", "beta"):
+        registry.upsert(MCPServerConfig(name=name, transport="stdio",
+                                        command="/usr/bin/python3", enabled=True))
+    entered = asyncio.Event()
+    release = asyncio.Event()
+
+    class TwoServerConnection(FakeConnection):
+        async def list_tools(self):
+            return [{"name": "read", "inputSchema": {
+                "type": "object", "properties": {}, "additionalProperties": False
+            }}]
+
+        async def call_tool(self, name, arguments):
+            if self.config.server_id == "alpha":
+                entered.set()
+                await release.wait()
+            return {"content": [{"type": "text", "text": self.config.server_id}]}
+
+    manager = MCPManager(registry, workspace_root=tmp_path,
+                         allowed_commands=frozenset({"/usr/bin/python3"}),
+                         connection_factory=TwoServerConnection)
+    catalog = CatalogCache()
+    manager.bind_invocation(catalog, MCPHost(catalog))
+    await asyncio.gather(manager.start("alpha"), manager.start("beta"))
+
+    active = asyncio.create_task(manager.invoke(
+        server_id="alpha", tool_name="read", arguments={},
+        grant=ToolGrant("alpha", "read", ToolRisk.READ, allow_read=True)
+    ))
+    await entered.wait()
+
+    # A long call on alpha must not block beta's catalog refresh.
+    beta_refresh = await asyncio.wait_for(manager.refresh_catalog("beta"), timeout=0.2)
+    assert beta_refresh.state == "connected"
+    release.set()
+    assert (await active).decision is Decision.ALLOW
+    await manager.close()
+
+
+@pytest.mark.asyncio
+async def test_cancelled_waiter_does_not_poison_server_generation_lock(tmp_path):
+    from agent_platform.mcp.catalog import CatalogCache
+    from agent_platform.mcp.host import MCPHost
+    from agent_platform.mcp.policy import ToolGrant, ToolRisk
+
+    registry = MCPRegistry(tmp_path / "servers.json")
+    registry.upsert(MCPServerConfig(name="local", transport="stdio",
+                                    command="/usr/bin/python3", enabled=True))
+    entered = asyncio.Event()
+    release = asyncio.Event()
+
+    class BlockingConnection(FakeConnection):
+        async def list_tools(self):
+            return [{"name": "read", "inputSchema": {
+                "type": "object", "properties": {}, "additionalProperties": False
+            }}]
+
+        async def call_tool(self, name, arguments):
+            entered.set()
+            await release.wait()
+            return {"content": [{"type": "text", "text": "ok"}]}
+
+    manager = MCPManager(registry, workspace_root=tmp_path,
+                         allowed_commands=frozenset({"/usr/bin/python3"}),
+                         connection_factory=BlockingConnection)
+    catalog = CatalogCache()
+    manager.bind_invocation(catalog, MCPHost(catalog))
+    await manager.start("local")
+    grant = ToolGrant("local", "read", ToolRisk.READ, allow_read=True)
+
+    active = asyncio.create_task(manager.invoke(
+        server_id="local", tool_name="read", arguments={}, grant=grant
+    ))
+    await entered.wait()
+    waiter = asyncio.create_task(manager.refresh_catalog("local"))
+    await asyncio.sleep(0)
+    waiter.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await waiter
+
+    release.set()
+    await active
+    assert (await manager.refresh_catalog("local")).state == "connected"
+    await manager.close()
