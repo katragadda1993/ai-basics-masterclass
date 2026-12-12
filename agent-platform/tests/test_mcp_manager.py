@@ -691,3 +691,26 @@ async def test_start_revalidates_live_registry_enablement_and_presence(manager, 
     assert instances[0].closed
     assert not manager._connections
     assert "local" not in manager._config_fingerprints
+
+
+@pytest.mark.asyncio
+async def test_repeated_stop_invalidates_stale_catalog_snapshot(manager):
+    from agent_platform.mcp.catalog import CatalogCache
+    from agent_platform.mcp.host import MCPHost
+
+    catalog = CatalogCache()
+    manager.bind_invocation(catalog, MCPHost(catalog))
+    await manager.start("local")
+    assert catalog.get("local") is not None
+
+    await manager.stop("local")
+    assert catalog.get("local") is None
+
+    # Idempotent cleanup must preserve the disconnected invariant even if
+    # a stale cache entry is reintroduced by recovery or an older process.
+    catalog.update("local", [{
+        "name": "read",
+        "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False},
+    }])
+    await manager.stop("local")
+    assert catalog.get("local") is None
