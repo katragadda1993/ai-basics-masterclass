@@ -383,3 +383,16 @@ Alternatives: a global lock was rejected because it blocks unrelated servers; a 
 - Residual risks: direct callers can still mutate the public CatalogCache outside MCPManager; transport cancellation remains server-dependent; no live GitHub server or remote OAuth flow was exercised. A refresh can fail transiently and require operator retry, intentionally preferring fail-closed behavior over availability.
 - No credentials accessed, no external side effects, and no hosted CI changes. No production-readiness claim.
 - Next milestone: encapsulate catalog mutation, then run the complete credential-free mock MCP acceptance suite in a checked-out environment.
+
+
+## Quality-gate record — 2026-12-12 (live MCP server revocation)
+
+- Repository inspected: the manager checked the server registry at startup, but invocation trusted the in-memory connection state thereafter. Disabling a server in the registry did not immediately revoke new calls until the transport was stopped.
+- Change committed: every invocation now re-reads the matching registry entry while holding that server's generation lease. Missing or disabled entries fail with `PermissionError` before host policy/transport dispatch. An already-running call is not retroactively cancelled; explicit stop remains responsible for transport cleanup.
+- Regression test committed: start a server, disable its registry entry, verify a subsequent invocation is denied, then verify explicit stop closes the retained connection.
+- Commits: `a748cabac84cee94ac5ccf88579b4d052ce5472a` (implementation), `a105ade877d6879c5ce2ef02a27adb9a3afead44` (test).
+- Runtime pytest, Ruff, mypy, security scan and smoke test: not run; this run has GitHub connector access but no checked-out runtime.
+- Benchmark impact: not measured. This is a permission-revocation correctness improvement; no throughput or token savings are claimed.
+- Residual risk: registry re-read is process-local to this manager's registry view; another process editing a shared registry file may still have filesystem/cache consistency considerations. An already-dispatched remote operation cannot be recalled by disabling the entry. Operators must stop the server to terminate the transport and inspect ambiguous remote writes before retrying.
+- Three options reviewed: (1) only disable the UI toggle and wait for restart, rejected as delayed revocation; (2) re-read enabled state before dispatch under the per-server lease, selected; (3) asynchronously terminate the connection immediately on registry mutation, deferred because registry mutations currently have no manager event hook and cancellation semantics for in-flight remote writes need a separate contract.
+- No external MCP server or credentials used. Hosted CI remains unchanged.
