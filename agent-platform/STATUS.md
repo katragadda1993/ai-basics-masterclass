@@ -563,3 +563,18 @@ Alternatives: a global lock was rejected because it blocks unrelated servers; a 
 - Failure/recovery: manager stop retains ownership on close failure; reconciliation stops stale sessions before starting replacements; no automatic tool retries or external writes occur through these endpoints.
 - No GitHub MCP credentials or external MCP servers were connected. No hosted CI configuration changed. No production-readiness claim.
 - Next milestone: add operator-visible lifecycle controls to the MCP page and execute the focused manager/stdio fixture suites in a real checkout.
+
+
+## Quality-gate record — 2026-12-13 (MCP lifecycle operator UI)
+
+- Added live lifecycle controls to `/mcp`: status refresh, per-profile start/stop, and explicit reconcile. Start is disabled for disabled profiles. Removing a profile warns the operator to stop its connection first.
+- Preserved the separation between configuration, connection lifecycle and tool grants. The UI explicitly states that connecting does not grant tool permissions.
+- Fixed the endpoint field selector typo and added `tests/test_mcp_lifecycle_ui.py`.
+- Documentation updated in `docs/MCP_SETTINGS_UI.md`.
+- Commits: `302b10c9759851cdb00a1d6cc0e4c89f73c92e68`, `c93075aff8987adb99e153b2c161eaf467af38d8`, `882532ddbf73bdc05a2f157edddc9e94c75befcf`, `3ec493c5efb115f04328b52bc633f253fa9c50c2`.
+- Verification: GitHub writes succeeded; tests, browser execution, lint, type checks, security scans and smoke test were not run because no checked-out runtime was available. No test pass is claimed.
+- Benchmark impact: unmeasured; no task-success, usability or token-efficiency claim.
+- Residual risks: no authentication beyond loopback restrictions; no effective tool-grant UI, credential vault or OAuth; no full two-server MCP acceptance run. Reconcile can start enabled entries and should only be used after reviewing profiles and allowlists.
+- Three approaches reviewed: curl-only operations (safe but inconvenient), lifecycle controls in the existing settings page (selected), and a separate supervisor/dashboard (deferred as premature complexity).
+- Failure cases considered: status refresh after failed operations, explicit rather than automatic reconcile, stop-before-remove warning, and clear separation of connection from authorization. Runtime cancellation/reconnect/failure testing remains outstanding.
+- No external MCP server or credentials were used; hosted CI was unchanged; no release-readiness claim.
