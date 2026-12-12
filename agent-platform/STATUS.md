@@ -595,3 +595,21 @@ Alternatives: a global lock was rejected because it blocks unrelated servers; a 
 1. Invalidate only after successful close: misses recovery with an absent connection handle.
 2. Invalidate on every stop request (selected): idempotent and restores the disconnected invariant.
 3. Retain catalogs across disconnect: rejected because cached schemas must not imply current server capabilities.
+
+
+## Quality-gate record — 2026-12-13 (unhealthy MCP session recovery)
+
+- Repository inspected: a capability refresh failure invalidated the catalog and marked the server unhealthy, but deliberately retained the transport handle for safe cleanup. The existing `start()` fast path returned that unhealthy status whenever the handle remained in `_connections`; consequently, `reconcile()` could not recover the server even when its configuration was unchanged.
+- Change committed: an explicit start/reconcile now attempts to close an owned unhealthy session before replacement. If close fails, ownership is retained, the catalog is invalidated, and restart fails closed. On successful close, the old handle/fingerprint are removed and normal startup performs fresh capability discovery.
+- Regression test committed: refresh failure retains the old handle; reconcile closes it and establishes a distinct healthy connection.
+- Commits: `2bc3c11a0bf145c2a67ad7d70ef124979f01290f` (manager), `bb35fd11c30c6000593eb4bc40ef99362a299ead` (regression test).
+- Verification: GitHub file updates succeeded. Runtime pytest, Ruff, mypy, dependency/security scans and application smoke test were not run; this session has repository connector access but no checked-out runtime. No test pass is claimed.
+- Benchmark impact: not measured. This repairs a recovery path; no latency, success-rate or token-efficiency improvement is quantified.
+- Remaining risks: a transport close can have ambiguous effects if the underlying process/session partially exits. The implementation retains the handle on close failure for operator retry and does not automatically retry tool calls. Reconcile remains explicit; no background supervisor is introduced.
+- No external MCP credentials or GitHub MCP server were used. No hosted CI changes and no production-readiness claim.
+
+### Alternatives reviewed
+
+1. Return the existing unhealthy status: rejected because it makes recovery impossible through the documented reconcile operation.
+2. Drop the handle and start a replacement: rejected because it can orphan a still-running subprocess/session if close fails.
+3. Close the owned unhealthy handle first, retain it on cleanup failure, then create a fresh session (selected): preserves ownership and prevents overlapping sessions under one logical identity.
