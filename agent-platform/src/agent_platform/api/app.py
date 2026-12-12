@@ -1,5 +1,7 @@
 """HTTP API and minimal browser UI for the local-first agent foundation."""
 
+from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI, HTTPException, Query
@@ -13,6 +15,12 @@ from agent_platform.models.ollama import OllamaProvider, ProviderError
 from agent_platform.storage.sqlite import TaskStore
 from agent_platform.api.mcp_routes import router as mcp_router
 from agent_platform.api.mcp_ui import router as mcp_ui_router
+from agent_platform.api.mcp_lifecycle import router as mcp_lifecycle_router
+from agent_platform.api.mcp_routes import registry as mcp_registry
+from agent_platform.mcp.approval_store import SQLiteApprovalStore
+from agent_platform.mcp.catalog import CatalogCache
+from agent_platform.mcp.host import MCPHost
+from agent_platform.mcp.manager import MCPManager
 
 settings = get_settings()
 if not settings.database_url.startswith("sqlite:///"):
@@ -21,14 +29,36 @@ database_path = settings.database_url.removeprefix("sqlite:///")
 store = TaskStore(database_path)
 provider = OllamaProvider(settings)
 
+@asynccontextmanager
+async def lifespan(application: FastAPI):
+    """Own MCP connections and approval persistence for the app lifetime."""
+    catalog = CatalogCache()
+    approval_store = SQLiteApprovalStore("data/mcp-approvals.db")
+    host = MCPHost(catalog, approval_store=approval_store)
+    manager = MCPManager(
+        mcp_registry,
+        workspace_root=Path.cwd().resolve(strict=True),
+        allowed_commands=frozenset(v.strip() for v in settings.mcp_allowed_commands.split(",") if v.strip()),
+        allowed_http_hosts=frozenset(v.strip().casefold() for v in settings.mcp_allowed_http_hosts.split(",") if v.strip()),
+    )
+    manager.bind_invocation(catalog, host)
+    application.state.mcp_manager = manager
+    try:
+        yield
+    finally:
+        await manager.close()
+
+
 app = FastAPI(
     title=settings.name,
+    lifespan=lifespan,
     version=__version__,
     docs_url="/docs" if settings.env != "production" else None,
     redoc_url=None,
 )
 
 app.include_router(mcp_router)
+app.include_router(mcp_lifecycle_router)
 app.include_router(mcp_ui_router)
 
 
