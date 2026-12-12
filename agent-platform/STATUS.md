@@ -530,3 +530,18 @@ Alternatives: a global lock was rejected because it blocks unrelated servers; a 
 - Residual risks: transport cleanup after cancellation can still fail and requires explicit stop retry. The settings API and UI still edit configuration only; they do not expose manager reconciliation or live status. GitHub MCP is documented but not connected.
 - No external MCP server or credentials used. No hosted CI changed. No production-readiness claim.
 - Next milestone: wire a single application-owned MCP manager into FastAPI lifespan and expose loopback-only status/reconcile/start/stop operations, with explicit command/host allowlists and approval policy remaining outside the model.
+
+
+
+## Quality-gate record — 2026-12-13 (catalog refresh cancellation)
+
+- Re-inspected the current MCP manager, API wiring, registry, invocation host and reconciliation tests. The settings API still edits declarative configuration only; the live manager is not owned by the FastAPI application lifecycle.
+- Added a regression test for cancellation during concurrent catalog discovery. The manager must propagate `CancelledError`, invalidate the previously cached catalog (capabilities are now unknown), mark the server unhealthy, and retain ownership of the connection for explicit cleanup.
+- Commit: `bed9fac8e1e53eba751d7b4dcae3728b145fa286` (test only).
+- Verification: GitHub accepted the test file update. Runtime pytest, Ruff, mypy, security scan and app smoke test were not run; this environment has repository connector access but no checked-out runtime. The test is committed, not reported as passing.
+- Benchmark impact: not measured; this is lifecycle correctness coverage.
+- Alternatives: (1) retain the old catalog after interrupted discovery (unsafe because capability freshness is unknown); (2) invalidate and mark the connection unhealthy while propagating cancellation (selected); (3) shield discovery to completion (rejected because operator cancellation must remain effective).
+- Failure handling: the connection handle remains registered so an operator can retry `stop()`; automatic restart/replay is not attempted. A failed close still requires explicit cleanup and must block replacement startup.
+- Remaining risks: no app-owned manager/lifespan wiring, no live lifecycle endpoints/UI, no durable task worker, and no runtime acceptance results. The manager remains an isolated library component; registry edits do not connect or disconnect servers.
+- No GitHub MCP credentials or external MCP servers were used. No hosted CI configuration changed. No production-readiness claim.
+- Next milestone: integrate one application-owned manager into FastAPI lifespan, then expose status and explicit reconcile operations behind loopback and lifecycle safety checks. Do not expose arbitrary tool invocation until effective grants and human approval are integrated.
