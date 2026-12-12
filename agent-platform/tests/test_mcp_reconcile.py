@@ -5,6 +5,8 @@ from pathlib import Path
 
 import pytest
 
+from agent_platform.mcp.catalog import CatalogCache
+from agent_platform.mcp.host import MCPHost
 from agent_platform.mcp.manager import MCPManager
 from agent_platform.mcp.registry import MCPRegistry, MCPServerConfig
 
@@ -165,3 +167,29 @@ async def test_reconcile_cancellation_does_not_start_later_servers(setup, monkey
 
     assert calls == ["local"]
     assert not manager._connections
+
+
+
+@pytest.mark.asyncio
+async def test_refresh_cancellation_invalidates_catalog_and_propagates(setup):
+    _, manager = setup
+    catalog = CatalogCache()
+    manager.bind_invocation(catalog, MCPHost(catalog))
+    await manager.start("local")
+    connection = Connection.instances[0]
+    catalog.update("local", [{
+        "name": "read",
+        "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False},
+    }])
+
+    async def cancelled_discovery():
+        raise asyncio.CancelledError
+
+    connection.list_tools = cancelled_discovery
+
+    with pytest.raises(asyncio.CancelledError):
+        await manager.refresh_catalog("local")
+
+    assert catalog.get("local") is None
+    assert manager.status()[0].state == "error"
+    assert manager._connections["local"] is connection
