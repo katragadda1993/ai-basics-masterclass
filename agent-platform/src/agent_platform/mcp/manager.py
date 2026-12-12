@@ -320,7 +320,7 @@ class MCPManager:
         """
         entries = self.registry.list()
         desired = {item.name.casefold(): item for item in entries}
-        failures: list[BaseException] = []
+        failures: list[Exception] = []
 
         # Stop stale sessions first so an old capability set cannot overlap
         # with a replacement session under the same logical server identity.
@@ -342,7 +342,7 @@ class MCPManager:
             if stale:
                 try:
                     await self.stop(current.name)
-                except BaseException as exc:
+                except Exception as exc:
                     failures.append(exc)
 
         # A failed stop must prevent replacement startup: otherwise two
