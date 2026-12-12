@@ -58,7 +58,7 @@ async function refreshLifecycle(){try{const d=await api('/v1/mcp/lifecycle/statu
 $('lifecycle-refresh').onclick=refreshLifecycle;
 $('reconcile').onclick=()=>lifecycle('/v1/mcp/lifecycle/reconcile','Reconciliation completed');
 $('save').onclick=async()=>{try{const transport=$('transport').value,env_refs={};for(const line of lines($('env').value)){const i=line.indexOf('=');if(i<1)throw Error('Environment reference must use NAME=ENV_VARIABLE');env_refs[line.slice(0,i).trim()]=line.slice(i+1).trim();}
-const name=$('name').value.trim();const body={name,transport,enabled:$('enabled').checked,command:transport==='stdio'?$('command').value.trim():null,args:transport==='stdio'?lines($('args').value):[],endpoint:transport==='streamable_http'?$ ('endpoint').value.trim():null,env_refs,allowed_tools:lines($('tools').value)};
+const name=$('name').value.trim();const body={name,transport,enabled:$('enabled').checked,command:transport==='stdio'?$('command').value.trim():null,args:transport==='stdio'?lines($('args').value):[],endpoint:transport==='streamable_http'?$('endpoint').value.trim():null,env_refs,allowed_tools:lines($('tools').value)};
 await api('/v1/mcp/servers/'+encodeURIComponent(name),{method:'PUT',body:JSON.stringify(body)});status('Saved. Not connected; no permissions granted.');refresh();}catch(e){status(e.message);}};
 refresh();
 </script></body></html>"""
