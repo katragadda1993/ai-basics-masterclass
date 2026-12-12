@@ -116,9 +116,13 @@ class MCPManager:
                 raise RuntimeError("MCP server is not connected")
             current = self._status[key]
             try:
-                tools, resources, prompts = await asyncio.gather(
-                    connection.list_tools(), connection.list_resources(), connection.list_prompts()
-                )
+                async with asyncio.TaskGroup() as group:
+                    tools_task = group.create_task(connection.list_tools())
+                    resources_task = group.create_task(connection.list_resources())
+                    prompts_task = group.create_task(connection.list_prompts())
+                tools = tools_task.result()
+                resources = resources_task.result()
+                prompts = prompts_task.result()
                 normalized_tools = self._plain_tools(tools)
                 self._catalog.update(current.name, normalized_tools)
             except BaseException as exc:
