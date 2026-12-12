@@ -14,7 +14,7 @@ Last repository update: 2026-12-11
 | Loopback MCP configuration API | Implemented; runtime verification pending | CRUD only; direct peer loopback check and Origin/Host validation for browser-originated requests |
 | GitHub MCP integration | Planned | No product-side server configured |
 | Remote MCP acceptance suite | Planned | OAuth, reconnect, cancellation, failure injection pending |
-| MCP settings UI and lifecycle manager | Planned | Registry is not yet wired into web UI or host lifecycle |
+| MCP settings UI and lifecycle manager | Partial | Manager owns managed start/stop, catalog refresh and invocation lease; registry/UI integration and direct-cache encapsulation remain pending |
 | Durable task worker and event stream | Planned | Current task API is synchronous |
 | Repository-aware coding workflow | Planned | No repository mutation or command execution |
 | VS Code extension | Planned | Not implemented |
@@ -338,7 +338,7 @@ Run the MCP acceptance suite in a checked-out environment, then integrate the ex
 - Implemented in MCPManager: the per-server lifecycle lock now covers startup catalog publication, explicit catalog refresh, managed invocation (approval and transport completion), and catalog invalidation after successful stop.
 - Added bind_invocation(catalog, host), requiring the host to use the exact catalog instance, plus manager-owned refresh_catalog() and invoke() entry points. Different server IDs use independent locks; disconnected invocation fails closed.
 - Regression tests added: active dispatch blocks refresh until completion; stop invalidates the catalog; disconnected invocation is rejected.
-- Commits: 3c3a50cd4435c8d33c4a0926c0249f53cef77ba6 (implementation), f05a22a782aa121341cff8a29fd057a363e67284 (tests).
+- Commits: 3c3a50cd4435c8d33c4a0926c0249f53cef77ba6 (implementation), f05a22a782aa121341cff8a29fd057a363e67284 (tests), b1a374e2ad613d83e314b4fe80c8179b2762c71f (canonical server identity).
 - Runtime pytest, Ruff, mypy, security scan and smoke test: not run; connector-only environment, no checked-out Python runtime.
 - Benchmark impact: unmeasured. Same-server refresh/stop intentionally waits behind a long-running invocation.
 - Residual risk: CatalogCache.update/invalidate remain public synchronous methods, so direct callers can bypass the manager lease. All live call sites must route through the manager; encapsulation is still required before claiming race closure. A hung transport can delay refresh/stop. Cancellation releases the asyncio lock but does not prove the remote server stopped processing.
