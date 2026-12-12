@@ -450,6 +450,10 @@ async def test_cancelled_startup_retains_connection_when_cleanup_fails(tmp_path)
     startup = asyncio.create_task(manager.start("local"))
     await discovery.wait()
     startup.cancel()
+    # The first cancellation interrupts discovery; inject another while the
+    # compensating close is blocked to exercise the ownership-retention path.
+    await cleanup.wait()
+    startup.cancel()
     with pytest.raises(asyncio.CancelledError):
         await startup
 
