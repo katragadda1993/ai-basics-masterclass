@@ -345,3 +345,15 @@ Run the MCP acceptance suite in a checked-out environment, then integrate the ex
 - No external MCP server or credentials used; no hosted CI changes.
 
 Alternatives: a global lock was rejected because it blocks unrelated servers; a per-server manager lease was implemented as the smallest composable change; converting synchronous CatalogCache methods to async locking was deferred. The concurrency regression is committed but unexecuted.
+
+
+## Quality-gate record — 2026-12-12 (MCP generation-lease failure paths)
+
+- Re-inspected the current manager, catalog, manager tests and product status before continuing. The manager holds a per-server lock through approval and transport dispatch; cancellation of an asyncio waiter should release only that waiter's acquisition attempt, not corrupt the lock.
+- Added two focused regression tests: a blocked invocation on one server does not block a second server's catalog refresh; cancelling a refresh task while it waits behind an active invocation does not poison the lock and a later refresh succeeds.
+- Commit: `4b96e2300c3742d5484a58d26a2e80a524cc0e64` (tests only).
+- Verification: GitHub accepted the file update. Tests, Ruff, mypy, security scans and application smoke tests were not run because this run has repository connector access but no checked-out Python runtime. No runtime pass is claimed.
+- Benchmark impact: not measured. These are concurrency regression tests, not evidence of improved task success, latency or token efficiency.
+- Alternatives reviewed: (1) global lock, rejected because it serializes unrelated servers; (2) one lock per server, retained; (3) async lock inside CatalogCache, deferred because it would require changing the synchronous cache API. Cancellation is tested at the waiting boundary; cancellation during a transport call remains transport-dependent and cannot prove a remote operation stopped.
+- Remaining risks: public CatalogCache.update/invalidate methods can still be called outside MCPManager, so the generation guarantee depends on all live mutation call sites using the manager. The wider MCP acceptance suite and runtime remain unverified. No external MCP server or credentials were used, and no hosted CI was enabled.
+- Next milestone: encapsulate catalog mutation behind a manager-owned interface, audit all call sites, then execute the complete MCP acceptance suite in a checked-out environment.
