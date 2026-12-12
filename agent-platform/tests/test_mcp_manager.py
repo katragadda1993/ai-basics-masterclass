@@ -714,3 +714,31 @@ async def test_repeated_stop_invalidates_stale_catalog_snapshot(manager):
     }])
     await manager.stop("local")
     assert catalog.get("local") is None
+
+
+@pytest.mark.asyncio
+async def test_reconcile_restarts_transport_after_catalog_refresh_failure(manager):
+    from agent_platform.mcp.catalog import CatalogCache
+    from agent_platform.mcp.host import MCPHost
+
+    catalog = CatalogCache()
+    manager.bind_invocation(catalog, MCPHost(catalog))
+    await manager.start("local")
+    original = manager._connections["local"]
+
+    async def broken_tools():
+        raise ValueError("temporary discovery failure")
+
+    original.list_tools = broken_tools
+    with pytest.raises(ExceptionGroup):
+        await manager.refresh_catalog("local")
+    assert manager.status()[0].state == "error"
+    assert manager._connections["local"] is original
+
+    # Reconcile now closes the retained unhealthy session before starting a
+    # fresh one; it must not report a false healthy state for the old handle.
+    status = await manager.reconcile()
+    assert status[0].state == "connected"
+    assert original.closed
+    assert manager._connections["local"] is not original
+    await manager.close()
