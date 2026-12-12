@@ -14,7 +14,8 @@ Last repository update: 2026-12-12
 | Loopback MCP configuration API | Implemented; runtime verification pending | CRUD only; direct peer loopback check and Origin/Host validation for browser-originated requests |
 | GitHub MCP integration | Planned | No product-side server configured |
 | Remote MCP acceptance suite | Planned | OAuth, reconnect, cancellation, failure injection pending |
-| MCP settings UI and lifecycle manager | Partial | Manager owns managed start/stop, catalog refresh and invocation lease; registry/UI integration and direct-cache encapsulation remain pending |
+| MCP manager and FastAPI lifecycle API | Implemented; runtime verification pending | Lifespan-owned manager, SQLite approval ledger, explicit loopback status/start/stop/reconcile routes; no HTTP tool invocation |
+| MCP settings UI and effective grant management | Partial | Declarative profile editor exists; live status/start/stop controls and effective grant UI remain pending |
 | Durable task worker and event stream | Planned | Current task API is synchronous |
 | Repository-aware coding workflow | Planned | No repository mutation or command execution |
 | VS Code extension | Planned | Not implemented |
