@@ -129,3 +129,18 @@ async def test_reconcile_does_not_start_replacement_if_stale_stop_fails(setup):
     assert calls == 1
     assert len(Connection.instances) == 1
     assert manager._connections["local"] is original
+
+
+@pytest.mark.asyncio
+async def test_reconcile_propagates_cancellation_during_startup(setup, monkeypatch):
+    registry, manager = setup
+
+    async def cancel_start(name):
+        raise asyncio.CancelledError
+
+    import asyncio
+
+    monkeypatch.setattr(manager, "start", cancel_start)
+
+    with pytest.raises(asyncio.CancelledError):
+        await manager.reconcile()
