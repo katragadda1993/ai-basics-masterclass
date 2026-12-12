@@ -24,6 +24,8 @@ class Settings(BaseSettings):
     database_url: str = "sqlite:///./data/agent-platform.db"
     privacy_mode: Literal["local_only", "hybrid", "cloud"] = "local_only"
     ollama_base_url: str = "http://127.0.0.1:11434"
+    mcp_allowed_commands: str = ""
+    mcp_allowed_http_hosts: str = ""
 
 
 @lru_cache(maxsize=1)
