@@ -357,3 +357,15 @@ Alternatives: a global lock was rejected because it blocks unrelated servers; a 
 - Alternatives reviewed: (1) global lock, rejected because it serializes unrelated servers; (2) one lock per server, retained; (3) async lock inside CatalogCache, deferred because it would require changing the synchronous cache API. Cancellation is tested at the waiting boundary; cancellation during a transport call remains transport-dependent and cannot prove a remote operation stopped.
 - Remaining risks: public CatalogCache.update/invalidate methods can still be called outside MCPManager, so the generation guarantee depends on all live mutation call sites using the manager. The wider MCP acceptance suite and runtime remain unverified. No external MCP server or credentials were used, and no hosted CI was enabled.
 - Next milestone: encapsulate catalog mutation behind a manager-owned interface, audit all call sites, then execute the complete MCP acceptance suite in a checked-out environment.
+
+## Quality-gate record — 2026-12-12 (startup cancellation cleanup ownership)
+
+- Repository inspection found a lifecycle gap: if startup failed or was cancelled and the compensating transport close also failed/cancelled, the manager swallowed the cleanup error and discarded the only connection handle. This could orphan a stdio child/session and made operator retry impossible.
+- Change committed: startup failure now retains the connection handle and reports a sanitized error state whenever compensating cleanup fails. The existing explicit stop() path can retry cleanup; successful cleanup still leaves no registered connection.
+- Regression test committed: cancel discovery, inject a second cancellation during compensating close, assert the handle remains owned, then retry stop() and assert the second close succeeds.
+- Commits: 816106232de29cd1a44fef016e7989b90876eeb2 (manager fix), 00b63df7db00ccaab98c2d55df5d545d6e157178 (regression test).
+- Verification: GitHub content updates succeeded. Python tests, Ruff, mypy, security scan and application smoke test were not run because this connector-only session has no checked-out runtime. No benchmark was run; reliability impact is a regression invariant, not a measured pass-rate improvement.
+- Alternatives: (1) discard failed connection and rely on process exit (rejected: ownership is lost); (2) retain handle and require explicit cleanup retry (selected); (3) spawn a background reaper (deferred: adds hidden lifecycle activity and shutdown races).
+- Residual risks: retrying a close may itself fail repeatedly; the operator must keep the manager alive and retry or terminate the parent process under a documented recovery procedure. A process crash still relies on OS child-process semantics. No remote server was connected and no credentials were used.
+- No hosted CI settings were changed. No production-readiness claim.
+
