@@ -501,3 +501,6 @@ Alternatives: a global lock was rejected because it blocks unrelated servers; a 
 1. Stop sessions synchronously inside registry mutation: rejected because the registry is a durable configuration store and should not own network/process lifecycle.
 2. Explicit reconciliation operation (selected): keeps config writes deterministic and lifecycle transitions observable, while enabling settings UI integration later.
 3. Background polling supervisor: deferred until the application worker lifecycle and shutdown semantics are in place; adding a hidden polling loop now would make tests and shutdown less predictable.
+
+
+- Follow-up review: reconciliation catches ordinary operational exceptions but deliberately propagates task cancellation. This prevents a cancelled settings/shutdown operation from being converted into a misleading aggregate failure or continuing to start other servers. Commit: `d228ec740f82f95b3e967c18f71cabd3684a1883`.
