@@ -592,3 +592,24 @@ async def test_secret_rotation_revokes_live_session_without_exposing_secret(mana
     await manager.stop("local")
     assert (await manager.start("local")).state == "connected"
     await manager.close()
+
+
+
+def test_secret_fingerprint_uses_keyed_digest_not_offline_guessable_hash(manager):
+    import hashlib
+    import json
+
+    entry = manager.registry.list()[0]
+    fingerprint = manager._config_fingerprint(entry)
+    legacy_payload = {
+        "config": entry.model_dump(mode="json"),
+        "resolved_env_digests": {
+            "API_TOKEN": hashlib.sha256(b"secret-value").hexdigest()
+        },
+    }
+    canonical = json.dumps(legacy_payload, sort_keys=True, separators=(",", ":"),
+                           ensure_ascii=True)
+    legacy_fingerprint = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+    assert fingerprint != legacy_fingerprint
+    assert "secret-value" not in fingerprint
