@@ -235,7 +235,18 @@ class MCPManager:
                 # Configuration may be edited or credentials rotated while the
                 # handshake/discovery awaits the remote server. Do not publish a
                 # live session whose identity is already stale at startup.
-                if self._config_fingerprint(entry) != config_fingerprint:
+                # Re-read the registry after the awaited handshake. The original
+                # Pydantic entry is an immutable snapshot; fingerprinting it again
+                # would miss an operator replacing/removing/disabling that entry.
+                current_entry = next(
+                    (item for item in self.registry.list()
+                     if item.name.casefold() == key), None
+                )
+                if (
+                    current_entry is None
+                    or not current_entry.enabled
+                    or self._config_fingerprint(current_entry) != config_fingerprint
+                ):
                     raise PermissionError(
                         "MCP server configuration changed during connection startup"
                     )
