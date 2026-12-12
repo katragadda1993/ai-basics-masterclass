@@ -564,3 +564,31 @@ async def test_config_change_revokes_live_session_until_explicit_restart(manager
     await manager.stop("local")
     assert (await manager.start("local")).state == "connected"
     await manager.close()
+
+
+@pytest.mark.asyncio
+async def test_secret_rotation_revokes_live_session_without_exposing_secret(manager, monkeypatch):
+    from agent_platform.mcp.catalog import CatalogCache
+    from agent_platform.mcp.host import MCPHost
+    from agent_platform.mcp.policy import ToolGrant, ToolRisk
+
+    catalog = CatalogCache()
+    manager.bind_invocation(catalog, MCPHost(catalog))
+    await manager.start("local")
+    old_fingerprint = manager._config_fingerprints["local"]
+
+    monkeypatch.setenv("TEST_MCP_TOKEN", "rotated-secret-value")
+
+    assert manager._config_fingerprint(manager.registry.list()[0]) != old_fingerprint
+    assert "rotated-secret-value" not in repr(manager.status())
+    assert "rotated-secret-value" not in repr(manager._config_fingerprints)
+
+    with pytest.raises(PermissionError, match="configuration changed"):
+        await manager.invoke(
+            server_id="local", tool_name="read", arguments={},
+            grant=ToolGrant("local", "read", ToolRisk.READ, allow_read=True),
+        )
+
+    await manager.stop("local")
+    assert (await manager.start("local")).state == "connected"
+    await manager.close()
