@@ -545,3 +545,20 @@ Alternatives: a global lock was rejected because it blocks unrelated servers; a 
 - Remaining risks: no app-owned manager/lifespan wiring, no live lifecycle endpoints/UI, no durable task worker, and no runtime acceptance results. The manager remains an isolated library component; registry edits do not connect or disconnect servers.
 - No GitHub MCP credentials or external MCP servers were used. No hosted CI configuration changed. No production-readiness claim.
 - Next milestone: integrate one application-owned manager into FastAPI lifespan, then expose status and explicit reconcile operations behind loopback and lifecycle safety checks. Do not expose arbitrary tool invocation until effective grants and human approval are integrated.
+
+
+## Quality-gate record — 2026-12-13 (FastAPI-owned MCP lifecycle)
+
+- Re-inspected the FastAPI app, manager, registry, catalog, invocation host and approval store. The manager previously existed only as an isolated component; no app lifespan owned its connections.
+- Added a FastAPI lifespan that creates one catalog, SQLite approval ledger, MCPHost and MCPManager, binds the invocation boundary before use, and closes managed connections during shutdown.
+- Added loopback-only status/start/stop/reconcile routes. Lifecycle routes deliberately do not expose tool invocation. Starting/reconciling is explicit rather than triggered by registry edits.
+- Added explicit executable and HTTPS hostname allowlists. Both are empty by default and are loaded from APP_MCP_ALLOWED_COMMANDS and APP_MCP_ALLOWED_HTTP_HOSTS.
+- Added API regression tests for status without auto-start and rejection of an unknown server start. These tests are committed but were not executed.
+- Updated .env.example and README with endpoint and operator guidance.
+- Verification: GitHub file writes succeeded. Python tests, Ruff, mypy, security scan, smoke test and actual stdio mock handshake were not run because this session has no checked-out runtime. No runtime pass is claimed.
+- Benchmark impact: unmeasured; lifecycle integration only.
+- Residual risks: the product still has no authentication and must remain bound to loopback. Lifecycle routes are not yet covered by executed tests. There is no effective grant-management UI or invocation endpoint, and no OAuth flow. Shutdown errors can surface if a child process fails to close. Relative state paths assume the documented product working directory.
+- Alternatives reviewed: per-request managers (rejected due to ambiguous connection ownership); one lifespan-owned manager with explicit operations (selected); separate supervisor service (deferred until durable worker semantics justify another process).
+- Failure/recovery: manager stop retains ownership on close failure; reconciliation stops stale sessions before starting replacements; no automatic tool retries or external writes occur through these endpoints.
+- No GitHub MCP credentials or external MCP servers were connected. No hosted CI configuration changed. No production-readiness claim.
+- Next milestone: add operator-visible lifecycle controls to the MCP page and execute the focused manager/stdio fixture suites in a real checkout.
