@@ -470,3 +470,16 @@ Alternatives: a global lock was rejected because it blocks unrelated servers; a 
 - Alternatives: (1) allow startup and rely on dispatch-time fingerprint rejection (safe from invocation but leaves stale resources); (2) revalidate immediately before publishing (selected; small change, uses the existing cleanup path); (3) continuously watch configuration and hot-restart transports (deferred until a supervised lifecycle and idempotent task semantics exist).
 - Residual risks: a configuration can still change immediately after the final comparison; dispatch-time revalidation remains the authoritative gate. Cleanup can itself fail, in which case the manager intentionally retains ownership for a later stop retry. A remote side effect already initiated by a server cannot be rolled back by local cancellation.
 - No external MCP server or credentials were connected. No hosted CI configuration changed. No production-readiness claim.
+
+
+## Quality-gate record — 2026-12-12 (live registry startup revalidation)
+
+- Re-inspected the previously committed startup race fix and found its post-handshake check fingerprinted the original immutable Pydantic config object again. That did not detect replacement, disablement or removal in the live registry while discovery awaited.
+- Fixed startup to re-read the registry after discovery, require that the server still exists and remains enabled, and fingerprint the newly read config before publishing the connection/catalog.
+- Added regression coverage for configuration replacement (existing test) plus disablement and removal during discovery.
+- Commits: `8fdf3d9d0730a5c71f885bc63870039398c0d23a` (fix), `204326dd9c86c3d060f81541c6b292849175d391` (disable/remove tests).
+- Verification: source/test changes and registry.remove API were inspected through GitHub; Python tests, Ruff, mypy, security scan and app smoke test were not executed because this session has no local checkout/runtime. The tests are committed, not represented as passing.
+- Benchmark impact: not measured; correctness/security regression only.
+- Residual risk: an operator can still mutate configuration immediately after the post-discovery read; invocation revalidates the live registry under the manager lease, so no tool dispatch is authorized against that stale identity. Automatic process termination/reconciliation after such a race remains future lifecycle-supervisor work.
+- Alternatives: (1) recheck the original immutable object (incorrect), (2) re-read current registry and compare identity before publish (selected), (3) hold a cross-process registry read lock across network discovery (rejected because it blocks settings changes and risks long lock holds).
+- No GitHub MCP credentials, external MCP servers, hosted CI or external side effects were used.
