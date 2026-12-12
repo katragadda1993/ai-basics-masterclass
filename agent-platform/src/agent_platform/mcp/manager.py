@@ -6,6 +6,8 @@ reviewing the server entry; secrets are resolved only at the connection boundary
 from __future__ import annotations
 
 import asyncio
+import hashlib
+import json
 import os
 from dataclasses import dataclass
 from pathlib import Path
@@ -50,6 +52,7 @@ class MCPManager:
         self.connection_factory = connection_factory
         self.startup_timeout = startup_timeout
         self._connections: dict[str, Any] = {}
+        self._config_fingerprints: dict[str, str] = {}
         self._status: dict[str, ServerStatus] = {}
         self._locks: dict[str, asyncio.Lock] = {}
         self._guard = asyncio.Lock()
@@ -62,6 +65,13 @@ class MCPManager:
     async def _lock_for(self, name: str) -> asyncio.Lock:
         async with self._guard:
             return self._locks.setdefault(name.casefold(), asyncio.Lock())
+
+    @staticmethod
+    def _config_fingerprint(entry: MCPServerConfig) -> str:
+        """Stable identity for the security-relevant configuration of a live session."""
+        payload = json.dumps(entry.model_dump(mode="json"), sort_keys=True,
+                             separators=(",", ":"), ensure_ascii=True)
+        return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
     def _config(self, entry: MCPServerConfig) -> SDKConfig:
         resolved_env: dict[str, str] = {}
@@ -158,6 +168,10 @@ class MCPManager:
                           if item.name.casefold() == key), None)
             if entry is None or not entry.enabled:
                 raise PermissionError("MCP server is disabled or no longer registered")
+            if self._config_fingerprints.get(key) != self._config_fingerprint(entry):
+                raise PermissionError(
+                    "MCP server configuration changed; stop and restart the connection"
+                )
             canonical_server_id = current.name
             return await self._host.invoke(
                 server_id=canonical_server_id, tool_name=tool_name, arguments=arguments,
@@ -198,6 +212,7 @@ class MCPManager:
                 if self._catalog is not None:
                     self._catalog.update(entry.name, self._plain_tools(tools))
                 self._connections[key] = connection
+                self._config_fingerprints[key] = self._config_fingerprint(entry)
                 status = ServerStatus(entry.name, "connected", len(tools),
                                       len(resources), len(prompts))
                 self._status[key] = status
@@ -247,6 +262,7 @@ class MCPManager:
                 raise
 
             self._connections.pop(key, None)
+            self._config_fingerprints.pop(key, None)
             if self._catalog is not None:
                 self._catalog.invalidate(current.name)
             stopped = ServerStatus(current.name, "stopped")
