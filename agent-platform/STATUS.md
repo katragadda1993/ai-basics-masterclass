@@ -517,3 +517,16 @@ Alternatives: a global lock was rejected because it blocks unrelated servers; a 
 - Alternatives: (1) catch `BaseException` and aggregate all failures (rejected because it swallows cancellation); (2) catch `Exception` and let cancellation propagate (selected); (3) shield the entire reconciliation operation (rejected because callers must be able to cancel lifecycle work).
 - Failure analysis: a cancellation during `start()` still enters the manager's cleanup path; if transport cleanup also fails, the manager retains the handle for a later explicit stop retry. Reconciliation does not retry tools or external writes.
 - Next milestone: wire explicit reconciliation into the settings API with operator-visible lifecycle status, then run the focused manager/reconciliation suites and the real stdio fixture in a checked-out environment.
+
+
+## Quality-gate record — 2026-12-12 (reconciliation cancellation boundary)
+
+- Re-inspected the live manager and existing cancellation regression. The prior test proved cancellation propagated from the first start attempt, but did not explicitly prove that later enabled servers remain untouched.
+- Added a multi-entry regression: cancellation from the first startup must propagate immediately, and the second enabled server must never be started.
+- Test commit: `9e1eb9572b0a3f3b4726ee43008b97ea0a4009ad`.
+- Verification: GitHub accepted the test update. Runtime pytest, Ruff, mypy, security scan and application smoke test were not run; no checked-out runtime is available in this session. A committed test is not a passing test.
+- Benchmark impact: not measured. This pins the cancellation boundary and prevents accidental partial startup after cancellation; no performance or token-efficiency claim.
+- Alternatives: (1) aggregate cancellation with ordinary startup failures (rejected; continues lifecycle work after caller cancellation); (2) propagate cancellation immediately (selected); (3) shield all starts and wait for convergence (rejected; removes operator cancellation control).
+- Residual risks: transport cleanup after cancellation can still fail and requires explicit stop retry. The settings API and UI still edit configuration only; they do not expose manager reconciliation or live status. GitHub MCP is documented but not connected.
+- No external MCP server or credentials used. No hosted CI changed. No production-readiness claim.
+- Next milestone: wire a single application-owned MCP manager into FastAPI lifespan and expose loopback-only status/reconcile/start/stop operations, with explicit command/host allowlists and approval policy remaining outside the model.
