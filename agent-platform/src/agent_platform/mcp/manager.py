@@ -286,6 +286,12 @@ class MCPManager:
             connection = self._connections.get(key)
             current = self._status.get(key, ServerStatus(name, "stopped"))
             if connection is None:
+                # Idempotent stop also repairs any stale catalog left by an
+                # interrupted/legacy lifecycle transition. A disconnected
+                # server must never leave schemas selectable for invocation.
+                self._config_fingerprints.pop(key, None)
+                if self._catalog is not None:
+                    self._catalog.invalidate(current.name)
                 stopped = ServerStatus(current.name, "stopped")
                 self._status[key] = stopped
                 return stopped
