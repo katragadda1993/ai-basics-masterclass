@@ -368,4 +368,4 @@ Alternatives: a global lock was rejected because it blocks unrelated servers; a 
 - Alternatives: (1) discard failed connection and rely on process exit (rejected: ownership is lost); (2) retain handle and require explicit cleanup retry (selected); (3) spawn a background reaper (deferred: adds hidden lifecycle activity and shutdown races).
 - Residual risks: retrying a close may itself fail repeatedly; the operator must keep the manager alive and retry or terminate the parent process under a documented recovery procedure. A process crash still relies on OS child-process semantics. No remote server was connected and no credentials were used.
 - No hosted CI settings were changed. No production-readiness claim.
-
+- Test-fixture follow-up: the regression now explicitly injects a second cancellation while compensating close is blocked, so it reaches the intended failure branch instead of waiting indefinitely. Commit: 63040750cb5f5f36125d78d08cae46af6bfc1b7f.
