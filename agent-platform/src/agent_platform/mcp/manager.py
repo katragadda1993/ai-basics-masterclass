@@ -310,6 +310,61 @@ class MCPManager:
             self._status[key] = stopped
             return stopped
 
+    async def reconcile(self) -> list[ServerStatus]:
+        """Converge live connections to the current registry snapshot.
+
+        Disabled, removed, or changed servers are stopped before any enabled
+        entries are started. A missing rotated secret is treated as a changed
+        identity and therefore fails closed. This is an explicit lifecycle
+        operation; registry edits alone never spawn processes.
+        """
+        entries = self.registry.list()
+        desired = {item.name.casefold(): item for item in entries}
+        failures: list[BaseException] = []
+
+        # Stop stale sessions first so an old capability set cannot overlap
+        # with a replacement session under the same logical server identity.
+        for current in self.status():
+            key = current.name.casefold()
+            entry = desired.get(key)
+            connection_exists = key in self._connections
+            if not connection_exists:
+                continue
+            stale = entry is None or not entry.enabled
+            if not stale:
+                try:
+                    stale = (
+                        self._config_fingerprints.get(key)
+                        != self._config_fingerprint(entry)
+                    )
+                except (ValueError, OSError):
+                    stale = True
+            if stale:
+                try:
+                    await self.stop(current.name)
+                except BaseException as exc:
+                    failures.append(exc)
+
+        # A failed stop must prevent replacement startup: otherwise two
+        # processes/sessions could remain active for one server identity.
+        if failures:
+            raise RuntimeError(
+                f"{len(failures)} stale MCP connection(s) could not be stopped"
+            ) from failures[0]
+
+        for entry in entries:
+            if not entry.enabled:
+                continue
+            try:
+                await self.start(entry.name)
+            except BaseException as exc:
+                failures.append(exc)
+        if failures:
+            raise RuntimeError(
+                f"{len(failures)} enabled MCP connection(s) could not be started"
+            ) from failures[0]
+        return self.status()
+
     def status(self) -> list[ServerStatus]:
         return sorted(self._status.values(), key=lambda item: item.name.casefold())
 
