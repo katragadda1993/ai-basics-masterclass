@@ -357,7 +357,7 @@ class MCPManager:
                 continue
             try:
                 await self.start(entry.name)
-            except BaseException as exc:
+            except Exception as exc:
                 failures.append(exc)
         if failures:
             raise RuntimeError(
