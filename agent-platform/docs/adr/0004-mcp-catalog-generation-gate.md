@@ -51,3 +51,10 @@ A follow-up source inspection confirmed that `MCPManager` already has per-server
 The next change must make the manager the sole owner of the catalog and invocation path (or inject one shared gate into every mutation and invocation path). A manager-only lock is insufficient while callers can update `CatalogCache` directly. Preserve cancellation-safe release, avoid holding a global lock across transport I/O, and expose no public unguarded mutation path after integration.
 
 Audit outcome: no source changed in this review; no runtime tests executed. This clarification prevents a false-positive security claim and makes the integration boundary explicit.
+
+
+## Implementation update — 2026-12-12
+
+MCPManager now uses its per-server lock as a generation lease across startup catalog publication, refresh_catalog(), managed invoke() (including approval consumption and transport completion), and successful-stop invalidation. It can bind one CatalogCache and an MCPHost using that exact instance. Independent server IDs remain independently locked. Tests were added for refresh blocking behind an active dispatch and fail-closed disconnected invocation.
+
+This is partial implementation, not full closure. CatalogCache.update() and invalidate() remain public synchronous methods; direct callers can bypass the manager lease. All product call sites must be routed through the manager, and the cache mutation surface must be encapsulated before claiming closure. Tests have not been executed in this session.
