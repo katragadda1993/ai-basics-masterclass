@@ -415,3 +415,51 @@ async def test_cancelled_shutdown_retains_connection_for_cleanup_retry(tmp_path)
     assert stopped.state == "stopped"
     assert not manager._connections
     assert instances[0].close_attempts == 2
+
+@pytest.mark.asyncio
+async def test_cancelled_startup_retains_connection_when_cleanup_fails(tmp_path):
+    registry = MCPRegistry(tmp_path / "servers.json")
+    registry.upsert(MCPServerConfig(name="local", transport="stdio",
+                                    command="/usr/bin/python3", enabled=True))
+    discovery = asyncio.Event()
+    cleanup = asyncio.Event()
+    instances = []
+
+    class InterruptedStartupConnection(FakeConnection):
+        def __init__(self, config, **kwargs):
+            super().__init__(config, **kwargs)
+            self.close_attempts = 0
+            instances.append(self)
+
+        async def list_tools(self):
+            discovery.set()
+            await asyncio.Event().wait()
+
+        async def __aexit__(self, *args):
+            self.close_attempts += 1
+            if self.close_attempts == 1:
+                cleanup.set()
+                await asyncio.Event().wait()
+            self.closed = True
+
+    manager = MCPManager(
+        registry, workspace_root=tmp_path,
+        allowed_commands=frozenset({"/usr/bin/python3"}),
+        connection_factory=InterruptedStartupConnection,
+    )
+    startup = asyncio.create_task(manager.start("local"))
+    await discovery.wait()
+    startup.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await startup
+
+    assert cleanup.is_set()
+    assert len(manager._connections) == 1
+    assert manager.status()[0].state == "error"
+    assert manager.status()[0].error == "CancelledError"
+
+    stopped = await manager.stop("local")
+    assert stopped.state == "stopped"
+    assert not manager._connections
+    assert instances[0].close_attempts == 2
+
