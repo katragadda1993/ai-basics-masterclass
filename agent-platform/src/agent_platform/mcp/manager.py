@@ -117,8 +117,8 @@ class MCPManager:
             tools, resources, prompts = await asyncio.gather(
                 connection.list_tools(), connection.list_resources(), connection.list_prompts()
             )
-            self._catalog.update(name, self._plain_tools(tools))
             current = self._status[key]
+            self._catalog.update(current.name, self._plain_tools(tools))
             status = ServerStatus(current.name, "connected", len(tools), len(resources), len(prompts))
             self._status[key] = status
             return status
@@ -136,8 +136,9 @@ class MCPManager:
             connection = self._connections.get(key)
             if connection is None:
                 raise RuntimeError("MCP server is not connected")
+            canonical_server_id = self._status[key].name
             return await self._host.invoke(
-                server_id=server_id, tool_name=tool_name, arguments=arguments,
+                server_id=canonical_server_id, tool_name=tool_name, arguments=arguments,
                 grant=grant, transport=connection, approval_id=approval_id,
             )
 
