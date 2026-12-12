@@ -396,3 +396,21 @@ Alternatives: a global lock was rejected because it blocks unrelated servers; a 
 - Residual risk: registry re-read is process-local to this manager's registry view; another process editing a shared registry file may still have filesystem/cache consistency considerations. An already-dispatched remote operation cannot be recalled by disabling the entry. Operators must stop the server to terminate the transport and inspect ambiguous remote writes before retrying.
 - Three options reviewed: (1) only disable the UI toggle and wait for restart, rejected as delayed revocation; (2) re-read enabled state before dispatch under the per-server lease, selected; (3) asynchronously terminate the connection immediately on registry mutation, deferred because registry mutations currently have no manager event hook and cancellation semantics for in-flight remote writes need a separate contract.
 - No external MCP server or credentials used. Hosted CI remains unchanged.
+
+
+## Quality-gate record — 2026-12-12 (live MCP configuration identity)
+
+- Repository inspected: invocation rechecked the server's enabled/registered state, but a connected session could continue using its old command, arguments, endpoint, environment-reference mapping, or tool allowlist after an operator edited the registry and left the server enabled.
+- Change committed: the manager stores a SHA-256 fingerprint of the canonical serialized server configuration at successful startup. Every invocation compares the current registry entry against that fingerprint under the per-server lifecycle lease. A mismatch fails closed and requires explicit stop/restart; successful stop clears the fingerprint.
+- Regression test committed: edit the live server arguments while connected, verify invocation is rejected, then explicitly stop/restart and verify the lifecycle recovers.
+- Commits: `171c6887b464ba974947127b8896f4378bbb123a` (manager), `d66f45bd1de38a82ce361d5c0ec140f6fae86f5a4` (test).
+- Verification: GitHub API confirmed both file updates and commit IDs. Pytest, Ruff, mypy, dependency/security scans and application smoke test were not run; no local runtime checkout is available in this session.
+- Benchmark impact: not measured. This closes a configuration-staleness permission gap; no latency, throughput or token reduction is claimed.
+- Residual risks: the fingerprint is process-memory state and is not a substitute for durable manager recovery; environment variable values can change without changing their reference names, so credential rotation should still stop/restart the affected connection. Already-dispatched remote operations cannot be recalled. The manager's per-process lock does not create a distributed lock across multiple application instances.
+- No GitHub MCP credentials were accessed, no external MCP server was connected, and no hosted CI was added.
+
+### Alternatives reviewed
+
+1. Re-read only the enabled flag: insufficient because command/endpoint/allowlist edits leave the old connection active.
+2. Compare the entire canonical config fingerprint on each dispatch (selected): deterministic, cheap, and catches all declarative changes without storing secret values.
+3. Tear down connections through registry change events: useful for prompt cleanup, but event delivery across processes and crash recovery are additional moving parts. Keep invocation-time enforcement as the security boundary even if event-driven cleanup is added later.
