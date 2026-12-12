@@ -331,18 +331,25 @@ async def test_cancelled_invocation_releases_generation_lease_and_keeps_connecti
     cancelled = asyncio.Event()
 
     class CancellableConnection(FakeConnection):
+        def __init__(self, config, **kwargs):
+            super().__init__(config, **kwargs)
+            self.calls = 0
+
         async def list_tools(self):
             return [{"name": "read", "inputSchema": {
                 "type": "object", "properties": {}, "additionalProperties": False
             }}]
 
         async def call_tool(self, name, arguments):
-            entered.set()
-            try:
-                await asyncio.Event().wait()
-            except asyncio.CancelledError:
-                cancelled.set()
-                raise
+            self.calls += 1
+            if self.calls == 1:
+                entered.set()
+                try:
+                    await asyncio.Event().wait()
+                except asyncio.CancelledError:
+                    cancelled.set()
+                    raise
+            return {"content": [{"type": "text", "text": "recovered"}]}
 
     manager = MCPManager(registry, workspace_root=tmp_path,
                          allowed_commands=frozenset({"/usr/bin/python3"}),
