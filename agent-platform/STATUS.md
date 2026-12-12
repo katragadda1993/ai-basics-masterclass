@@ -504,3 +504,16 @@ Alternatives: a global lock was rejected because it blocks unrelated servers; a 
 
 
 - Follow-up review: reconciliation catches ordinary operational exceptions but deliberately propagates task cancellation. This prevents a cancelled settings/shutdown operation from being converted into a misleading aggregate failure or continuing to start other servers. Commit: `d228ec740f82f95b3e967c18f71cabd3684a1883`.
+
+
+## Quality-gate record — 2026-12-12 (MCP reconciliation cancellation)
+
+- Re-inspected the committed reconciliation implementation and its regression tests. Found that the startup loop caught `BaseException`, which also catches `asyncio.CancelledError`; a cancelled operator/shutdown operation could therefore be converted into an aggregate startup error and continue processing later entries.
+- Changed the startup loop to aggregate ordinary `Exception` failures only. Cancellation now propagates immediately, consistent with the stop phase and the manager's invocation/shutdown semantics.
+- Added a regression test asserting cancellation during reconciliation startup is propagated unchanged.
+- Commits: `3555b79e62029c70a80d6b357dfc88c496505310` (implementation), `8dd27967354600667951c80c4d8578125d7bac47` (test), `54dab41b63b089c2d9bf0c36b430bd7a9c6c9f6b` (test import cleanup).
+- Verification: source/test changes were pushed through the GitHub connector. Python runtime tests, Ruff, mypy, security scans and application smoke test were not run; no local checkout/runtime was available. Remote file writes are not test passes.
+- Benchmark impact: unmeasured. This improves cancellation correctness; no throughput, task-success or token-efficiency improvement is claimed.
+- Alternatives: (1) catch `BaseException` and aggregate all failures (rejected because it swallows cancellation); (2) catch `Exception` and let cancellation propagate (selected); (3) shield the entire reconciliation operation (rejected because callers must be able to cancel lifecycle work).
+- Failure analysis: a cancellation during `start()` still enters the manager's cleanup path; if transport cleanup also fails, the manager retains the handle for a later explicit stop retry. Reconciliation does not retry tools or external writes.
+- Next milestone: wire explicit reconciliation into the settings API with operator-visible lifecycle status, then run the focused manager/reconciliation suites and the real stdio fixture in a checked-out environment.
