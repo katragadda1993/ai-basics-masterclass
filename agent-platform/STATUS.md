@@ -432,3 +432,15 @@ Alternatives: a global lock was rejected because it blocks unrelated servers; a 
 1. Fingerprint only the environment-variable reference name: low overhead but misses rotation under a stable name.
 2. Include a digest of each resolved value in the in-memory fingerprint (selected): detects value changes without retaining plaintext; digest is never exposed through status/logging.
 3. Introduce a secret-provider API with immutable version identifiers and revocation callbacks: stronger lifecycle semantics, but a larger interface change; defer until keychain/OAuth support is implemented.
+
+
+## Quality-gate record — 2026-12-12 (credential fingerprint privacy)
+
+- Re-inspected the live MCP manager and its credential-rotation regression. The prior implementation used an unkeyed SHA-256 digest of each resolved environment value inside the configuration fingerprint. Although plaintext was not retained, a low-entropy credential could be tested offline if an attacker obtained the fingerprint and knew the non-secret configuration.
+- Implementation committed: resolved secret values now use HMAC-SHA-256 with a process-random 256-bit key before inclusion in the canonical configuration fingerprint. The key is neither persisted nor exposed. Restarting the process also restarts all live MCP sessions, so fingerprints need not survive restart.
+- Regression test committed: verifies the fingerprint differs from the legacy construction using an unkeyed SHA-256 secret digest and contains no plaintext credential.
+- Commits: `d603387b8374a06372706c4d2e0d47a036c206e0` (implementation), `d8010098793bf8a306169fdb82669fa5662ae5bd` (test).
+- Verification: GitHub API confirmed both file updates and commit identifiers. Pytest, Ruff, mypy, dependency/security scans and application smoke tests were not run because this session has repository connector access but no checked-out Python runtime. No runtime pass is claimed.
+- Benchmark impact: not measured; this reduces offline credential-guessing exposure if process memory/config fingerprints leak, with no task or token-efficiency claim.
+- Alternatives: (1) retain unkeyed SHA-256 (deterministic but permits offline guesses); (2) process-random HMAC key (selected; minimal change and no persistent secret); (3) OS keychain-backed stable HMAC key (deferred until a cross-process fingerprint persistence requirement exists).
+- Residual risks: process memory compromise can expose the HMAC key and resolved credential; this is not a secret vault or credential broker. Fingerprints are process-local by design. No MCP servers or external credentials were used, and no hosted CI settings changed.
