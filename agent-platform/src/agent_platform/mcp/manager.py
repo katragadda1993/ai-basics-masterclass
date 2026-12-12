@@ -73,32 +73,25 @@ class MCPManager:
         async with self._guard:
             return self._locks.setdefault(name.casefold(), asyncio.Lock())
 
-    @staticmethod
-    def _config_fingerprint(entry: MCPServerConfig) -> str:
-        """Fingerprint config and referenced secret values without retaining plaintext."""
-        payload = {
-            "config": entry.model_dump(mode="json"),
-            "resolved_env_digests": {
-                key: (
-                    hmac.new(_FINGERPRINT_KEY, os.environ[reference].encode("utf-8"), hashlib.sha256).hexdigest()
-                    if reference in os.environ else None
-                )
-                for key, reference in sorted(entry.env_refs.items())
-            },
-        }
-        canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"),
-                               ensure_ascii=True)
-        return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+    def _config_and_fingerprint(self, entry: MCPServerConfig) -> tuple[SDKConfig, str]:
+        """Build transport config and identity from one immutable secret snapshot.
 
-    def _config(self, entry: MCPServerConfig) -> SDKConfig:
+        Resolving credentials twice creates a TOCTOU gap: a rotation between
+        connection creation and fingerprinting could bind the old credential
+        while recording the new credential's identity.
+        """
         resolved_env: dict[str, str] = {}
-        for key, reference in entry.env_refs.items():
+        secret_digests: dict[str, str | None] = {}
+        for key, reference in sorted(entry.env_refs.items()):
             value = os.environ.get(reference)
             if value is None:
                 raise ValueError(f"Required environment reference {reference!r} is not set")
             resolved_env[key] = value
+            secret_digests[key] = hmac.new(
+                _FINGERPRINT_KEY, value.encode("utf-8"), hashlib.sha256
+            ).hexdigest()
 
-        return SDKConfig(
+        sdk_config = SDKConfig(
             server_id=entry.name,
             transport=entry.transport,
             command=entry.command,
@@ -108,6 +101,18 @@ class MCPManager:
             env=resolved_env,
             endpoint=entry.endpoint,
         )
+        payload = {
+            "config": entry.model_dump(mode="json"),
+            "resolved_env_digests": secret_digests,
+        }
+        canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"),
+                               ensure_ascii=True)
+        fingerprint = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+        return sdk_config, fingerprint
+
+    def _config_fingerprint(self, entry: MCPServerConfig) -> str:
+        """Return current config identity without retaining resolved plaintext."""
+        return self._config_and_fingerprint(entry)[1]
 
     def bind_invocation(self, catalog: CatalogCache, host: MCPHost) -> None:
         """Bind the shared catalog/host before starting managed connections."""
@@ -211,8 +216,9 @@ class MCPManager:
             connection = None
             try:
                 async with asyncio.timeout(self.startup_timeout):
+                    sdk_config, config_fingerprint = self._config_and_fingerprint(entry)
                     connection = self.connection_factory(
-                        self._config(entry),
+                        sdk_config,
                         allowed_commands=self.allowed_commands,
                         allowed_http_hosts=self.allowed_http_hosts,
                     )
@@ -229,7 +235,7 @@ class MCPManager:
                 if self._catalog is not None:
                     self._catalog.update(entry.name, self._plain_tools(tools))
                 self._connections[key] = connection
-                self._config_fingerprints[key] = self._config_fingerprint(entry)
+                self._config_fingerprints[key] = config_fingerprint
                 status = ServerStatus(entry.name, "connected", len(tools),
                                       len(resources), len(prompts))
                 self._status[key] = status
