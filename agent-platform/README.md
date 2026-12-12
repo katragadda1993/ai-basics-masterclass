@@ -81,6 +81,29 @@ No hosted CI checks are configured or enabled. A GitHub write is not evidence th
 | Research/data/browser/business workflows | Planned |
 | Evaluation benchmark and release gates | Planned |
 
+## MCP lifecycle operations
+
+The application owns one MCP manager for its FastAPI lifespan. The loopback-only lifecycle API exposes:
+
+- GET /v1/mcp/lifecycle/status
+- POST /v1/mcp/lifecycle/servers/{name}/start
+- POST /v1/mcp/lifecycle/servers/{name}/stop
+- POST /v1/mcp/lifecycle/reconcile
+
+Configuration remains inert until an operator explicitly starts a server or calls reconcile. Child processes and remote hosts are denied by default. Set APP_MCP_ALLOWED_COMMANDS to exact executable paths and APP_MCP_ALLOWED_HTTP_HOSTS to exact HTTPS hostnames only after reviewing each server. Empty allowlists permit no MCP startup. Lifecycle routes do not expose tool invocation; this is not a completed grant-management UI or OAuth flow.
+
+Check status:
+
+```bash
+curl http://127.0.0.1:8000/v1/mcp/lifecycle/status
+```
+
+Start a previously configured server only after reviewing its command, arguments, environment references and permissions:
+
+```bash
+curl -X POST http://127.0.0.1:8000/v1/mcp/lifecycle/servers/local-tools/start
+```
+
 ## Security boundary
 
 The current app sends submitted prompts only to configured loopback Ollama. It does not execute shell commands, inspect arbitrary files, call MCP servers or perform external side effects. Keep it bound to localhost; do not expose it without authentication, authorization, CSRF review and hardened deployment controls.
