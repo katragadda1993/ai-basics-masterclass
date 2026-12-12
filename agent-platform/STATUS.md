@@ -578,3 +578,20 @@ Alternatives: a global lock was rejected because it blocks unrelated servers; a 
 - Three approaches reviewed: curl-only operations (safe but inconvenient), lifecycle controls in the existing settings page (selected), and a separate supervisor/dashboard (deferred as premature complexity).
 - Failure cases considered: status refresh after failed operations, explicit rather than automatic reconcile, stop-before-remove warning, and clear separation of connection from authorization. Runtime cancellation/reconnect/failure testing remains outstanding.
 - No external MCP server or credentials were used; hosted CI was unchanged; no release-readiness claim.
+
+
+## Quality-gate record — 2026-12-13 (idempotent MCP stop invariant)
+
+- Repository inspected: MCPManager.stop() invalidated the tool catalog after a successful close, but its already-disconnected/idempotent branch returned without clearing a possibly stale catalog or config fingerprint.
+- Change committed: repeated stop now clears the fingerprint and invalidates that server's catalog even when no live connection handle exists.
+- Regression test committed: start a server, verify its catalog exists, stop and verify invalidation; reinsert a snapshot and verify a second stop removes it.
+- Commits: `c98e8e20c86e371f14ad6e43b1c9134a71e49f1c` (implementation), `7b0cd7e9e3b7d52adbce2b754dcbe54b338287f2` (test).
+- Runtime pytest, Ruff, mypy, security scan and smoke test: not run; repository connector access only, no checked-out runtime.
+- Benchmark impact: not measured; no latency or token savings claimed.
+- Residual risks: cooperative transport shutdown, ambiguous remote writes, OAuth and the full two-server acceptance suite remain incomplete. No GitHub MCP server was configured in the product; no hosted CI changed.
+
+### Alternatives reviewed
+
+1. Invalidate only after successful close: misses recovery with an absent connection handle.
+2. Invalidate on every stop request (selected): idempotent and restores the disconnected invariant.
+3. Retain catalogs across disconnect: rejected because cached schemas must not imply current server capabilities.
