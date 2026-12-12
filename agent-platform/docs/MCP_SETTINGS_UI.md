@@ -35,3 +35,19 @@ must not be bypassed by a reverse proxy.
 For a local test process, use an absolute executable path and explicit arguments.
 The eventual lifecycle manager must independently enforce executable allowlists,
 workspace scope, environment filtering, timeouts and per-tool grants before launch.
+
+
+## Live lifecycle controls
+
+The settings page now also reads `GET /v1/mcp/lifecycle/status` and offers
+operator-triggered Start and Stop controls for each configured profile, plus
+Refresh and Reconcile enabled profiles. These operations call the application's
+lifespan-owned manager. Start remains disabled for profiles whose configuration
+is disabled. Reconcile is explicit; saving a profile never starts it.
+
+Before starting a profile, configure the exact executable path in
+`APP_MCP_ALLOWED_COMMANDS` or exact HTTPS hostname in
+`APP_MCP_ALLOWED_HTTP_HOSTS`. Empty allowlists deny startup. A successful
+connection only discovers server capabilities; it does not grant model access
+to tools. Tool-level effective grant management and invocation approval remain
+separate unfinished work. Stop a connection before removing its profile.
