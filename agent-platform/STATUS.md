@@ -309,3 +309,13 @@ Run the MCP acceptance suite in a checked-out environment, then integrate the ex
 2. Re-check fingerprint and schema immediately after approval consumption (selected as the smallest safe incremental fix).
 3. Add a per-server read/write lock held from final validation through dispatch: stronger atomicity, but requires lifecycle-wide lock ownership and cancellation-safe lock semantics; defer until the registry and live connection manager are integrated.
 
+
+## Architecture decision — 2026-12-12 (catalog generation/dispatch serialization)
+
+- Added ADR-0004 defining the required per-server async generation gate for the future lifecycle manager. It explicitly records that the recent post-approval fingerprint recheck is an incremental mitigation, not atomic serialization: catalog refresh can still race after the final check and before/during transport dispatch.
+- Decision compares post-check-only, per-server async gate, and global lock. Per-server gate is selected because it isolates unrelated integrations and gives lifecycle code one mutation/dispatch coordination boundary.
+- Required cancellation, disconnect, concurrency, generation-change and ambiguous-write tests are enumerated in the ADR. Do not claim the race fully closed until all catalog mutation paths use the gate and those tests pass.
+- Commit: `b31da39725cd53d5d4c62ee4cb3c8bd2bb7a7ac0` (ADR).
+- Verification: ADR created and GitHub returned commit SHA. No source behavior changed. Python tests, lint, type checks, security scans and smoke test not run; no local checkout/runtime is available in this session.
+- Benchmark impact: none; architecture decision only. No performance or reliability improvement is claimed before implementation and tests.
+- Remaining risks: lifecycle manager is not wired; current catalog methods remain independently mutable. No GitHub MCP server or credentials were configured, no external side effects occurred, and hosted CI remains unchanged.
