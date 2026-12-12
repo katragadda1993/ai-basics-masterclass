@@ -514,3 +514,27 @@ async def test_failed_refresh_invalidates_stale_catalog_and_blocks_invocation(tm
                                   grant=ToolGrant("local", "read", ToolRisk.READ, allow_read=True))
     assert result.decision.value == "allow"
     await manager.close()
+
+
+@pytest.mark.asyncio
+async def test_registry_disable_revokes_invocation_without_reconnect(manager):
+    from agent_platform.mcp.catalog import CatalogCache
+    from agent_platform.mcp.host import MCPHost
+    from agent_platform.mcp.policy import ToolGrant, ToolRisk
+
+    catalog = CatalogCache()
+    manager.bind_invocation(catalog, MCPHost(catalog))
+    await manager.start("local")
+    entry = manager.registry.list()[0]
+    manager.registry.upsert(entry.model_copy(update={"enabled": False}))
+
+    with pytest.raises(PermissionError, match="disabled"):
+        await manager.invoke(
+            server_id="local", tool_name="read", arguments={},
+            grant=ToolGrant("local", "read", ToolRisk.READ, allow_read=True),
+        )
+
+    # Revocation blocks new dispatch immediately; explicit stop still owns
+    # and closes the already-running transport cleanly.
+    assert manager.status()[0].state == "connected"
+    assert (await manager.stop("local")).state == "stopped"
