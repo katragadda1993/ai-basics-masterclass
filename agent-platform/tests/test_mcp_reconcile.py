@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 from pathlib import Path
 
 import pytest
@@ -137,8 +138,6 @@ async def test_reconcile_propagates_cancellation_during_startup(setup, monkeypat
 
     async def cancel_start(name):
         raise asyncio.CancelledError
-
-    import asyncio
 
     monkeypatch.setattr(manager, "start", cancel_start)
 
