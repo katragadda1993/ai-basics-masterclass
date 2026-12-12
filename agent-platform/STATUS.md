@@ -1,6 +1,6 @@
 # Product status
 
-Last repository update: 2026-12-11
+Last repository update: 2026-12-12
 
 | Area | Status | Evidence / limitation |
 |---|---|---|
@@ -483,3 +483,21 @@ Alternatives: a global lock was rejected because it blocks unrelated servers; a 
 - Residual risk: an operator can still mutate configuration immediately after the post-discovery read; invocation revalidates the live registry under the manager lease, so no tool dispatch is authorized against that stale identity. Automatic process termination/reconciliation after such a race remains future lifecycle-supervisor work.
 - Alternatives: (1) recheck the original immutable object (incorrect), (2) re-read current registry and compare identity before publish (selected), (3) hold a cross-process registry read lock across network discovery (rejected because it blocks settings changes and risks long lock holds).
 - No GitHub MCP credentials, external MCP servers, hosted CI or external side effects were used.
+
+
+## Quality-gate record — 2026-12-12 (explicit MCP registry reconciliation)
+
+- Repository inspected: the manager revalidated configuration on startup and invocation, but there was no explicit operation to converge existing sessions after registry edits. Disabling/removing a server prevented future invocation but could leave its process/session alive until an operator manually stopped it.
+- Change committed: added `MCPManager.reconcile()`. It stops removed, disabled, configuration-changed, or secret-unresolvable sessions before starting enabled entries. A failed stop blocks replacement startup so two sessions cannot overlap under one server identity. Registry edits remain inert until this explicit lifecycle operation is called.
+- Regression tests committed: disabled server cleanup, removed server cleanup, configuration replacement, missing rotated secret fail-closed behavior, and stop failure preventing replacement.
+- Commits: `9e06756539029de746f6d9f73b1b910b99b3e88f` (manager), `df2e1c9f8296f55182e54181239696806105dbc9` (tests).
+- Runtime pytest, Ruff, mypy, security scan and smoke test: not run; this session had GitHub connector access but no checked-out execution environment.
+- Benchmark impact: not measured. This closes a lifecycle/revocation gap; no latency, task-success or token-efficiency improvement is claimed.
+- Residual risk: `reconcile()` is an explicit manager API and is not yet wired into the settings API/UI or a periodic supervisor. Operators must call it after registry edits. An unresponsive transport close can still block reconciliation according to the transport's shutdown behavior; bounded close deadlines are a follow-up.
+- No external MCP servers or credentials were used; no GitHub account integration was configured; hosted CI remains unchanged.
+
+### Alternatives reviewed
+
+1. Stop sessions synchronously inside registry mutation: rejected because the registry is a durable configuration store and should not own network/process lifecycle.
+2. Explicit reconciliation operation (selected): keeps config writes deterministic and lifecycle transitions observable, while enabling settings UI integration later.
+3. Background polling supervisor: deferred until the application worker lifecycle and shutdown semantics are in place; adding a hidden polling loop now would make tests and shutdown less predictable.
