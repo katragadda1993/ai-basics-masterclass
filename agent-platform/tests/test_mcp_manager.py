@@ -613,3 +613,29 @@ def test_secret_fingerprint_uses_keyed_digest_not_offline_guessable_hash(manager
 
     assert fingerprint != legacy_fingerprint
     assert "secret-value" not in fingerprint
+
+
+@pytest.mark.asyncio
+async def test_start_fingerprints_the_exact_secret_snapshot_passed_to_transport(
+    manager, monkeypatch
+):
+    received = []
+
+    class RotatingConnection(FakeConnection):
+        def __init__(self, config, **kwargs):
+            super().__init__(config, **kwargs)
+            received.append(config.env["API_TOKEN"])
+            # Simulate rotation after the transport has received its config.
+            monkeypatch.setenv("TEST_MCP_TOKEN", "rotated-after-snapshot")
+
+    manager.connection_factory = RotatingConnection
+    await manager.start("local")
+
+    assert received == ["secret-value"]
+    # The connected session is bound to the original secret snapshot. A later
+    # dispatch must detect rotation rather than blessing the old transport with
+    # the new environment value's fingerprint.
+    assert manager._config_fingerprints["local"] != manager._config_fingerprint(
+        manager.registry.list()[0]
+    )
+    await manager.close()
