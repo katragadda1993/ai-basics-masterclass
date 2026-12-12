@@ -664,3 +664,30 @@ async def test_start_rejects_configuration_changed_during_discovery(manager):
     assert not manager._connections, "stale session must never be published"
     assert "local" not in manager._config_fingerprints
     assert manager.status()[0].state == "error"
+
+
+@pytest.mark.parametrize("change", ["disable", "remove"])
+@pytest.mark.asyncio
+async def test_start_revalidates_live_registry_enablement_and_presence(manager, change):
+    instances = []
+
+    class RegistryMutatingConnection(FakeConnection):
+        def __init__(self, config, **kwargs):
+            super().__init__(config, **kwargs)
+            instances.append(self)
+
+        async def list_tools(self):
+            entry = manager.registry.list()[0]
+            if change == "disable":
+                manager.registry.upsert(entry.model_copy(update={"enabled": False}))
+            else:
+                manager.registry.remove(entry.name)
+            return [{"name": "read"}]
+
+    manager.connection_factory = RegistryMutatingConnection
+    with pytest.raises(PermissionError, match="changed during connection startup"):
+        await manager.start("local")
+
+    assert instances[0].closed
+    assert not manager._connections
+    assert "local" not in manager._config_fingerprints
