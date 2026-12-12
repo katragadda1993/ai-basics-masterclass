@@ -151,6 +151,13 @@ class MCPManager:
             current = self._status.get(key)
             if connection is None or current is None or current.state != "connected":
                 raise RuntimeError("MCP server is not connected and healthy")
+            # Registry disablement is a live revocation, not merely a startup
+            # setting. Re-read it under the same per-server lease so an operator
+            # can prevent further dispatch without racing an in-flight invocation.
+            entry = next((item for item in self.registry.list()
+                          if item.name.casefold() == key), None)
+            if entry is None or not entry.enabled:
+                raise PermissionError("MCP server is disabled or no longer registered")
             canonical_server_id = current.name
             return await self._host.invoke(
                 server_id=canonical_server_id, tool_name=tool_name, arguments=arguments,
