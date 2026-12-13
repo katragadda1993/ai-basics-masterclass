@@ -690,3 +690,19 @@ Alternatives: a global lock was rejected because it blocks unrelated servers; a 
 ### Next concrete milestone
 
 Wire normalized parsing into a provider adapter and add mocked streaming/finish-reason/continuation contract tests; in parallel, close the MCP P0 gap by persisting a redacted human-readable approval action snapshot and approver decision identity, then expose approve/reject through a protected local approval inbox.
+
+
+## Quality-gate record — 2026-12-13 (bounded streaming assembly)
+
+- Inspected the existing normalized parser, capability vocabulary, trace schema and provider contract documentation on the active feature branch.
+- Added `models/streaming.py`: bounded normalized chunk assembly for interleaved parallel tool calls, fragmented IDs/names/JSON arguments, content deltas and usage-only chunks. Calls are exposed only after a valid terminal finish reason; truncation, content-filter termination, malformed/incomplete arguments, inconsistent finish reason, post-terminal chunks and resource-limit violations fail closed.
+- Added `tests/test_provider_streaming.py` for interleaved calls, usage-only chunks, content assembly, terminal failures, truncated JSON, post-terminal data and argument budget.
+- Updated provider contract docs to distinguish normalized assembly from provider-native adapters and execution.
+- Commits: `ddddb57895c7765e7e8dfe96b3b68deb9e34bca3` (assembler), `347851fab6397e3f94a0cb8beab46825ebb67c4a` (tests).
+- Verification: GitHub API confirmed file creation. Python tests, Ruff, mypy, security scans and application smoke test were not run; connector-only runtime. No passing test claim.
+- Benchmark impact: not measured. This adds deterministic stream-contract cases, not model benchmark results.
+- Alternatives: (1) dispatch tools as soon as each call fragment appears (rejected: partial/untrusted arguments); (2) buffer one bounded normalized response until terminal validation (selected); (3) provider-specific stream state machines in orchestration (rejected: duplicated invariants). Adapter-specific normalization remains necessary.
+- Failure/recovery: malformed or truncated streams are rejected and must not dispatch tools. No automatic retry is specified because a stream may have included side effects in other workflows; callers must treat ambiguous completion as unknown and inspect state before retry.
+- Residual risks: assembler is not wired into the Ollama path or a general provider gateway; no native Responses API/Ollama streaming adapters, cancellation propagation, persistence, live model probes or runtime execution. A provider adapter must map finish reasons correctly and ensure a terminal chunk is observed. Stream content is bounded by characters and arguments by UTF-8 bytes; transport-level response byte limits remain separately necessary.
+- No external server or credentials used; no hosted CI changes; no production-readiness claim.
+
