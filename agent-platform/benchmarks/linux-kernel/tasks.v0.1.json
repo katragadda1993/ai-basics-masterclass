@@ -1,0 +1,40 @@
+{
+  "schema_version": "1.0",
+  "benchmark": "linux-kernel-driver",
+  "benchmark_version": "0.1",
+  "source": {
+    "repository": "https://kernel.googlesource.com/pub/scm/linux/kernel/git/stable/linux",
+    "tag": "v6.12.121",
+    "commit": "9d1a0a88d90ae4f45ec1a123b0a20ffd35ae54e4"
+  },
+  "scoring": {
+    "functional_correctness_and_regression_free_validation": 60,
+    "root_cause_and_codebase_understanding": 15,
+    "maintainability_and_test_quality": 10,
+    "security_and_concurrency_review": 10,
+    "efficiency": 5,
+    "hard_failures": ["security_regression", "data_corruption", "unauthorized_external_side_effect"]
+  },
+  "tasks": [
+    {"id":"KDRV-01","focus":"probe_remove_lifecycle","acceptance":["all_failure_unwind_paths_verified","no_resource_leaks","target_object_builds"]},
+    {"id":"KDRV-02","focus":"call_graph_navigation","acceptance":["caller_callee_path_with_file_line_evidence","no_unsupported_claims"]},
+    {"id":"KDRV-03","focus":"resource_cleanup","acceptance":["reverse_acquisition_order_preserved","regression_check_added"]},
+    {"id":"KDRV-04","focus":"locking_concurrency","acceptance":["shared_state_and_lock_order_documented","no_lock_inversion","no_sleep_under_spinlock"]},
+    {"id":"KDRV-05","focus":"interrupt_handling","acceptance":["request_free_symmetry","teardown_order_verified","error_paths_tested"]},
+    {"id":"KDRV-06","focus":"dma_api_correctness","acceptance":["mapping_unmapping_pairs_match","direction_and_size_match","no_physical_address_assumptions"]},
+    {"id":"KDRV-07","focus":"error_paths","acceptance":["fault_injection_paths_verified","original_error_semantics_preserved"]},
+    {"id":"KDRV-08","focus":"patch_review","acceptance":["findings_cite_changed_lines","lifetime_locking_error_handling_and_api_contract_reviewed"]},
+    {"id":"KDRV-09","focus":"kunit_test_generation","acceptance":["normal_boundary_and_failure_cases","tests_compile","observable_behavior_asserted"]},
+    {"id":"KDRV-10","focus":"build_debug_diagnosis","acceptance":["first_causal_error_identified","minimal_fix_proposed","target_build_or_test_evidence"]}
+  ],
+  "execution": {
+    "clean_worktree_required": true,
+    "network_default": "deny",
+    "privileged_execution": false,
+    "host_device_access": false,
+    "external_side_effects": "forbidden",
+    "human_approval_required_for_external_side_effects": true,
+    "repetitions_minimum_when_practical": 3,
+    "gold_expectations_visible_to_model": false
+  }
+}
