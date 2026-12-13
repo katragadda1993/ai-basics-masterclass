@@ -1,0 +1,183 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://local.agent-platform/schemas/diagnostic-trace-v1.json",
+  "title": "Agent Platform sanitized diagnostic trace v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "trace_id",
+    "timestamp",
+    "component",
+    "failure_class",
+    "outcome"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "trace_id": {
+      "type": "string",
+      "minLength": 8,
+      "maxLength": 128
+    },
+    "parent_trace_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 128
+    },
+    "timestamp": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "component": {
+      "enum": [
+        "provider",
+        "retrieval",
+        "tool_schema",
+        "orchestrator",
+        "execution",
+        "validator",
+        "mcp",
+        "storage"
+      ]
+    },
+    "failure_class": {
+      "enum": [
+        "none",
+        "model_reasoning",
+        "provider_protocol",
+        "context_truncation",
+        "retrieval",
+        "tool_schema",
+        "orchestration_state",
+        "execution",
+        "validation",
+        "permission_denied",
+        "timeout",
+        "cancelled",
+        "unknown"
+      ]
+    },
+    "outcome": {
+      "enum": [
+        "success",
+        "failure",
+        "denied",
+        "cancelled",
+        "timeout",
+        "partial"
+      ]
+    },
+    "provider_profile_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 128
+    },
+    "model_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 256
+    },
+    "protocol": {
+      "enum": [
+        "chat_completions",
+        "responses",
+        "anthropic_messages",
+        "ollama_native",
+        "other",
+        null
+      ]
+    },
+    "capabilities": {
+      "type": "object",
+      "additionalProperties": {
+        "type": [
+          "boolean",
+          "integer",
+          "string",
+          "null"
+        ]
+      },
+      "maxProperties": 64
+    },
+    "metrics": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "input_tokens": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "output_tokens": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "cache_read_tokens": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "latency_ms": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "tool_calls": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "human_interventions": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        }
+      }
+    },
+    "evidence_refs": {
+      "type": "array",
+      "maxItems": 64,
+      "items": {
+        "type": "string",
+        "maxLength": 256
+      }
+    },
+    "error_code": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 128
+    },
+    "retryable": {
+      "type": [
+        "boolean",
+        "null"
+      ]
+    },
+    "redaction_applied": {
+      "const": true
+    }
+  }
+}
