@@ -701,3 +701,5 @@ Alternatives: a global lock was rejected because it blocks unrelated servers; a 
 - Remaining P0 gaps: a trusted approval inbox/API/UI with exact redacted action scope and approver identity is still absent; no effective per-tool grant management surface, OAuth/secret vault, or executed two-server MCP acceptance suite. Do not enable consequential MCP writes in a real workflow until a trusted approval surface exists.
 - No GitHub MCP credentials/server were connected; no hosted CI was added; no production-readiness claim.
 - Next milestone: implement approval records with bounded redacted display metadata and decision identity, then expose a loopback-protected approval inbox that can approve/reject only the exact reviewed request. Execute the focused tests in a real checkout before enabling writes.
+
+- Follow-up correction: the first API update replaced only the first matching assertion. A final content inspection caught the remaining cross-host assertion; it was also changed to `await` in commit `6203e06299fef4a1b4886e760709836f98be4e3a`. Both host-level approval calls are now awaited in the committed test file.
