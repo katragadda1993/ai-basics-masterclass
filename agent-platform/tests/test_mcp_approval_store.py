@@ -64,7 +64,7 @@ async def test_two_hosts_cannot_consume_same_ticket(tmp_path: Any) -> None:
     pending = await first.invoke(server_id="local", tool_name="write_item",
                                  arguments={"value": "race"}, grant=grant, transport=transport)
     assert pending.approval_id
-    assert first.approve(pending.approval_id)
+    assert await first.approve(pending.approval_id)
     results = await asyncio.gather(*[
         host.invoke(server_id="local", tool_name="write_item",
                     arguments={"value": "race"}, grant=grant, transport=transport,
