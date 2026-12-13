@@ -42,7 +42,7 @@ async def test_ticket_survives_host_recreation_and_is_single_use(tmp_path: Any) 
     assert pending.decision is Decision.REQUIRE_APPROVAL
     assert pending.approval_id
 
-    assert first.approve(pending.approval_id)
+    assert await first.approve(pending.approval_id)
     restarted = make_host(path)
     approved = await restarted.invoke(server_id="local", tool_name="write_item",
                                       arguments={"value": "one"}, grant=grant,
