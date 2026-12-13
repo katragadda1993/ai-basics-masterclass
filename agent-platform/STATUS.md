@@ -725,3 +725,17 @@ Alternatives: a global lock was rejected because it blocks unrelated servers; a 
 ### Next milestone
 
 Run the full focused provider/MCP test suites in a real checkout, then wire a user-triggered model capability probe to the provider adapter with synthetic prompts, explicit consent, strict deadlines and sanitized results. Continue MCP approval-boundary work; do not treat connector writes as test evidence.
+
+
+## Quality-gate record — 2026-12-13 (prefixed credential redaction)
+
+- Re-inspected the diagnostic serializer and focused tests after the previous regex repair.
+- Expanded inline credential matching for prefixed names: `access_token`, `refresh-token`, `client_secret`, `private_key` and `x-api-key`. URL query values stop at `&` so subsequent parameters are preserved.
+- Added parametrized regression cases for these forms, including URL query credentials. Updated the diagnostic trace documentation.
+- Commits: `6e82623d9e8a7d1742135d1c46881b2840a6c6f2` (matcher), `d4a781a8e1a07b45b01c3a115b6d4766426bae18` (tests), `54e6ba4ad98c0f4745b9cc3e2913adb71b6c3486` (regex escaping correction), and the documentation update immediately preceding this status record.
+- Verification: GitHub accepted the source, test and documentation updates. **No Python tests, Ruff, mypy, secret scan, dependency audit or app smoke test were executed**; this connector session has no checked-out runtime. No pass is claimed.
+- Benchmark impact: none measured. This adds regression coverage for common credential naming conventions; it does not establish comprehensive secret detection.
+- Failure analysis: matching remains best-effort and cannot reliably detect arbitrary encoded, split, obfuscated or novel credentials. Never log raw prompts, files, environment values or tool outputs. Typed allowlisted metadata remains the stronger future boundary.
+- Alternatives: (1) exact key-name matching (misses prefixed keys); (2) broaden bounded key-value patterns (selected, compatible); (3) remove free-form metadata (stronger but requires a versioned schema migration).
+- No external MCP server or GitHub credentials were connected; no external side effects and no hosted CI changes.
+- Next: execute focused tests in a clean checkout; implement an operator-visible, identity-attributed approval inbox before enabling consequential MCP writes.
