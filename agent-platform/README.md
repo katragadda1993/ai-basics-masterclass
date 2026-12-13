@@ -243,3 +243,16 @@ pytest tests/test_mcp_manager.py -k 'cancelled_invocation or cancelled_shutdown'
 The test is committed but has not been executed in this environment. A second
 cleanup attempt is an operator action; the manager does not silently restart or
 replay tools after interrupted shutdown.
+
+
+## Model capability contract (new; runtime verification pending)
+
+A provider-neutral, typed capability record now distinguishes observed, declared, unknown and unsupported features. It covers protocol family, context/output limits, Chat Completions, Responses API, tool calling, parallel calls, structured output, streaming, reasoning controls, cancellation and token accounting. The Ollama metadata mapper reads `/api/show` without assuming that metadata proves end-to-end protocol behavior.
+
+See [MODEL_CAPABILITIES.md](docs/MODEL_CAPABILITIES.md). Focused tests:
+
+```bash
+pytest tests/test_model_capabilities.py -v
+```
+
+The current app still calls the Ollama-specific adapter; this addition is a capability contract, not yet a multi-provider gateway. The tests are committed but have not been executed in this environment.
