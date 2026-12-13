@@ -20,6 +20,7 @@ from agent_platform.mcp.approval_store import SQLiteApprovalStore
 from agent_platform.mcp.catalog import CatalogCache
 from agent_platform.mcp.host import MCPHost
 from agent_platform.mcp.manager import MCPManager
+from agent_platform.models.capabilities import ollama_profile
 from agent_platform.models.ollama import OllamaProvider, ProviderError
 from agent_platform.storage.sqlite import TaskStore
 
@@ -123,6 +124,23 @@ async def list_models() -> dict[str, list[str]]:
         return {"models": await provider.list_models()}
     except ProviderError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+
+@app.get("/v1/models/{model_id:path}/capabilities", tags=["models"])
+async def inspect_model_capabilities(model_id: str) -> dict[str, object]:
+    """Probe local Ollama metadata for an installed model; metadata is not a runtime guarantee."""
+    if not model_id or len(model_id) > 200:
+        raise HTTPException(status_code=400, detail="Invalid model identifier.")
+    try:
+        installed = await provider.list_models()
+        if model_id not in installed:
+            raise HTTPException(status_code=404, detail="Model is not installed in local Ollama.")
+        payload = await provider.show_model(model_id)
+        return ollama_profile(model_id, payload).to_dict()
+    except ProviderError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=502, detail="Ollama returned invalid model metadata.") from exc
 
 
 @app.post("/v1/tasks", tags=["tasks"])
