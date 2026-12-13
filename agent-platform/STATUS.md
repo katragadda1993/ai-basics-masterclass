@@ -670,3 +670,19 @@ Alternatives: a global lock was rejected because it blocks unrelated servers; a 
 - Commit: `e0541a5c3d20051de70643663590ff6316e0e345`.
 - Verification: specification committed; no runner, fixtures, validators or baseline runs exist yet. No performance or model superiority claim.
 - Next milestone: implement a deterministic runner and synthetic seeded repositories, then execute a local mock-provider baseline before comparing configured real providers.
+
+
+## Quality-gate record — 2026-12-13 (provider contract and trace foundations)
+
+- Added a strict, provider-neutral normalizer for Chat-Completions-shaped assistant turns. It validates choice/message structure, unique tool-call IDs, JSON-object arguments, finish-reason consistency and exact tool-result ID association. Malformed/truncated arguments fail closed before dispatch.
+- Added contract tests for multiple calls, malformed/truncated/non-object arguments, duplicate IDs, finish-reason mismatch and result association.
+- Added a versioned diagnostic trace record with a stable failure taxonomy, bounded metadata, secret-key/bearer/key-value redaction and non-negative metric validation.
+- Added focused operator/developer docs for both contracts.
+- Commits: `7a140fc69df94291b25beed1dbd1cd24b47a3392`, `7154863bbe005dd9763d809e84888a515c3f997b`, `1aade5c0faeb805e876d26f9e7ac3896ba719bd` (provider contract); `3d5d06cbf268bbdc0ecbe9a63a07bc56dbf49f6b`, `3566a960cb1f3dee6caeb3bbd07b79a2703a2fa1`, `c9163eb8b021ecb1974cbc550c589855053dae07` (diagnostics).
+- Verification: GitHub accepted all six file creations. No Python runtime/checkout is available through this connector-only session, so pytest, Ruff, mypy, dependency/security scan and application smoke tests were not run. These tests are committed, not reported as passing.
+- Benchmark impact: no benchmark run. This creates reusable protocol correctness and failure-attribution foundations; no provider compatibility, task success or token-efficiency improvement is claimed.
+- Alternatives reviewed: (1) let each provider adapter parse tool calls independently (rejected as duplicated validation); (2) normalize to one strict internal contract (selected); (3) trust provider JSON and rely on downstream schema checks (rejected because malformed IDs/arguments can corrupt orchestration). For diagnostics: raw request/response logging (rejected due to leakage), unrestricted structured metadata (rejected due to untrusted payload size), bounded allowlisted trace fields with defensive redaction (selected).
+- Failure/recovery: truncated arguments are rejected; no partial tool dispatch or automatic replay. Trace serialization bounds depth and collection sizes. Redaction is not a substitute for only emitting explicitly safe metadata.
+- Remaining gaps: streaming delta assembly, continuation state machine, actual provider adapters/probes, trace persistence/correlation, approval inbox/audit identity, executable full MCP acceptance suite and benchmark runner remain incomplete. MCP approval UI is still the immediate security priority.
+- No GitHub MCP server or credentials were configured. No hosted CI was added. No production-readiness claim.
+- Next milestone: add the trusted approval inbox with redacted action snapshots and approver identity, then run the focused Python/MCP suites in a real checkout before expanding provider adapters.
