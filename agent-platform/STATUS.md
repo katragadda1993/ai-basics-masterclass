@@ -633,3 +633,19 @@ Alternatives: a global lock was rejected because it blocks unrelated servers; a 
 1. Treat possession of a random ticket as implicit approval (rejected; no human decision).
 2. Add a separate durable pending/approved/rejected state machine with atomic transitions (selected; minimal additive migration and fail-closed dispatch).
 3. Store full raw MCP arguments and server outputs in the approval DB (deferred; may persist secrets or sensitive payloads). Next iteration should store a redacted, bounded display snapshot and digest, with explicit secret-field handling.
+
+
+## Quality-gate record — 2026-12-13 (provider-neutral model capability contract)
+
+- Inspected the current Ollama adapter, settings, FastAPI app, MCP host tests and product status before changing code. The product still has a single Ollama chat implementation; the next safe step is a provider-neutral capability vocabulary, not pretending the current adapter is already a universal gateway.
+- Added `models/capabilities.py`: typed, immutable capability records for provider/model/protocol, context/output limits, Chat Completions, Responses API, tool calls, parallel calls, structured output, streaming, reasoning controls, cancellation and token accounting. Each feature carries supported/unsupported/unknown plus evidence provenance. Unknown is never treated as supported.
+- Added an Ollama `/api/show` metadata mapper. It reports only the model's declared tool capability and context metadata; it explicitly does not infer parallel calls, structured outputs, cancellation or token accounting. Metadata evidence is not an end-to-end contract pass.
+- Added tests for conservative unknown profiles, reported Ollama metadata and malformed payload rejection, plus `docs/MODEL_CAPABILITIES.md` documenting probe alternatives and the failure taxonomy.
+- Commits: `87c8ef28e84e225b371b04a144af19a196fc7ff9` (capability contract), `0de83cfb5bc6ffe0e7e35ea3016fe1affcffd5ac` (tests), `a050440791c64a1f4d6fa3c190be952bd72a68e3` (docs).
+- Runtime pytest, Ruff, mypy, security scan and app smoke test: not run; this run has GitHub connector access but no checked-out Python runtime. The test files are committed, not reported as passing.
+- Benchmark impact: not measured. This creates a common schema for future fair model comparison; no model success, quality or token savings are claimed.
+- Alternatives: (1) provider-wide static assumptions (rejected: gateways and model IDs differ); (2) metadata-only capability inventory (selected as the safe initial slice); (3) active live feature probes on startup (deferred because they consume tokens and could trigger unintended model behavior). Future active probes must be explicit, synthetic, bounded and side-effect-free.
+- Failure handling: malformed metadata fails closed; unknown capability remains unknown; no secrets or request payloads are stored in the profile. The app continues using the existing Ollama-specific chat path, so this is not yet multi-provider routing.
+- Remaining risks: no active protocol contract suite, no trace persistence/classification integration, no Responses API or other provider adapters, no operator capability UI, and no executed tests. MCP human approval inbox/audit metadata remains the immediate P0 security gap from the previous session.
+- No GitHub MCP server or external credentials were configured. No hosted CI changed. No production-readiness claim.
+- Next milestone: add provider protocol contract fixtures (tool-call IDs, multiple calls, malformed/truncated arguments, tool-result association, streaming assembly and continuation), then add the approval inbox with redacted action snapshot and decision identity.
