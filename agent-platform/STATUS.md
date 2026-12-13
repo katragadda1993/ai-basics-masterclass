@@ -670,3 +670,23 @@ Alternatives: a global lock was rejected because it blocks unrelated servers; a 
 - Commit: `e0541a5c3d20051de70643663590ff6316e0e345`.
 - Verification: specification committed; no runner, fixtures, validators or baseline runs exist yet. No performance or model superiority claim.
 - Next milestone: implement a deterministic runner and synthetic seeded repositories, then execute a local mock-provider baseline before comparing configured real providers.
+
+
+## Quality-gate record — 2026-12-13 (provider contract validation and trace schema)
+
+- Inspected the existing provider capability profile, Ollama adapter, benchmark specifications and previous MCP approval-boundary findings before implementation.
+- Added a normalized provider tool-call contract: exactly one normalized choice, unique call IDs, bounded function names/argument strings, JSON-object arguments only, and exact result-to-call ID matching. Malformed/truncated arguments, duplicate IDs and orphaned/duplicate results fail closed.
+- Added an immutable diagnostic trace schema with UUID task/trace correlation, bounded labels/counters and stable failure categories. The schema deliberately excludes prompts, headers, credentials, raw tool arguments and response bodies.
+- Added negative/positive tests for multiple calls, ID preservation, malformed arguments, duplicate IDs, mismatched tool results, UUID validation and non-negative token counters.
+- Added `docs/PROVIDER_CONTRACTS.md` with current boundaries and exact focused test command.
+- Commits on branch `agent-platform/provider-contract-traces`: `0d5d49b` (protocol parser), `e886b0a` (trace schema), `4f29d5d` (protocol tests), `402bbd5` (trace tests), `f02ecb4` (documentation).
+- Verification: GitHub file writes succeeded. Python tests, Ruff, mypy, dependency/security scans and application smoke test were not run; no checked-out runtime is available in this session. No test pass is claimed.
+- Benchmark impact: none measured; no baseline task or model run. This creates testable provider-boundary invariants, not evidence of model quality or token savings.
+- Remaining risks: the normalized parser is not yet wired into the Ollama/provider gateway; streaming deltas, finish reasons, continuation, Responses API normalization, cancellation and active capability probes remain unimplemented. Trace records are not yet persisted or surfaced. MCP approval UI/audit metadata remains a P0 gap.
+- Alternatives reviewed: (1) trust adapter output (rejected: malformed IDs/arguments can reach orchestration); (2) normalize then validate at one shared boundary (selected); (3) provider-specific dispatch logic duplicated across adapters (rejected: inconsistent invariants). For traces, raw payload retention was rejected in favor of allowlisted metadata to reduce secret and prompt leakage.
+- Failure/recovery: invalid payloads stop before dispatch; mismatched tool results stop continuation; unknown capability remains unknown. No automatic retry is added for ambiguous tool outcomes.
+- No external GitHub MCP server or credentials were configured. No hosted CI changed. No production-readiness claim.
+
+### Next concrete milestone
+
+Wire normalized parsing into a provider adapter and add mocked streaming/finish-reason/continuation contract tests; in parallel, close the MCP P0 gap by persisting a redacted human-readable approval action snapshot and approver decision identity, then expose approve/reject through a protected local approval inbox.
