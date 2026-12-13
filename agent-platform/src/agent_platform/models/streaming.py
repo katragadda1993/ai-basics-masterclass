@@ -1,7 +1,7 @@
 """Bounded assembler for normalized Chat Completions streaming chunks.
 
-Provider adapters must normalize native chunks before calling this class. No tool call
-is returned until a terminal finish reason has been observed and every call validates.
+Provider adapters normalize native chunks before calling this class. Tool calls are
+never returned until a terminal finish reason is observed and every call validates.
 """
 from __future__ import annotations
 
@@ -9,10 +9,7 @@ import json
 from dataclasses import dataclass, field
 from typing import Any
 
-from agent_platform.models.protocol_contract import (
-    NormalizedToolCall,
-    ProviderProtocolError,
-)
+from agent_platform.models.protocol_contract import NormalizedToolCall, ProviderProtocolError
 
 
 @dataclass(slots=True)
@@ -43,8 +40,9 @@ class ToolStreamAssembler:
     _finish_reason: str | None = field(default=None, init=False)
 
     def __post_init__(self) -> None:
-        if self.max_calls < 1 or self.max_argument_bytes < 1 or self.max_content_chars < 1:
-            raise ValueError("stream resource limits must be positive")
+        limits = (self.max_calls, self.max_argument_bytes, self.max_content_chars)
+        if any(isinstance(value, bool) or not isinstance(value, int) or value < 1 for value in limits):
+            raise ValueError("stream resource limits must be positive integers")
 
     def feed(self, chunk: object) -> AssembledResponse | None:
         """Consume one normalized chunk; return a response only on a valid terminal chunk."""
@@ -55,7 +53,7 @@ class ToolStreamAssembler:
         choices = chunk.get("choices")
         if not isinstance(choices, list):
             raise ProviderProtocolError("Stream choices must be a list")
-        if not choices:  # usage-only chunk
+        if not choices:
             return None
         if len(choices) != 1 or not isinstance(choices[0], dict):
             raise ProviderProtocolError("Expected exactly one normalized stream choice")
@@ -71,13 +69,11 @@ class ToolStreamAssembler:
             if self._content_size > self.max_content_chars:
                 raise ProviderProtocolError("Stream content exceeds configured limit")
             self._content.append(content)
-
         calls = delta.get("tool_calls", [])
         if not isinstance(calls, list):
             raise ProviderProtocolError("Stream tool_calls must be a list")
         for fragment in calls:
             self._append_call(fragment)
-
         reason = choice.get("finish_reason")
         if reason is None:
             return None
@@ -92,8 +88,8 @@ class ToolStreamAssembler:
         if not isinstance(fragment, dict):
             raise ProviderProtocolError("Tool-call delta must be an object")
         index = fragment.get("index")
-        if not isinstance(index, int) or isinstance(index, bool) or index < 0:
-            raise ProviderProtocolError("Tool-call delta index is invalid")
+        if not isinstance(index, int) or isinstance(index, bool) or not 0 <= index < self.max_calls:
+            raise ProviderProtocolError("Tool-call delta index is outside the configured limit")
         if index not in self._calls:
             if len(self._calls) >= self.max_calls:
                 raise ProviderProtocolError("Stream exceeds tool-call count limit")
