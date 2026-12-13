@@ -1,11 +1,12 @@
 # Product status
 
-Last repository update: 2026-12-12
+Last repository update: 2026-12-14
 
 | Area | Status | Evidence / limitation |
 |---|---|---|
 | Standalone product folder | Implemented | Separate from curriculum |
 | Web UI, Ollama chat, SQLite task history | Implemented | Local model must be installed |
+| Ollama model metadata capability probe | Implemented; tests added, execution pending | Exact installed-model check; metadata is not runtime conformance proof |
 | MCP policy, catalog, schema validation and invocation gate | Implemented | Transport-independent primitives; catalog now enforces tool-count, per-tool, total metadata and description limits |
 | MCP one-time approval tickets | Implemented; runtime verification pending | Optional hash-only SQLite ledger; symlink-safe final database path on POSIX |
 | MCP stdio/Streamable HTTP adapter | Implemented; partial integration test added | Official SDK 2.x, allowlists, bounded pagination/deadlines |
@@ -767,3 +768,18 @@ Run the full focused provider/MCP test suites in a real checkout, then wire a us
 - Failure/recovery: a provider emitting a late chunk now produces a protocol error. The caller must discard that turn and record a sanitized provider-protocol failure. No partial tool invocation or automatic replay is permitted. Network cancellation and SSE framing remain adapter responsibilities.
 - Remaining risks: streaming contract is still not connected to a real provider adapter; no runtime tests were executed. The app remains Ollama-specific, not a complete multi-provider gateway. MCP approval inbox/identity UI, complete two-server MCP acceptance execution, task runner/repository sandbox, benchmark runner and VS Code extension remain incomplete. No GitHub MCP server credentials were configured, no hosted CI was added, and no production-readiness claim is made.
 - Next milestone: execute focused provider/MCP suites in a clean checkout, then wire a user-triggered, side-effect-free capability probe and durable diagnostic trace integration while continuing the trusted MCP approval inbox.
+
+
+## Quality-gate record — 2026-12-14 (local capability probe)
+
+- Inspected the provider-neutral capability contract, Ollama adapter, API routing and existing capability/diagnostic/protocol tests before implementation.
+- Added `OllamaProvider.show_model()`, using the already-validated loopback URL, redirects disabled, environment proxy use disabled and the existing bounded timeout. It sends only the model identifier to Ollama `/api/show`; no prompt or model inference is performed.
+- Added `GET /v1/models/{model_id}/capabilities`. It checks the exact identifier against the locally installed model list before requesting metadata. Unknown and unsupported features retain their explicit evidence state; the route does not claim that metadata proves actual tool-call or streaming conformance.
+- Added API regressions for successful mapping, rejection of an uninstalled model without probing it, and malformed metadata fail-closed behavior.
+- Commits: `2cf270c08759cbc5721aafeb65d2cc7d8898cddf` (provider), `6ab7b59bca207fbe06e318c1a05d22179012aafa` (API), `39d121e9ec441dd99a069f26813eeef2b1792032` (tests), followed by documentation.
+- Verification: source files and resulting GitHub commits were accepted and fetched for inspection. Runtime pytest, Ruff, mypy, security/dependency scans and application smoke tests were **not run** because this session has GitHub connector access but no checked-out Python runtime. No pass is claimed.
+- Benchmark impact: no model-task benchmark was run. The endpoint makes provider metadata inspectable and establishes a safe starting point for later user-triggered protocol probes; no quality, token-cost or latency gain is claimed.
+- Alternatives: (1) infer capabilities from model names (rejected as unreliable); (2) inspect Ollama model metadata only (selected as side-effect-free first slice); (3) send synthetic tool/streaming prompts (deferred because it performs inference, consumes resources and needs explicit user-triggered test semantics).
+- Failure/recovery: unavailable Ollama returns a sanitized 503; uninstalled models return 404 before metadata access; malformed metadata returns 502. No automatic retries or cloud fallback. Metadata can be stale or overstate actual runtime behavior.
+- Remaining risks: endpoint and tests still need runtime execution; provider remains Ollama-only; full multi-provider contract probes, diagnostic persistence, two-server MCP acceptance suite, durable task runner, repository sandbox, VS Code extension and general benchmark runner remain incomplete. No GitHub MCP credentials were configured and no hosted CI was added.
+- Next milestone: run the focused model/MCP test suites in a clean checkout, then add an explicitly user-triggered, bounded protocol conformance probe for tool-call IDs, multiple calls, malformed arguments, streaming assembly and cancellation.
