@@ -55,6 +55,30 @@ class OllamaProvider:
         except (httpx.HTTPError, ValueError, KeyError, AttributeError) as exc:
             raise ProviderError("Cannot reach Ollama. Start Ollama and check its local URL.") from exc
 
+    async def show_model(self, model: str) -> dict[str, object]:
+        """Fetch local model metadata without sending a prompt or executing model code."""
+        if not model or len(model) > 200:
+            raise ProviderError("A valid local model name is required.")
+        try:
+            async with httpx.AsyncClient(
+                timeout=self.timeout, follow_redirects=False, trust_env=False
+            ) as client:
+                response = await client.post(
+                    f"{self.base_url}/api/show",
+                    json={"model": model},
+                )
+                response.raise_for_status()
+                payload = response.json()
+            if not isinstance(payload, dict):
+                raise ProviderError("Ollama returned invalid model metadata.")
+            return payload
+        except ProviderError:
+            raise
+        except (httpx.HTTPError, ValueError) as exc:
+            raise ProviderError(
+                "Cannot inspect local model metadata. Check Ollama status and model availability."
+            ) from exc
+
     async def chat(self, model: str, prompt: str) -> str:
         if not model or len(model) > 200:
             raise ProviderError("A valid local model name is required.")
