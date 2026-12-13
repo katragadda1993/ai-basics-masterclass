@@ -64,3 +64,13 @@ def test_argument_budget_applies_before_finalization() -> None:
         stream.feed(chunk({"tool_calls": [
             {"index": 0, "id": "a", "function": {"name": "x", "arguments": "{} "}}
         ]}))
+
+def test_invalid_resource_limits_rejected() -> None:
+    with pytest.raises(ValueError):
+        ToolStreamAssembler(max_calls=0)
+
+
+def test_non_string_finish_reason_is_protocol_error() -> None:
+    stream = ToolStreamAssembler()
+    with pytest.raises(ProviderProtocolError):
+        stream.feed(chunk({}, []))  # type: ignore[arg-type]
