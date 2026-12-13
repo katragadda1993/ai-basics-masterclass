@@ -649,3 +649,15 @@ Alternatives: a global lock was rejected because it blocks unrelated servers; a 
 - Remaining risks: no active protocol contract suite, no trace persistence/classification integration, no Responses API or other provider adapters, no operator capability UI, and no executed tests. MCP human approval inbox/audit metadata remains the immediate P0 security gap from the previous session.
 - No GitHub MCP server or external credentials were configured. No hosted CI changed. No production-readiness claim.
 - Next milestone: add provider protocol contract fixtures (tool-call IDs, multiple calls, malformed/truncated arguments, tool-result association, streaming assembly and continuation), then add the approval inbox with redacted action snapshot and decision identity.
+
+
+## Quality-gate record — 2026-12-13 (pinned kernel benchmark specification)
+
+- Added a separate kernel/driver benchmark specification under `benchmarks/linux-kernel/`, with ten fixed categories: lifecycle, call graph, cleanup, locking, interrupts, DMA API, error paths, patch review, KUnit and build/debug diagnosis.
+- Pinned source to upstream stable Linux `v6.12.121`, commit `9d1a0a88d90ae4f45ec1a123b0a20ffd35ae54e4`; each run must retain the exact source SHA and task overlay hashes. Reference: https://kernel.googlesource.com/pub/scm/linux/kernel/git/stable/linux/%2B/refs/tags/v6.12.121
+- Defined objective acceptance criteria, hard-failure security/regression rule, weighted scoring, repeat-run protocol, trace metadata and sandbox constraints. No private repository is assumed.
+- Commit: `200bc489acc45c4337b3ca45471e949f97a52872`.
+- Verification: specification reviewed against the upstream tag metadata; no benchmark runner, synthetic fixtures, build or model runs exist yet. No benchmark execution is claimed.
+- Benchmark impact: baseline not run. This establishes a reproducible task contract only.
+- Alternatives: (1) moving mainline branch (rejected: source drift); (2) pinned stable release (selected: repeatable security-maintained snapshot); (3) user-private source (rejected as default because it is not universally available and may be confidential).
+- Next milestone: implement synthetic task fixtures and a runner that verifies source SHA, executes allowlisted checks in an isolated environment, and emits machine-readable per-task evidence.
