@@ -23,9 +23,16 @@ class SQLiteApprovalStore:
                 """CREATE TABLE IF NOT EXISTS mcp_approvals (
                     ticket_hash TEXT PRIMARY KEY,
                     request_digest TEXT NOT NULL,
-                    expires_at REAL NOT NULL
+                    expires_at REAL NOT NULL,
+                    status TEXT NOT NULL DEFAULT 'pending'
+                        CHECK(status IN ('pending','approved','rejected'))
                 )"""
             )
+            columns = {row[1] for row in connection.execute("PRAGMA table_info(mcp_approvals)")}
+            if "status" not in columns:
+                connection.execute(
+                    "ALTER TABLE mcp_approvals ADD COLUMN status TEXT NOT NULL DEFAULT 'pending'"
+                )
             connection.execute(
                 "CREATE INDEX IF NOT EXISTS idx_mcp_approvals_expiry "
                 "ON mcp_approvals(expires_at)"
@@ -87,6 +94,38 @@ class SQLiteApprovalStore:
             connection.commit()
             return True
 
+    def approve(self, ticket: str, now: float) -> bool:
+        """Transition one live pending request to approved exactly once."""
+        if not isinstance(ticket, str) or not ticket:
+            raise ValueError("Approval ticket must be a non-empty string")
+        if not isinstance(now, (int, float)) or not math.isfinite(now):
+            raise ValueError("Current time must be a finite timestamp")
+        with closing(self._connect()) as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            cursor = connection.execute(
+                "UPDATE mcp_approvals SET status='approved' "
+                "WHERE ticket_hash=? AND status='pending' AND expires_at > ?",
+                (self._hash(ticket), now),
+            )
+            connection.commit()
+        return cursor.rowcount == 1
+
+    def reject(self, ticket: str, now: float) -> bool:
+        """Reject one live pending request exactly once."""
+        if not isinstance(ticket, str) or not ticket:
+            raise ValueError("Approval ticket must be a non-empty string")
+        if not isinstance(now, (int, float)) or not math.isfinite(now):
+            raise ValueError("Current time must be a finite timestamp")
+        with closing(self._connect()) as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            cursor = connection.execute(
+                "UPDATE mcp_approvals SET status='rejected' "
+                "WHERE ticket_hash=? AND status='pending' AND expires_at > ?",
+                (self._hash(ticket), now),
+            )
+            connection.commit()
+        return cursor.rowcount == 1
+
     def consume(self, ticket: str, digest: str, now: float) -> bool:
         """Atomically consume one live ticket and opportunistically prune expired tickets."""
         if not isinstance(ticket, str) or not ticket:
@@ -98,7 +137,7 @@ class SQLiteApprovalStore:
         with closing(self._connect()) as connection:
             connection.execute("BEGIN IMMEDIATE")
             row = connection.execute(
-                "SELECT request_digest, expires_at FROM mcp_approvals WHERE ticket_hash=?",
+                "SELECT request_digest, expires_at, status FROM mcp_approvals WHERE ticket_hash=?",
                 (self._hash(ticket),),
             ).fetchone()
             connection.execute(
@@ -110,4 +149,4 @@ class SQLiteApprovalStore:
                 "DELETE FROM mcp_approvals WHERE expires_at <= ?", (now,)
             )
             connection.commit()
-        return bool(row and row[1] > now and row[0] == digest)
+        return bool(row and row[1] > now and row[0] == digest and row[2] == "approved")
