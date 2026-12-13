@@ -43,6 +43,8 @@ class ChatStreamAssembler:
         self._events += 1
         if self._events > self.max_events:
             raise ProviderProtocolError("stream event limit exceeded")
+        if self._finish_reason is not None:
+            raise ProviderProtocolError("stream event received after terminal finish_reason")
         if not isinstance(event, dict):
             raise ProviderProtocolError("stream event must be an object")
         choices = event.get("choices")
