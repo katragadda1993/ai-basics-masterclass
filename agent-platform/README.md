@@ -36,6 +36,25 @@ uvicorn agent_platform.api.app:app --host 127.0.0.1 --port 8000
 
 Open `http://127.0.0.1:8000`. Choose a model actually listed by the local Ollama server. Select a smaller model if resources are constrained.
 
+
+
+## Local model capability inspection
+
+With Ollama running and a model already installed, inspect its metadata without
+sending a prompt:
+
+```bash
+curl --fail-with-body http://127.0.0.1:8000/v1/models/qwen2.5%3A7b/capabilities
+```
+
+The endpoint first checks that the exact model identifier appears in the local
+Ollama model list, then calls Ollama `/api/show` and maps metadata into the
+provider-neutral capability contract. Unknown features remain unknown; metadata
+does not prove end-to-end tool-call or streaming behavior. This is a local,
+side-effect-free metadata probe, not a general provider compatibility test.
+```
+
+
 ## API example
 
 ```bash
