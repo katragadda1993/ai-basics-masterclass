@@ -1,0 +1,37 @@
+# Provider protocol contract and diagnostic traces
+
+The provider boundary now has a strict normalized tool-call parser in
+`src/agent_platform/models/protocol_contract.py`. Provider-specific adapters must map
+their response into the normalized Chat Completions shape and pass this validator before
+orchestration can dispatch a tool.
+
+## Enforced invariants
+
+- Exactly one normalized choice is accepted per parser call.
+- Tool call IDs are required and unique within the assistant response.
+- Function names are bounded; arguments must be bounded JSON strings decoding to objects.
+- Malformed/truncated JSON, arrays/scalars, duplicate IDs and missing fields fail closed.
+- After execution, result IDs must match the outstanding call IDs exactly, without duplicates
+  or orphaned results. Result ordering may differ because IDs provide association.
+
+This is a validation boundary, not a provider adapter. Responses API, Ollama-native and
+other provider formats still require dedicated normalization and contract fixtures.
+Streaming assembly, finish-reason semantics, parallel-call execution policy, cancellation,
+and continuation after tool results are not implemented by this slice.
+
+## Diagnostic trace schema
+
+`models/traces.py` defines an immutable allowlisted record with UUID correlation IDs,
+stage/status, bounded duration, optional provider/model/protocol labels, stable failure
+category, tool name, token counts and cache-hit metadata. It intentionally has no fields
+for prompts, headers, credentials, raw tool arguments or raw response bodies. The schema
+is not yet connected to persistent task runs or a trace viewer.
+
+## Tests
+
+```bash
+cd agent-platform
+python -m pytest tests/test_provider_protocol_contract.py tests/test_diagnostic_traces.py -v
+```
+
+The tests are committed but have not been executed in this repository-only session.
