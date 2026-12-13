@@ -21,6 +21,8 @@ class ApprovalStore(Protocol):
     """Synchronous local ledger; implementations must consume atomically."""
     def issue(self, ticket: str, digest: str, expires_at: float, *, limit: int) -> bool: ...
     def consume(self, ticket: str, digest: str, now: float) -> bool: ...
+    def approve(self, ticket: str, now: float) -> bool: ...
+    def reject(self, ticket: str, now: float) -> bool: ...
 
 
 @dataclass(frozen=True, slots=True)
@@ -55,7 +57,7 @@ class MCPHost:
         self._approval_ttl_seconds = approval_ttl_seconds
         self._approval_store = approval_store
         self._approval_lock = asyncio.Lock()
-        self._pending_approvals: dict[str, tuple[str, float]] = {}
+        self._pending_approvals: dict[str, tuple[str, float, bool]] = {}
         self._max_pending_approvals = 10_000
 
     async def _issue_approval(self, digest: str) -> str | None:
@@ -73,15 +75,38 @@ class MCPHost:
             }
             if len(self._pending_approvals) >= self._max_pending_approvals:
                 return None
-            self._pending_approvals[ticket] = (digest, now + self._approval_ttl_seconds)
+            self._pending_approvals[ticket] = (digest, now + self._approval_ttl_seconds, False)
             return ticket
+
+    async def approve(self, approval_id: str) -> bool:
+        """Record an explicit operator decision; ticket possession alone is insufficient."""
+        if not approval_id:
+            return False
+        if self._approval_store is not None:
+            return self._approval_store.approve(approval_id, time.time())
+        async with self._approval_lock:
+            stored = self._pending_approvals.get(approval_id)
+            if stored is None or stored[1] <= time.monotonic() or stored[2]:
+                return False
+            self._pending_approvals[approval_id] = (stored[0], stored[1], True)
+            return True
+
+    async def reject(self, approval_id: str) -> bool:
+        """Reject one pending approval request."""
+        if not approval_id:
+            return False
+        if self._approval_store is not None:
+            return self._approval_store.reject(approval_id, time.time())
+        async with self._approval_lock:
+            stored = self._pending_approvals.pop(approval_id, None)
+            return bool(stored and stored[1] > time.monotonic() and not stored[2])
 
     async def _consume_approval(self, ticket: str, digest: str) -> bool:
         if self._approval_store is not None:
             return self._approval_store.consume(ticket, digest, time.time())
         async with self._approval_lock:
             stored = self._pending_approvals.pop(ticket, None)
-            if stored is None or stored[1] <= time.monotonic():
+            if stored is None or stored[1] <= time.monotonic() or not stored[2]:
                 return False
             return secrets.compare_digest(stored[0], digest)
 
