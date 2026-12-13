@@ -70,3 +70,17 @@ def test_stream_cannot_be_reused_after_finalize() -> None:
     assert stream.finalize().content == "ok"
     with pytest.raises(ProviderProtocolError, match="finalized"):
         stream.feed(delta("again"))
+
+
+def test_stream_rejects_events_after_terminal_finish_reason() -> None:
+    stream = ChatStreamAssembler()
+    stream.feed(delta("complete", finish="stop"))
+    with pytest.raises(ProviderProtocolError, match="after terminal finish_reason"):
+        stream.feed(delta("late fragment"))
+
+
+def test_stream_rejects_tool_call_after_terminal_finish_reason() -> None:
+    stream = ChatStreamAssembler()
+    stream.feed(delta(finish="stop"))
+    with pytest.raises(ProviderProtocolError, match="after terminal finish_reason"):
+        stream.feed(delta(calls=[fragment(0, "late", "dangerous", "{}")]))
