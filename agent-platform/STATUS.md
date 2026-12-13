@@ -739,3 +739,17 @@ Run the full focused provider/MCP test suites in a real checkout, then wire a us
 - Alternatives: (1) exact key-name matching (misses prefixed keys); (2) broaden bounded key-value patterns (selected, compatible); (3) remove free-form metadata (stronger but requires a versioned schema migration).
 - No external MCP server or GitHub credentials were connected; no external side effects and no hosted CI changes.
 - Next: execute focused tests in a clean checkout; implement an operator-visible, identity-attributed approval inbox before enabling consequential MCP writes.
+
+
+## Quality-gate record — 2026-12-14 (bounded streaming assembly contract)
+
+- Inspected the provider capability profile, Chat-Completions normalizer, diagnostics, MCP invocation host and existing tests. The protocol normalizer handled completed responses, but there was no explicit incremental contract for streamed tool-call fragments.
+- Added `models/stream_contract.py`: a pure single-choice Chat-Completions-style delta assembler. It merges interleaved tool calls by index, preserves fragmented IDs/names/arguments, enforces event/content/argument bounds, rejects malformed fragments and duplicate identities, and validates complete JSON-object arguments only at finalization.
+- Added focused tests for interleaved multiple calls, content assembly, truncated arguments, duplicate IDs, argument-size limits and one-shot finalization. Added `docs/STREAMING_CONTRACT.md` with explicit protocol scope and non-goals.
+- Commits: `b314047b09079f91aa763cbdb584b41d5895081f` (assembler), `0d5c6ab162883f70226cc662c107bafbaeda1357` (tests), `5e1303a11af13c91e2d76a7ea011eb045ce30881` (docs).
+- Verification: fetched all three committed files back from GitHub and checked their content/paths. **Pytest, Ruff, mypy, dependency/security scans and application smoke tests were not run** because this session has no checked-out Python runtime. No test pass is claimed.
+- Benchmark impact: not measured. This fills one provider-protocol contract gap; no provider compatibility, task success, latency or token reduction is claimed.
+- Alternatives: (1) let each adapter independently concatenate fragments (rejected: duplicated parsing and inconsistent bounds); (2) one pure bounded accumulator shared by adapters (selected); (3) add an async transport/SSE client now (deferred: network framing, provider quirks and cancellation need a real adapter and conformance tests).
+- Failure/recovery: malformed or truncated arguments fail at finalization and must never be dispatched. A stream that exceeds limits fails closed. Cancellation/network disconnect is not handled by this pure parser; the caller must discard the incomplete turn. No automatic replay of potentially side-effecting calls.
+- Remaining gaps: actual provider adapters and active capability probes, streaming continuation state machine, trace persistence/correlation, identity-attributed approval inbox, GitHub+mock two-server MCP acceptance run, and benchmark runner/baseline remain outstanding. The approval inbox remains the P0 MCP write-safety gap.
+- No external MCP server or GitHub credentials were configured. No hosted CI was added. No production-readiness claim.
