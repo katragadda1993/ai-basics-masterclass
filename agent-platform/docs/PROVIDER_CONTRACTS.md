@@ -35,3 +35,26 @@ python -m pytest tests/test_provider_protocol_contract.py tests/test_diagnostic_
 ```
 
 The tests are committed but have not been executed in this repository-only session.
+
+
+## Normalized streaming assembler
+
+`models/streaming.py` assembles provider-normalized Chat Completions chunks. It handles
+interleaved tool-call fragments by index, fragmented IDs/names/JSON arguments, content
+deltas and usage-only chunks. It requires one normalized choice and a terminal finish
+reason before exposing calls. Truncation/content-filter finishes, incomplete JSON, calls
+with a non-tool finish reason, post-terminal chunks and configured size/count overruns
+fail closed.
+
+This remains a normalized adapter contract, not a native provider implementation. Each
+provider adapter must translate its own streaming protocol into this shape. The assembler
+does not execute tools, retry requests, or infer that a timed-out provider stopped. Callers
+must preserve the assembled call IDs through execution and validate exact tool-result
+association using `validate_tool_result_association`.
+
+Focused tests:
+
+```bash
+python -m pytest tests/test_provider_protocol_contract.py tests/test_provider_streaming.py tests/test_diagnostic_traces.py -v
+```
+
