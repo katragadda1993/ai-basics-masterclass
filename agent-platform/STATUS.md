@@ -706,3 +706,16 @@ Wire normalized parsing into a provider adapter and add mocked streaming/finish-
 - Residual risks: assembler is not wired into the Ollama path or a general provider gateway; no native Responses API/Ollama streaming adapters, cancellation propagation, persistence, live model probes or runtime execution. A provider adapter must map finish reasons correctly and ensure a terminal chunk is observed. Stream content is bounded by characters and arguments by UTF-8 bytes; transport-level response byte limits remain separately necessary.
 - No external server or credentials used; no hosted CI changes; no production-readiness claim.
 
+
+
+## Quality-gate record — 2026-12-13 (streaming resource-bound hardening)
+
+- Inspected the provider-neutral streaming assembler and its focused regression suite.
+- Hardened configuration validation: all three resource limits must be positive integers; booleans and floats are rejected rather than silently accepted as Python integers/numeric limits.
+- Bounded the tool-call index itself to the configured `max_calls` range. Previously, a single sparse index (for example a very large integer) passed the count ceiling and could create an unexpectedly large sorting/index domain despite only one buffered call.
+- Added regression cases for bool/float/string limits and a sparse oversized index.
+- GitHub branch file updates succeeded for the assembler and focused tests. Runtime pytest, Ruff, mypy, dependency/security scans and application smoke test were not run because no checkout/runtime is available here.
+- Benchmark impact: not measured. This tightens adversarial input bounds; no model quality, throughput or token savings are claimed.
+- Alternatives reviewed: (1) trust Python type hints (rejected; runtime inputs are untrusted), (2) validate positive integer limits and bounded contiguous index domain (selected), (3) use arbitrary sparse indices with a separate total buffer cap (unnecessary complexity for normalized provider chunk indices).
+- Remaining risks: transport-level byte limits and native-provider normalization are still separate responsibilities; assembler remains unwired into a production provider adapter. MCP approval inbox/action snapshot remains the P0 product security gap.
+- No credentials, external MCP servers, external writes or hosted CI were used; no release-readiness claim.
