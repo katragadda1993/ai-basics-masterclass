@@ -47,3 +47,8 @@ Score functional correctness and regression-free validation as 60% combined; roo
 - Synthetic fixtures, gold patches, runner, score calculation and repeated-run reports: planned.
 - Baseline model runs: not run.
 - Comparison with Cursor: not run; only meaningful when the same source snapshot, task, permissions and validation can be arranged, with unavoidable harness differences disclosed.
+
+
+## Machine-readable contract
+
+The versioned ten-task execution contract and pinned snapshot are defined in [`tasks.v0.1.json`](tasks.v0.1.json). The manifest has invariant tests in `tests/test_kernel_benchmark_manifest.py`. It defines the scoring weights, hard-failure conditions, clean-worktree requirement, network-deny default, no privileged execution, no host-device access, no external side effects, and hidden gold expectations. The manifest and tests are committed; runtime verification remains pending. The source commit was independently resolved as Linux stable v6.12.121 (`9d1a0a88d90ae4f45ec1a123b0a20ffd35ae54e4`).
