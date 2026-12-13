@@ -686,3 +686,18 @@ Alternatives: a global lock was rejected because it blocks unrelated servers; a 
 - Remaining gaps: streaming delta assembly, continuation state machine, actual provider adapters/probes, trace persistence/correlation, approval inbox/audit identity, executable full MCP acceptance suite and benchmark runner remain incomplete. MCP approval UI is still the immediate security priority.
 - No GitHub MCP server or credentials were configured. No hosted CI was added. No production-readiness claim.
 - Next milestone: add the trusted approval inbox with redacted action snapshots and approver identity, then run the focused Python/MCP suites in a real checkout before expanding provider adapters.
+
+
+## Quality-gate record — 2026-12-13 (approval transition test correctness)
+
+- Re-inspected the durable approval store, host boundary and approval regression suite after the prior approval-state migration.
+- Found a test defect: two async host tests called `MCPHost.approve()` without awaiting its coroutine. In Python, the coroutine object is truthy, so those assertions did not execute the approval transition at all; the subsequent dispatch test could therefore fail for the wrong reason while the test appeared to approve.
+- Fixed both assertions to await the explicit approval transition. This ensures the restart-survival and cross-host single-consumption tests actually exercise the persisted `pending -> approved` state before dispatch.
+- Commit: `9b7978807be909baacf1e3dd77487257efc3d28b`.
+- Verification: change accepted by GitHub. No checked-out runtime is available in this connector session; pytest, Ruff, mypy, security scan and smoke test were not run. The test correction is committed, not reported as passing.
+- Benchmark impact: none measured. This is approval-gate regression-test validity, not a task benchmark result.
+- Alternatives: (1) leave implicit truthiness (rejected: coroutine is never awaited); (2) change host API to synchronous (rejected: host approval is an async interface shared by in-memory and durable stores); (3) await at call sites (selected: preserves interface and correctly tests the awaited operation).
+- Failure analysis: without the await, the DB row remains pending and tool dispatch is denied; this can create a false test signal. No external side effects were triggered. The remote-call ambiguity/no-retry rule remains unchanged.
+- Remaining P0 gaps: a trusted approval inbox/API/UI with exact redacted action scope and approver identity is still absent; no effective per-tool grant management surface, OAuth/secret vault, or executed two-server MCP acceptance suite. Do not enable consequential MCP writes in a real workflow until a trusted approval surface exists.
+- No GitHub MCP credentials/server were connected; no hosted CI was added; no production-readiness claim.
+- Next milestone: implement approval records with bounded redacted display metadata and decision identity, then expose a loopback-protected approval inbox that can approve/reject only the exact reviewed request. Execute the focused tests in a real checkout before enabling writes.
