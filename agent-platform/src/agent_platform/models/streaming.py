@@ -42,6 +42,10 @@ class ToolStreamAssembler:
     _argument_size: int = field(default=0, init=False)
     _finish_reason: str | None = field(default=None, init=False)
 
+    def __post_init__(self) -> None:
+        if self.max_calls < 1 or self.max_argument_bytes < 1 or self.max_content_chars < 1:
+            raise ValueError("stream resource limits must be positive")
+
     def feed(self, chunk: object) -> AssembledResponse | None:
         """Consume one normalized chunk; return a response only on a valid terminal chunk."""
         if self._finish_reason is not None:
@@ -77,7 +81,7 @@ class ToolStreamAssembler:
         reason = choice.get("finish_reason")
         if reason is None:
             return None
-        if reason not in {"stop", "tool_calls", "length", "content_filter"}:
+        if not isinstance(reason, str) or reason not in {"stop", "tool_calls", "length", "content_filter"}:
             raise ProviderProtocolError("Unknown stream finish reason")
         self._finish_reason = reason
         if reason in {"length", "content_filter"}:
