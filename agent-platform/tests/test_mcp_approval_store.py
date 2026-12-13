@@ -42,6 +42,7 @@ async def test_ticket_survives_host_recreation_and_is_single_use(tmp_path: Any) 
     assert pending.decision is Decision.REQUIRE_APPROVAL
     assert pending.approval_id
 
+    assert first.approve(pending.approval_id)
     restarted = make_host(path)
     approved = await restarted.invoke(server_id="local", tool_name="write_item",
                                       arguments={"value": "one"}, grant=grant,
@@ -63,6 +64,7 @@ async def test_two_hosts_cannot_consume_same_ticket(tmp_path: Any) -> None:
     pending = await first.invoke(server_id="local", tool_name="write_item",
                                  arguments={"value": "race"}, grant=grant, transport=transport)
     assert pending.approval_id
+    assert first.approve(pending.approval_id)
     results = await asyncio.gather(*[
         host.invoke(server_id="local", tool_name="write_item",
                     arguments={"value": "race"}, grant=grant, transport=transport,
@@ -190,3 +192,23 @@ async def test_catalog_change_during_approval_consumption_blocks_dispatch() -> N
     assert "catalog changed" in result.reason
     assert transport.calls == 0
 
+
+
+
+def test_pending_ticket_requires_explicit_approval(tmp_path: Any) -> None:
+    path = str(tmp_path / "approvals.sqlite3")
+    store = SQLiteApprovalStore(path)
+    assert store.issue("pending-ticket", "digest", 100.0, limit=10)
+    assert not store.consume("pending-ticket", "digest", 20.0)
+    assert store.approve("pending-ticket", 20.0)
+    assert not store.approve("pending-ticket", 20.0)
+    assert store.consume("pending-ticket", "digest", 21.0)
+    assert not store.consume("pending-ticket", "digest", 22.0)
+
+
+def test_rejected_ticket_cannot_be_approved_or_consumed(tmp_path: Any) -> None:
+    store = SQLiteApprovalStore(str(tmp_path / "approvals.sqlite3"))
+    assert store.issue("rejected-ticket", "digest", 100.0, limit=10)
+    assert store.reject("rejected-ticket", 20.0)
+    assert not store.approve("rejected-ticket", 21.0)
+    assert not store.consume("rejected-ticket", "digest", 22.0)
