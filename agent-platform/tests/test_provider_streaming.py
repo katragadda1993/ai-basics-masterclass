@@ -65,9 +65,22 @@ def test_argument_budget_applies_before_finalization() -> None:
             {"index": 0, "id": "a", "function": {"name": "x", "arguments": "{} "}}
         ]}))
 
-def test_invalid_resource_limits_rejected() -> None:
-    with pytest.raises(ValueError):
-        ToolStreamAssembler(max_calls=0)
+
+@pytest.mark.parametrize("kwargs", [
+    {"max_calls": 0}, {"max_calls": True}, {"max_calls": 1.5},
+    {"max_argument_bytes": False}, {"max_content_chars": "100"},
+])
+def test_resource_limits_must_be_positive_integers(kwargs: dict[str, object]) -> None:
+    with pytest.raises(ValueError, match="positive integers"):
+        ToolStreamAssembler(**kwargs)  # type: ignore[arg-type]
+
+
+def test_sparse_or_unbounded_call_index_is_rejected() -> None:
+    stream = ToolStreamAssembler(max_calls=2)
+    with pytest.raises(ProviderProtocolError, match="index"):
+        stream.feed(chunk({"tool_calls": [
+            {"index": 2**31, "id": "x", "function": {"name": "run", "arguments": "{}"}}
+        ]}))
 
 
 def test_non_string_finish_reason_is_protocol_error() -> None:
