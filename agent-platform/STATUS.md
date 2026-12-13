@@ -613,3 +613,23 @@ Alternatives: a global lock was rejected because it blocks unrelated servers; a 
 1. Return the existing unhealthy status: rejected because it makes recovery impossible through the documented reconcile operation.
 2. Drop the handle and start a replacement: rejected because it can orphan a still-running subprocess/session if close fails.
 3. Close the owned unhealthy handle first, retain it on cleanup failure, then create a fresh session (selected): preserves ownership and prevents overlapping sessions under one logical identity.
+
+
+## Quality-gate record — 2026-12-13 (explicit MCP approval transition)
+
+- Security finding: a pending ticket was sufficient to authorize a write on the next invocation. The caller could effectively turn ticket possession into approval; there was no distinct operator decision in the approval ledger.
+- Change committed: approval rows now have a constrained `pending | approved | rejected` state. Existing SQLite databases are migrated additively with a `pending` default. The store exposes atomic, expiry-checked, one-time approve/reject transitions. Consumption now succeeds only for an approved ticket and still deletes the ticket atomically.
+- Invocation host committed: explicit `approve()` and `reject()` methods added for both the durable SQLite store and process-local fallback. An unapproved ticket cannot authorize dispatch.
+- Regression tests updated/added: pending tickets cannot be consumed; approval is one-time; rejection cannot later be approved or consumed; durable host recreation and concurrent consumption now require an explicit approve transition; in-memory replay and exact-argument tests updated.
+- Commits: `3c7de300d0189f7e72f93f1290e74a36acd399f9` (SQLite state machine), `92c46ea25a4216d3877c30697845fa5d4e488e12` (host boundary), `0c0cb2813243fe802e0c774609c6c708657cdecd` and `d6152a345a7027a562688efe8d6ccc662c39cb86` (host tests), `9c5226624d7a1b40bdcfb3784ace30c7fe215bba` (durable store tests).
+- Runtime pytest, Ruff, mypy, security scan and smoke test: not run; this session had GitHub connector access but no checked-out runtime. Changes are committed, not runtime-verified.
+- Benchmark impact: no benchmark run; no model/task success or latency claim. Security acceptance criterion improved at code level: pending ticket possession is no longer approval.
+- Remaining P0 gap: no operator-facing approval inbox/API/UI currently calls these explicit transitions. The product must not advertise human-approved MCP writes as usable until a trusted local approval surface displays the exact server/tool/arguments/risk and calls these transitions. Loopback-only alone is not a substitute for user authentication or CSRF protection against local hostile processes.
+- Additional residual risk: current approval ledger stores only request digest and expiry, not a human-readable action snapshot or approver identity. That privacy-minimal design is insufficient for a professional audit workflow; next migration should store bounded redacted action metadata, decision timestamp, and approver/session identity without storing secrets. Keep ticket hashes only.
+- No external MCP server, GitHub credentials, or remote side effects used. No hosted CI added.
+
+### Alternatives reviewed
+
+1. Treat possession of a random ticket as implicit approval (rejected; no human decision).
+2. Add a separate durable pending/approved/rejected state machine with atomic transitions (selected; minimal additive migration and fail-closed dispatch).
+3. Store full raw MCP arguments and server outputs in the approval DB (deferred; may persist secrets or sensitive payloads). Next iteration should store a redacted, bounded display snapshot and digest, with explicit secret-field handling.
