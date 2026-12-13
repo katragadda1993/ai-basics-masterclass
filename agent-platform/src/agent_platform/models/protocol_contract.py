@@ -1,0 +1,87 @@
+"""Provider-neutral normalization and validation for chat tool-call responses.
+
+This module is deliberately transport-agnostic. Provider adapters normalize their
+wire payloads here; malformed or truncated arguments fail closed before dispatch.
+"""
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass
+from typing import Any
+
+
+class ProviderProtocolError(ValueError):
+    """A provider response cannot be safely interpreted."""
+
+
+@dataclass(frozen=True, slots=True)
+class NormalizedToolCall:
+    call_id: str
+    name: str
+    arguments: dict[str, Any]
+
+
+@dataclass(frozen=True, slots=True)
+class NormalizedAssistantTurn:
+    content: str | None
+    tool_calls: tuple[NormalizedToolCall, ...]
+    finish_reason: str | None
+
+
+def normalize_chat_completion(payload: object) -> NormalizedAssistantTurn:
+    """Normalize an OpenAI Chat-Completions-shaped response without trusting it."""
+    if not isinstance(payload, dict):
+        raise ProviderProtocolError("completion must be an object")
+    choices = payload.get("choices")
+    if not isinstance(choices, list) or len(choices) != 1 or not isinstance(choices[0], dict):
+        raise ProviderProtocolError("completion must contain exactly one choice")
+    choice = choices[0]
+    message = choice.get("message")
+    if not isinstance(message, dict):
+        raise ProviderProtocolError("choice message is missing")
+    content = message.get("content")
+    if content is not None and not isinstance(content, str):
+        raise ProviderProtocolError("message content must be text or null")
+    reason = choice.get("finish_reason")
+    if reason is not None and not isinstance(reason, str):
+        raise ProviderProtocolError("finish_reason must be text or null")
+    raw_calls = message.get("tool_calls", [])
+    if not isinstance(raw_calls, list):
+        raise ProviderProtocolError("tool_calls must be a list")
+    calls: list[NormalizedToolCall] = []
+    seen: set[str] = set()
+    for raw in raw_calls:
+        if not isinstance(raw, dict):
+            raise ProviderProtocolError("tool call must be an object")
+        call_id = raw.get("id")
+        function = raw.get("function")
+        if not isinstance(call_id, str) or not call_id or call_id in seen:
+            raise ProviderProtocolError("tool call id is missing or duplicated")
+        if not isinstance(function, dict):
+            raise ProviderProtocolError("tool call function is missing")
+        name, encoded = function.get("name"), function.get("arguments")
+        if not isinstance(name, str) or not name or not isinstance(encoded, str):
+            raise ProviderProtocolError("tool call name/arguments are malformed")
+        try:
+            arguments = json.loads(encoded)
+        except (json.JSONDecodeError, TypeError) as exc:
+            raise ProviderProtocolError("tool arguments are malformed or truncated") from exc
+        if not isinstance(arguments, dict):
+            raise ProviderProtocolError("tool arguments must decode to an object")
+        seen.add(call_id)
+        calls.append(NormalizedToolCall(call_id, name, arguments))
+    if calls and reason not in ("tool_calls", "function_call", None):
+        raise ProviderProtocolError("tool calls conflict with finish reason")
+    return NormalizedAssistantTurn(content, tuple(calls), reason)
+
+
+def validate_tool_result_association(
+    requested_ids: tuple[str, ...], returned_ids: tuple[str, ...]
+) -> None:
+    """Require one result per requested call, preserving IDs and cardinality."""
+    if len(set(requested_ids)) != len(requested_ids):
+        raise ProviderProtocolError("requested tool call IDs are not unique")
+    if len(set(returned_ids)) != len(returned_ids):
+        raise ProviderProtocolError("tool result IDs are not unique")
+    if set(requested_ids) != set(returned_ids):
+        raise ProviderProtocolError("tool results do not match requested call IDs")
