@@ -719,3 +719,24 @@ Wire normalized parsing into a provider adapter and add mocked streaming/finish-
 - Alternatives reviewed: (1) trust Python type hints (rejected; runtime inputs are untrusted), (2) validate positive integer limits and bounded contiguous index domain (selected), (3) use arbitrary sparse indices with a separate total buffer cap (unnecessary complexity for normalized provider chunk indices).
 - Remaining risks: transport-level byte limits and native-provider normalization are still separate responsibilities; assembler remains unwired into a production provider adapter. MCP approval inbox/action snapshot remains the P0 product security gap.
 - No credentials, external MCP servers, external writes or hosted CI were used; no release-readiness claim.
+
+
+## Quality-gate record — 2026-12-13 (diagnostic contract and benchmark specification)
+
+- Added `schemas/diagnostic-trace-v1.schema.json`: versioned, bounded, sanitized trace contract with failure taxonomy, provider/model identifiers, capability snapshot and privacy-safe metrics. It requires `redaction_applied: true`; raw prompts, file contents, credentials and tool arguments are intentionally absent.
+- Added `evaluations/benchmark-v1/README.md`: fixed 10-task general coding suite and 10-task Linux kernel/driver suite, objective acceptance criteria, run identity and scoring rules.
+- Benchmark pin status: **not runnable yet**. The exact upstream Linux 40-character commit SHA and fixture hashes must be captured in the run manifest before a reproducible kernel run. No moving branch is accepted as a pin.
+- Runtime JSON Schema validation, pytest, Ruff, mypy, dependency/security scans and application smoke test: **not run**; no local checkout/runtime in this connector-only session.
+- Benchmark results: none. This session defines tasks and evidence contracts; it does not claim model capability probe execution or model performance.
+- Security review: diagnostics exclude sensitive content by schema design, but the future trace writer must enforce redaction before serialization and reject unknown fields. Schema validation alone cannot prove redaction.
+- No hosted CI changes; no credentials used; no curriculum or prototype changes.
+
+### Alternatives reviewed
+
+1. Emit free-form logs: rejected because schemas drift and secrets are easy to leak.
+2. Versioned allowlisted trace schema (selected): stable, compact and reviewable; trace producers must map to a strict allowlist.
+3. Full request/response capture: rejected for local privacy and secret exposure risk; use local-only opt-in forensic capture in a separately protected store only if later justified.
+
+### Next milestone
+
+Implement provider capability profiles and deterministic mocked probes against the normalized adapter contract; wire the trace schema into the provider and MCP invocation paths; then fill the immutable Linux source pin and run the first baseline. Continue the MCP approval/grant-boundary remediation before exposing general tool invocation over HTTP.
