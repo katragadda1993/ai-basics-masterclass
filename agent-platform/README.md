@@ -75,7 +75,7 @@ No hosted CI checks are configured or enabled. A GitHub write is not evidence th
 | MCP opaque one-time approval tickets | Implemented; in-memory default or injected SQLite durable ledger |
 | MCP stdio/Streamable HTTP SDK adapter | Implemented; runtime verification pending |
 | FastAPI-owned MCP manager and loopback lifecycle API | Implemented; API tests committed but not executed |
-| Persistent approvals, audit UI, progress/cancel/reconnect/pagination | Planned |
+| Provider tool-call normalization and ID association contract | Implemented; tests committed, execution pending |\n| Bounded privacy-safe diagnostic trace schema | Implemented; tests committed, execution pending |\n| Persistent approvals, audit UI, progress/cancel/reconnect/pagination | Planned |
 | Repository-aware coding workflow and sandbox | Planned |
 | VS Code extension and CLI | Planned |
 | Docker sandbox/native execution profiles | Planned |
@@ -256,3 +256,26 @@ pytest tests/test_model_capabilities.py -v
 ```
 
 The current app still calls the Ollama-specific adapter; this addition is a capability contract, not yet a multi-provider gateway. The tests are committed but have not been executed in this environment.
+
+
+## Provider protocol and diagnostics foundations
+
+The model layer now includes a strict Chat-Completions-shaped response normalizer
+that rejects malformed/truncated tool arguments, duplicate call IDs, invalid
+finish reasons and mismatched tool-result associations. This is a shared parsing
+contract, not a claim that any configured endpoint implements that API. See
+[provider contract tests](docs/PROVIDER_CONTRACT_TESTS.md).
+
+A bounded diagnostic trace schema classifies failure stages and redacts
+secret-like metadata. Do not pass raw prompts, files or tool output to it.
+Persistence and task-runner integration are not yet implemented. See
+[diagnostic trace schema](docs/DIAGNOSTIC_TRACES.md).
+
+Focused tests:
+
+```bash
+pytest tests/test_model_protocol_contract.py tests/test_model_diagnostics.py -v
+```
+
+The tests are committed but have not been executed in this connector-only
+environment. No provider capability or runtime test pass is claimed.
