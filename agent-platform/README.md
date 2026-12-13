@@ -75,7 +75,7 @@ No hosted CI checks are configured or enabled. A GitHub write is not evidence th
 | MCP opaque one-time approval tickets | Implemented; in-memory default or injected SQLite durable ledger |
 | MCP stdio/Streamable HTTP SDK adapter | Implemented; runtime verification pending |
 | FastAPI-owned MCP manager and loopback lifecycle API | Implemented; API tests committed but not executed |
-| Provider tool-call normalization and ID association contract | Implemented; tests committed, execution pending |\n| Bounded diagnostic trace schema and inline-secret redaction | Implemented; regression tests committed, execution pending |\n| Persistent approvals, audit UI, progress/cancel/reconnect/pagination | Planned |
+| Provider tool-call normalization and ID association contract | Implemented; tests committed, execution pending |\n| Bounded diagnostic trace schema and inline-secret redaction | Implemented; regression tests committed, execution pending |\n| Bounded Chat-Completions-style streaming delta assembler | Implemented; focused tests committed, execution pending |\n| Persistent approvals, audit UI, progress/cancel/reconnect/pagination | Planned |
 | Repository-aware coding workflow and sandbox | Planned |
 | VS Code extension and CLI | Planned |
 | Docker sandbox/native execution profiles | Planned |
