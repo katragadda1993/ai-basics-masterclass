@@ -38,6 +38,30 @@ def test_inline_secret_patterns_are_redacted(value: str) -> None:
     assert "[REDACTED]" in result
 
 
+@pytest.mark.parametrize(
+    "value",
+    [
+        "access_token=ghp_exampleSecret123",
+        "refresh-token:refreshSecret123",
+        "client_secret=clientSecret123",
+        "x-api-key:headerSecret123",
+        "private_key=pemSecret123",
+        "https://example.invalid/callback?access_token=querySecret123&state=ok",
+    ],
+)
+def test_prefixed_and_url_query_credentials_are_redacted(value: str) -> None:
+    result = redact({"message": value})["message"]
+    for secret in (
+        "ghp_exampleSecret123",
+        "refreshSecret123",
+        "clientSecret123",
+        "headerSecret123",
+        "pemSecret123",
+        "querySecret123",
+    ):
+        assert secret not in result
+    assert "[REDACTED]" in result
+
 def test_redaction_bounds_nested_untrusted_metadata() -> None:
     value = {"items": list(range(150)), "nested": {"password": "hidden"}}
     result = redact(value)
