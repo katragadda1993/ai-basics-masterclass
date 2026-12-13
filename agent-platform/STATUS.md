@@ -703,3 +703,25 @@ Alternatives: a global lock was rejected because it blocks unrelated servers; a 
 - Next milestone: implement approval records with bounded redacted display metadata and decision identity, then expose a loopback-protected approval inbox that can approve/reject only the exact reviewed request. Execute the focused tests in a real checkout before enabling writes.
 
 - Follow-up correction: the first API update replaced only the first matching assertion. A final content inspection caught the remaining cross-host assertion; it was also changed to `await` in commit `6203e06299fef4a1b4886e760709836f98be4e3a`. Both host-level approval calls are now awaited in the committed test file.
+
+
+## Quality-gate record — 2026-12-13 (diagnostic redaction regression)
+
+- Inspected the provider capability contract, Chat-Completions normalizer, diagnostic trace schema and existing focused tests.
+- Found a concrete defect in `models/diagnostics.py`: over-escaped regular-expression sequences meant whitespace/token separators and replacement backreferences were interpreted incorrectly. The existing test did not assert the complete redacted output.
+- Fixed bearer-token and inline key/value matching, added word boundaries, and corrected capture-group substitution. Added regression cases for token/password/API-key separators and bearer values.
+- Commits: `3dc374c81d70972fac072c3d285dee57cd801009` (fix), `91906743eab2dff8f638b31b8d8390b059a07820` (tests).
+- Verification: source and test files were written through the repository connector. Python/pytest, Ruff, mypy, dependency/security scans and app smoke test were **not run** because this environment has no checked-out repository/runtime. No test pass is claimed.
+- Benchmark impact: not measured. The fix should reduce accidental secret leakage in diagnostic metadata; no quantified privacy or performance claim is made.
+- Residual risks: structured redaction cannot guarantee detection of arbitrary secrets embedded in unstructured text, encoded payloads or novel credential formats. Callers must continue to avoid attaching raw prompts, files and tool outputs. Add provider-specific redaction fixtures and property-based fuzzing in a runnable checkout.
+- No external MCP server or GitHub credential was used. No hosted CI was added or changed.
+
+### Alternatives considered
+
+1. Keep caller-side filtering only: insufficient because a diagnostic record may be created by multiple components.
+2. Correct bounded regex redaction at the trace boundary (selected): minimal change, preserves the current schema and catches common bearer and key/value forms.
+3. Replace free-form metadata with a strict typed allowlist: stronger privacy boundary, but requires coordinated schema/API migration. This remains the preferred hardening direction before diagnostics become broadly persisted.
+
+### Next milestone
+
+Run the full focused provider/MCP test suites in a real checkout, then wire a user-triggered model capability probe to the provider adapter with synthetic prompts, explicit consent, strict deadlines and sanitized results. Continue MCP approval-boundary work; do not treat connector writes as test evidence.
