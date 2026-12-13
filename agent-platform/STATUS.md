@@ -661,3 +661,12 @@ Alternatives: a global lock was rejected because it blocks unrelated servers; a 
 - Benchmark impact: baseline not run. This establishes a reproducible task contract only.
 - Alternatives: (1) moving mainline branch (rejected: source drift); (2) pinned stable release (selected: repeatable security-maintained snapshot); (3) user-private source (rejected as default because it is not universally available and may be confidential).
 - Next milestone: implement synthetic task fixtures and a runner that verifies source SHA, executes allowlisted checks in an isolated environment, and emits machine-readable per-task evidence.
+
+
+## Quality-gate record — 2026-12-13 (general coding benchmark specification)
+
+- Added a fixed ten-task general coding benchmark covering issue understanding, navigation, bug fixing, multi-file features, refactoring, debugging, tests, security review, documentation and independent patch review.
+- Defined run manifest fields, hard-failure rules, weighted score, per-task evidence and failure taxonomy. Cursor/agent-product comparison remains a separate experiment from model-only comparison.
+- Commit: `e0541a5c3d20051de70643663590ff6316e0e345`.
+- Verification: specification committed; no runner, fixtures, validators or baseline runs exist yet. No performance or model superiority claim.
+- Next milestone: implement a deterministic runner and synthetic seeded repositories, then execute a local mock-provider baseline before comparing configured real providers.
