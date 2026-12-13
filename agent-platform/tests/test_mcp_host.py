@@ -79,6 +79,8 @@ async def test_write_approval_ticket_is_exact_and_single_use(setup: tuple[MCPHos
     assert pending.decision is Decision.REQUIRE_APPROVAL
     assert pending.approval_id
     assert transport.calls == 0
+    assert not await host.approve("not-a-real-ticket")
+    assert await host.approve(pending.approval_id)
     approved = await host.invoke(server_id="local", tool_name="read_item", arguments=args, grant=write, transport=transport, approval_id=pending.approval_id)
     assert approved.decision is Decision.ALLOW
     replay = await host.invoke(server_id="local", tool_name="read_item", arguments=args, grant=write, transport=transport, approval_id=pending.approval_id)
@@ -94,6 +96,7 @@ async def test_concurrent_replay_dispatches_at_most_once(setup: tuple[MCPHost, T
     args = {"key": "race"}
     pending = await host.invoke(server_id="local", tool_name="read_item", arguments=args, grant=write, transport=transport)
     assert pending.approval_id
+    assert await host.approve(pending.approval_id)
     results = await asyncio.gather(*[
         host.invoke(server_id="local", tool_name="read_item", arguments=args, grant=write, transport=transport, approval_id=pending.approval_id)
         for _ in range(8)
@@ -110,6 +113,7 @@ async def test_approval_ticket_is_bound_to_arguments(setup: tuple[MCPHost, ToolG
     transport = FakeTransport()
     pending = await host.invoke(server_id="local", tool_name="read_item", arguments={"key": "first"}, grant=write, transport=transport)
     assert pending.approval_id
+    assert await host.approve(pending.approval_id)
     result = await host.invoke(server_id="local", tool_name="read_item", arguments={"key": "second"}, grant=write, transport=transport, approval_id=pending.approval_id)
     assert result.decision is Decision.REQUIRE_APPROVAL
     assert transport.calls == 0
@@ -157,6 +161,7 @@ async def test_expired_approval_ticket_cannot_dispatch(setup: tuple[MCPHost, Too
     assert pending.approval_id
     import agent_platform.mcp.host as host_module
     monkeypatch.setattr(host_module.time, "monotonic", lambda: 10_000_000.0)
+    assert not await host.approve(pending.approval_id)
     expired = await host.invoke(server_id="local", tool_name="read_item", arguments={"key": "x"}, grant=write, transport=transport, approval_id=pending.approval_id)
     assert expired.decision is Decision.REQUIRE_APPROVAL
     assert transport.calls == 0
@@ -201,6 +206,7 @@ async def test_arguments_are_snapshotted_before_approval_await(setup: tuple[MCPH
     await entered.wait()
     args["key"] = "changed-after-approval"
     release.set()
+    assert await blocking_host.approve(pending.approval_id)
     result = await task
 
     assert result.decision is Decision.ALLOW
