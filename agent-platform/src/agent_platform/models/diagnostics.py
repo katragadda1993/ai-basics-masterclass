@@ -19,8 +19,10 @@ class FailureCategory(StrEnum):
 
 
 _SECRET_KEY = re.compile(r"(secret|token|password|authorization|api[_-]?key|credential)", re.I)
-_BEARER = re.compile(r"(?i)bearer\\s+[A-Za-z0-9._~+/-]+=*")
-_KEY_VALUE = re.compile(r"(?i)(api[_-]?key|token|password|secret)(\\s*[:=]\\s*)[^\\s,;]+")
+_BEARER = re.compile(r"(?i)\bbearer\s+[A-Za-z0-9._~+/-]+=*")
+_KEY_VALUE = re.compile(
+    r"(?i)\b(api[_-]?key|token|password|secret)(\s*[:=]\s*)([^\s,;]+)"
+)
 
 
 def redact(value: Any, *, depth: int = 0) -> Any:
@@ -38,7 +40,7 @@ def redact(value: Any, *, depth: int = 0) -> Any:
     if isinstance(value, str):
         text = value[:2000]
         text = _BEARER.sub("Bearer [REDACTED]", text)
-        return _KEY_VALUE.sub(r"\\1\\2[REDACTED]", text)
+        return _KEY_VALUE.sub(r"\1\2[REDACTED]", text)
     if value is None or isinstance(value, (bool, int, float)):
         return value
     return f"[UNSUPPORTED:{type(value).__name__}]"
