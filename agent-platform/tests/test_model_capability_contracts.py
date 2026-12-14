@@ -2,7 +2,7 @@
 import pytest
 
 from agent_platform.models.capabilities import Capability, ollama_profile, unknown
-from agent_platform.models.diagnostics import DiagnosticTrace, redact
+from agent_platform.models.diagnostics import DiagnosticTrace, FailureCategory, redact
 
 
 def test_unknown_profile_is_conservative_and_serializable() -> None:
@@ -50,7 +50,7 @@ def test_diagnostic_trace_redacts_secrets_and_bounds_metadata() -> None:
         trace_id="trace-1",
         task_id="task-1",
         stage="provider",
-        category="provider_protocol",
+        category=FailureCategory.PROVIDER_PROTOCOL,
         metadata={
             "authorization": "Bearer top-secret",
             "nested": {"api_key": "do-not-leak", "message": "token=abc123"},
@@ -69,7 +69,7 @@ def test_diagnostic_metrics_reject_bool_negative_and_fractional_values(metric: o
         trace_id="trace-1",
         task_id="task-1",
         stage="validation",
-        category="validation",
+        category=FailureCategory.VALIDATION,
         input_tokens=metric,  # type: ignore[arg-type]
     )
     with pytest.raises(ValueError):
