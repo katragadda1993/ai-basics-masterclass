@@ -1,5 +1,19 @@
 # Product status
 
+## Quality-gate record — 2026-12-15 (MCP protocol compatibility and approval boundary)
+
+- Re-inspected the live MCP manager, host, catalog, manager tests, product status and SDK dependency range. The application already uses the official Python MCP SDK 2.x; current official documentation confirms SDK v2 supports both the 2026-07-28 modern stateless protocol and legacy 2025-11-25 handshake clients through automatic discovery/fallback.
+- Added `docs/MCP_PROTOCOL_COMPATIBILITY.md` describing protocol-era behavior, stdio/Streamable HTTP transport selection, untrusted-server invariants, current acceptance gaps and test plan.
+- Added ADR-0004 recording the decision to use SDK negotiation rather than pinning a single era or reimplementing protocol transport, and to keep browser-facing invocation/approval decisions disabled until authenticated operator identity and CSRF protections exist.
+- Commits: `bf6cc11c0d7ca4cf6d9ce608f160d0f294159eea` (compatibility guide), `6592c503cb52afecb97629f3c2e3fdfe864c9416` (ADR).
+- Public documentation reviewed on 2026-12-15: https://blog.modelcontextprotocol.io/posts/2026-07-28/ and https://py.sdk.modelcontextprotocol.io/whats-new/. The spec's modern era changes discovery, per-request metadata and Streamable HTTP routing; legacy clients remain a compatibility requirement.
+- Design alternatives: newest-version-only pinning (rejected: excludes existing servers); hand-rolled negotiation/transports (rejected: duplicates security-sensitive SDK behavior); official SDK 2.x automatic negotiation plus independent local policy (selected); hardcoded single-provider integration (rejected: violates user-managed MCP requirement).
+- Quality gates: repository source/docs inspection and GitHub write/read confirmation only. Python tests, protocol conformance tests, Ruff, mypy, dependency/security scans and application smoke tests were **not run** because this connector-only session has no local checkout/runtime. No automated pass is claimed.
+- Benchmark impact: none measured; this is compatibility and security-boundary documentation, not a task-success or token-cost result.
+- Remaining risks: effective grants are still supplied to the host boundary rather than managed through an authenticated approval inbox; no browser invocation route should be enabled until identity, CSRF and auditable grant ownership are implemented. OAuth UX, two-server runtime acceptance, live GitHub MCP connection, reconnect/cancellation failure injection, coding runner, VS Code extension and benchmark execution remain incomplete. No GitHub MCP credentials/server configured.
+- No hosted CI added or changed; no curriculum or prototype folder modified; no production-readiness claim.
+- Next milestone: implement a read-only, bounded approval inbox that exposes no secrets, then add authenticated decision handling and regression tests before enabling any consequential MCP invocation endpoint.
+
 Last repository update: 2026-12-14
 
 | Area | Status | Evidence / limitation |
