@@ -1,3 +1,16 @@
+## Quality-gate record — 2026-12-15 (approval inbox threat-model gate)
+
+- Re-inspected the live API, MCP settings UI, host, SQLite approval ledger, Ollama capability profile/tests and both fixed benchmark specifications. The capability metadata probe and the versioned general/kernel task suites already exist; there is still no executable benchmark runner or measured baseline.
+- Added `docs/adr/0005-approval-inbox-identity.md`. This is a concrete security design decision: loopback is not human identity; the existing opaque ticket is a bearer capability and SQLite stores only its hash/digest, not a safe review summary. Therefore no browser approval/invocation route should be exposed yet.
+- Compared four approaches: loopback-only approval endpoint (rejected), persistence-only inbox (rejected), authenticated session + CSRF + durable redacted review record (selected), native CLI-only approval (interim fallback, not sufficient for requested web UX).
+- Security cases explicitly covered in the ADR: local-process spoofing, cross-origin/CSRF, replay/expiry, catalog/schema change, concurrent reviewers, secret-bearing arguments, malicious descriptions, malformed output and ambiguous remote timeout.
+- Commit: `754f56aa71a45a5b862136186d974d4db19c24fd` (ADR only).
+- Quality gates: inspected source and benchmark specs through GitHub connector; verified the new file write by returned commit SHA. Python tests, Ruff, mypy, security/dependency scans, protocol conformance and smoke tests were **not run**; no local checkout/runtime is available in this session. No automated pass is claimed.
+- Benchmark impact: none measured. Fixed task definitions and pinned kernel snapshot were inspected; no seeded fixtures, validators, runner or baseline scores were added.
+- Remaining risks: browser approval identity/CSRF, durable displayable approval records, approval/audit UI, provider runtime contract tests, MCP two-server acceptance run, executable benchmark runner, coding sandbox, VS Code extension and other workflows remain incomplete. No GitHub MCP server/credentials are configured.
+- Next milestone: implement local operator bootstrap/session and CSRF protection plus a durable redacted approval-record schema; keep consequential invocation disabled until concurrent/replay/secret-redaction tests pass. In parallel, add the provider contract-test runner and seeded benchmark fixtures.
+- No hosted CI added/enabled. Curriculum and `workflow-platform/` prototype untouched. No production-readiness claim.
+
 # Product status
 
 ## Quality-gate record — 2026-12-15 (MCP protocol compatibility and approval boundary)
