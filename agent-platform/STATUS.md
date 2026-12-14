@@ -22,7 +22,7 @@ Last repository update: 2026-12-14
 | VS Code extension | Planned | Not implemented |
 | Docker sandbox/native execution profiles | Planned | No sandbox claim |
 | Research/data/browser/business workflows | Planned | Not implemented |
-| Evaluation benchmark | Planned | Not implemented |
+| Evaluation benchmark specifications | Implemented; execution pending | Versioned general 10-task and Linux kernel/driver 10-task suites under `benchmarks/`; no runner, fixtures, validators or baseline scores yet |
 
 ## Quality-gate record — 2026-12-11
 
@@ -783,3 +783,17 @@ Run the full focused provider/MCP test suites in a real checkout, then wire a us
 - Failure/recovery: unavailable Ollama returns a sanitized 503; uninstalled models return 404 before metadata access; malformed metadata returns 502. No automatic retries or cloud fallback. Metadata can be stale or overstate actual runtime behavior.
 - Remaining risks: endpoint and tests still need runtime execution; provider remains Ollama-only; full multi-provider contract probes, diagnostic persistence, two-server MCP acceptance suite, durable task runner, repository sandbox, VS Code extension and general benchmark runner remain incomplete. No GitHub MCP credentials were configured and no hosted CI was added.
 - Next milestone: run the focused model/MCP test suites in a clean checkout, then add an explicitly user-triggered, bounded protocol conformance probe for tool-call IDs, multiple calls, malformed arguments, streaming assembly and cancellation.
+
+
+## Quality-gate record — 2026-12-14 (fixed benchmark specifications)
+
+- Inspected the product README, status matrix and prior benchmark/provider work. The general coding benchmark was already described in prose, but no machine-readable task suite or pinned Linux kernel/driver suite existed.
+- Added `benchmarks/general-coding-10.yaml` with ten domain-neutral task contracts, fixed scoring weights, repeated-run policy and hard-failure rules.
+- Added `benchmarks/linux-kernel-driver-10.yaml` with ten requested kernel/driver categories and a source pin to Linux stable v6.12.120: commit `fa3ff5a9ce6f5ada4510bda0d8b891018a0be4b7`, tree `41438671073b5601c640ce6c12909d3559f4c5ff`. The run protocol requires verifying both IDs before use and disabling network during task execution.
+- Added `benchmarks/README.md` separating model-only comparison from product/harness comparison and defining run-manifest evidence requirements.
+- GitHub accepted the three file creations: `5ec2bf1c423d9c11b99e246130da5084f956d59a`, `765b893cd5f6281c1fcb0c056c7176dcca2ad1f9`, `66cd88a0fc15e75a0649a97da1b36d90417ed883`.
+- Runtime verification: no local checkout or execution runtime is exposed through this connector session. No YAML parser, pytest, Ruff, mypy, secret/dependency scan, app smoke test, kernel fetch or benchmark run was executed. These are specifications only; no pass rate or model-quality claim.
+- Alternatives considered: (1) prose-only rubric (rejected: hard to version/parse); (2) YAML task contracts plus a separate runner (selected: readable and machine-consumable without prematurely coupling to one harness); (3) benchmark embedded in product code (rejected: would mix evaluation data with runtime behavior).
+- Failure/recovery: source mismatch must stop a run; every run uses a fresh disposable worktree; network and external side effects are disabled; a failed or cancelled run must not be counted as a score. Three repeats reduce but do not eliminate stochastic variance.
+- Remaining risks: task specifications need seeded synthetic fixtures, gold validators and deterministic runner; kernel tasks need source-specific setup and build prerequisites. The existing approval inbox and live MCP grant UI remain higher-priority security gaps. No GitHub MCP server credentials were configured; no hosted CI was added.
+- Benchmark impact: benchmark coverage is now specified but no measurements exist. Next milestone is a small deterministic runner plus one seeded task fixture and machine-readable evidence output, while continuing the MCP approval boundary remediation.
