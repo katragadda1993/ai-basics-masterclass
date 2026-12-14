@@ -28,7 +28,7 @@ class NormalizedAssistantTurn:
     finish_reason: str | None
 
 
- _MAX_ARGUMENT_BYTES = 64 * 1024
+_MAX_ARGUMENT_BYTES = 64 * 1024
 _MAX_ARGUMENT_DEPTH = 32
 _MAX_ARGUMENT_NODES = 10_000
 
