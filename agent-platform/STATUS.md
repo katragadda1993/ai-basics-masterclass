@@ -838,3 +838,17 @@ Run the full focused provider/MCP test suites in a real checkout, then wire a us
 - Failure/recovery: every run must verify both commit and tree before task setup and fail closed on mismatch. A tag moving or mirror disagreement must not trigger automatic fallback to a nearby version.
 - Benchmark impact: improved reproducibility only; no agent accuracy, latency, token or task-success measurement exists yet.
 - Remaining risks: task fixtures, gold validators and runner are still planned; no benchmark baseline exists. MCP approval inbox/authenticated decision remediation remains a higher-priority product security gap. No GitHub MCP server credentials were configured, no hosted CI was added, and no production-readiness claim is made.
+
+
+## Quality-gate record — 2026-12-14 (capability evidence correction)
+
+- Re-inspected the provider-neutral capability contract and Ollama metadata mapper. Found two overclaims: Ollama's model metadata was labeled as runtime-observed tool calling, and native streaming was marked supported even though this probe does not exercise a stream.
+- Corrected tool calling evidence to `declared` (the server-reported model metadata is not a conformance test). Streaming now remains `unknown` until a runtime contract probe exists. This preserves the distinction between advertised capability and tested behavior and prevents orchestration from relying on an unverified stream.
+- Added regression assertions for both evidence states.
+- Commits: `5b898d012aa1bf443706ed49fce77ee7181e0f40` (mapper), `6a4a0fa61220bb2e20ae35e18af20bf81afe62f4` (tests).
+- Verification: both updated files were fetched back from GitHub and their expected changes confirmed. **Pytest, Ruff, mypy, security/dependency scans and application smoke tests were not run**; no local checkout/runtime is available in this session. No test pass is claimed.
+- Benchmark impact: no benchmark was run. This reduces false-positive capability claims; it does not establish provider compatibility or improve measured task success.
+- Alternatives: (1) keep metadata-derived booleans as observed (rejected: conflates declarations with behavior); (2) label metadata as declared and leave unprobed behavior unknown (selected); (3) run inference during every metadata lookup (rejected: hidden cost and side effects; runtime conformance must be an explicit bounded action).
+- Failure handling: downstream orchestration must treat unknown as unavailable for mandatory features and use a documented fallback or stop. A future runtime probe must be explicit, bounded, sanitized and separately report its test evidence.
+- Remaining risks: only Ollama metadata inspection exists; no general provider adapter or active tool-call/streaming probe is wired. Trusted MCP approval inbox/authenticated operator decisions, two-server MCP acceptance execution, task runner, repository sandbox, VS Code extension and benchmark runner remain incomplete. GitHub MCP credentials/server are not configured; no hosted CI was added; no production-readiness claim.
+- Next milestone: implement the authenticated, read-only MCP approval inbox metadata path from ADR-0004, then run focused provider and MCP contract suites in a clean checkout before enabling any consequential operation.
