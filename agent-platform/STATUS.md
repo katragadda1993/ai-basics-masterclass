@@ -797,3 +797,16 @@ Run the full focused provider/MCP test suites in a real checkout, then wire a us
 - Failure/recovery: source mismatch must stop a run; every run uses a fresh disposable worktree; network and external side effects are disabled; a failed or cancelled run must not be counted as a score. Three repeats reduce but do not eliminate stochastic variance.
 - Remaining risks: task specifications need seeded synthetic fixtures, gold validators and deterministic runner; kernel tasks need source-specific setup and build prerequisites. The existing approval inbox and live MCP grant UI remain higher-priority security gaps. No GitHub MCP server credentials were configured; no hosted CI was added.
 - Benchmark impact: benchmark coverage is now specified but no measurements exist. Next milestone is a small deterministic runner plus one seeded task fixture and machine-readable evidence output, while continuing the MCP approval boundary remediation.
+
+
+## Quality-gate record — 2026-12-14 (trusted approval inbox design)
+
+- Re-inspected `mcp/host.py`, `mcp/approval_store.py`, `mcp/policy.py`, the FastAPI MCP configuration router and the benchmark specifications.
+- Confirmed the current durable approval ledger stores only a ticket hash, request digest, expiry and state. The host has explicit approve/reject methods, but the API/UI has no trusted operator inbox or identity-attributed audit path. The current loopback API only edits declarative server configuration.
+- Added [ADR-0004](docs/ADR-0004-trusted-mcp-approval-inbox.md), selecting bounded locally generated action metadata plus authenticated operator decisions. It explicitly rejects exposing ticket approval over unauthenticated loopback HTTP and rejects storing/rendering raw arguments.
+- Commit: `81eff634b50be96eabb1179c29dfb0a0da99fb2c`.
+- Alternatives reviewed: ticket-only loopback endpoint; raw argument persistence; and a bounded redacted metadata record with authenticated decisions (selected). Failure/recovery cases include restart between approval and dispatch, concurrent decisions, expiry, catalog changes, duplicate submission and ambiguous remote timeout.
+- Verification: fetched the source files and reviewed their current contents; verified the documentation commit through GitHub. No local checkout is available (a network clone attempt failed because this runtime cannot resolve github.com). Therefore no pytest, Ruff, mypy, security/dependency scan, smoke test, migration test or benchmark was run. This is a documentation/architecture commit only; no implementation or test pass is claimed.
+- Benchmark impact: none measured; no baseline scores exist. The ADR adds a concrete security acceptance gate, not coding-agent capability.
+- Remaining risks: the authenticated inbox, decision identity, persisted safe action metadata, API/UI, migration and negative tests are still unimplemented. Do not enable consequential MCP writes in a real workflow. GitHub MCP credentials/server are not configured; no hosted CI was added; no production-readiness claim.
+- Next milestone: implement the approval metadata migration and read-only inbox first, then add authenticated decision handling and exact-scope regression tests before enabling any writes.
