@@ -86,8 +86,12 @@ def ollama_profile(model_id: str, payload: object) -> ModelCapabilities:
         and value > 0
     ]
     tools = "tools" in names
-    observed = lambda yes, detail: Capability(yes, "observed", detail)
-    unsupported = lambda detail: Capability(False, "observed", detail)
+    def observed(yes: bool, detail: str) -> Capability:
+        return Capability(yes, "observed", detail)
+
+    def unsupported(detail: str) -> Capability:
+        return Capability(False, "observed", detail)
+
     unknown_cap = Capability(None, "unknown", "Ollama metadata does not establish this behavior")
     return ModelCapabilities(
         provider="ollama",
