@@ -865,3 +865,17 @@ Run the full focused provider/MCP test suites in a real checkout, then wire a us
 - Remaining risks: trace producers do not yet enforce this schema; redaction is a producer responsibility; provider contract tests and Linux benchmark execution remain outstanding. Existing MCP approval boundary remains a priority and was not changed in this session.
 - Quality-gate outcome: repository/API review and commit verification passed; automated quality gates not run. No hosted CI added or modified.
 - Next milestone: implement typed trace emission and mocked provider contract tests, then exercise the existing MCP approval boundary against malformed and replayed requests.
+
+
+## Quality-gate record — 2026-12-14 (provider capability contract coverage)
+
+- Inspected the current Ollama metadata probe, provider-neutral capability model and diagnostic trace serializer before changing the product. The existing endpoint checks exact installed-model membership and only exposes metadata; it does not prove runtime tool/streaming compatibility.
+- Added `tests/test_model_capability_contracts.py`: conservative unknown-profile serialization; distinction between declared and unknown capabilities; malformed metadata rejection; context-length type/range edge cases (including Python bool-as-int); secret redaction in nested trace metadata; strict non-negative integer metrics; non-finite number handling.
+- Commits: `82dafa72d41306e27dd1c78d2148e33e3491a24c` (tests), `21ec7522b1262fd26d3b539614c82af611f90cd7` (typed failure-category correction).
+- Execution: tests, lint, type checks, security scan and smoke test were **not run**. This environment has GitHub repository write access but no checked-out Python runtime. The commits are not evidence of passing tests.
+- Quality gate result: repository inspection and diff-by-content review only; automated gate **not executed**.
+- Benchmark impact: none measured; benchmark remains specification-only with no scored baseline.
+- Design alternatives considered: (1) infer all OpenAI-style capabilities from endpoint naming, (2) mark every feature unsupported until runtime probes, (3) preserve tri-state evidence (observed/declared/unknown) and add a separate runtime contract suite. Retained (3): it avoids false positives without disabling useful provider-declared features. The tests now guard this distinction.
+- Failure/recovery review: malformed or missing metadata must fail the probe rather than silently claim support; a future runtime probe must have a deadline, cancellation and no side-effect tools. Provider outages should leave the last known profile explicitly stale rather than silently upgrade unknown to supported.
+- Remaining risks: runtime protocol contracts (tool-call IDs, multiple calls, streaming assembly, cancellation, usage accounting) still need mocked provider tests; non-Ollama providers and model profile configuration are not implemented. MCP approval boundary and live settings UI remain higher-priority integration gaps.
+- Next milestone: implement deterministic mocked provider contract tests and a versioned diagnostic trace export endpoint, then execute the full quality gate in a local checkout before adding another workflow.
