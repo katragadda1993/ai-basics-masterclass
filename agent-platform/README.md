@@ -303,3 +303,8 @@ environment. No provider capability or runtime test pass is claimed.
 ## Diagnostic redaction regression (2026-12-13)
 
 A review found over-escaped regular expressions in the trace redactor. Bearer-token and inline key/value patterns now use the intended whitespace matching and capture-group replacement. Regression cases cover token, password, API-key and bearer forms. The change and tests are committed, but **have not been executed** in this connector-only environment. Treat traces as potentially sensitive: do not attach raw prompts, files or tool outputs. See `STATUS.md` for the quality-gate record and limitations.
+
+
+## Provider diagnostics contract
+
+The versioned trace schema and model-capability evidence policy are documented in [docs/provider-capability-contract.md](docs/provider-capability-contract.md) and [schemas/diagnostic-trace-v1.schema.json](schemas/diagnostic-trace-v1.schema.json). These define the intended sanitized telemetry contract; runtime trace emission and provider contract tests remain pending.
