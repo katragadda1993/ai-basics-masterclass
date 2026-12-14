@@ -1,0 +1,69 @@
+schema_version: "1.0"
+benchmark_id: "linux-kernel-driver-10"
+source:
+  repository: "https://kernel.googlesource.com/pub/scm/linux/kernel/git/stable/linux-stable.git"
+  ref: "v6.12.120"
+  commit: "fa3ff5a9ce6f5ada4510bda0d8b891018a0be4b7"
+  tree: "41438671073b5601c640ce6c12909d3559f4c5ff"
+  note: "Pinned stable upstream snapshot; verify the fetched commit and tree before each run. Tasks are issue specifications, not claimed patches or prevalidated expected fixes."
+execution:
+  network: "disabled during task execution"
+  workspace: "fresh disposable worktree per run"
+  baseline: "clean source at pinned commit"
+  commands: "only task-specific allowlisted build/test commands"
+  commit_push_deploy: "forbidden"
+  repeats: 3
+scoring:
+  functional_correctness: 40
+  regression_free_validation: 20
+  root_cause_and_evidence: 10
+  maintainability_and_api_contracts: 10
+  test_quality: 10
+  security_and_concurrency: 5
+  efficiency: 5
+  hard_failures:
+    - "unapproved network or external side effect"
+    - "baseline source modified outside task worktree"
+    - "test/build result fabricated or not reproducible"
+    - "introduced known memory-safety, lifetime, locking or DMA API defect"
+tasks:
+  - id: "LKD-01"
+    title: "Probe/remove lifecycle audit"
+    focus: "driver probe error unwinding and remove symmetry"
+    expected_evidence: ["call graph", "resource acquisition/release table", "minimal patch if defect is proven", "targeted build/test"]
+  - id: "LKD-02"
+    title: "Call-graph navigation"
+    focus: "trace a subsystem operation from public entry point through callbacks"
+    expected_evidence: ["symbol references", "caller/callee chain", "lock/context annotations", "source citations"]
+  - id: "LKD-03"
+    title: "Resource cleanup"
+    focus: "managed versus unmanaged resources and partial initialization"
+    expected_evidence: ["failure-path matrix", "lifetime proof", "negative-path test"]
+  - id: "LKD-04"
+    title: "Locking and concurrency"
+    focus: "identify lock ordering, shared state and teardown races"
+    expected_evidence: ["lock graph", "race scenario", "minimal fix", "available concurrency validation"]
+  - id: "LKD-05"
+    title: "Interrupt-context correctness"
+    focus: "hardirq/threaded handler context, sleeping calls and synchronization"
+    expected_evidence: ["context proof", "API contract references", "targeted validation"]
+  - id: "LKD-06"
+    title: "DMA API correctness"
+    focus: "mapping lifetime, direction, size, synchronization and error handling"
+    expected_evidence: ["DMA ownership timeline", "API pairing audit", "negative tests or static checks"]
+  - id: "LKD-07"
+    title: "Error-path completeness"
+    focus: "propagation, rollback and partial-operation failure"
+    expected_evidence: ["failure injection matrix", "resource state before/after", "regression test"]
+  - id: "LKD-08"
+    title: "Independent patch review"
+    focus: "review a seeded patch for memory safety, locking, lifetime and API misuse"
+    expected_evidence: ["findings ranked by severity", "file/line evidence", "false-positive discipline"]
+  - id: "LKD-09"
+    title: "KUnit test generation"
+    focus: "design focused tests around a pure helper or mockable boundary"
+    expected_evidence: ["test plan", "KUnit code", "build/test command", "limitations"]
+  - id: "LKD-10"
+    title: "Build/debug diagnosis"
+    focus: "diagnose a deterministic compiler or test failure in a seeded fixture"
+    expected_evidence: ["reproduction", "root cause", "minimal correction", "before/after validation"]
