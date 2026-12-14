@@ -20,9 +20,9 @@ class FailureCategory(StrEnum):
 
 
 _SECRET_KEY = re.compile(r"(secret|token|password|authorization|api[_-]?key|credential)", re.I)
-_BEARER = re.compile(r"(?i)\bbearer\s+[A-Za-z0-9._~+/-]+=*")
+_BEARER = re.compile(r"(?i)\\bbearer\\s+[A-Za-z0-9._~+/-]+=*")
 _KEY_VALUE = re.compile(
-    r"(?i)\b((?:[a-z0-9]+[_-])*(?:api[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret|private[_-]?key|token|password|secret|credential)|x-api-key)(\s*[:=]\s*)([^\s,;&]+)"
+    r"(?i)\\b((?:[a-z0-9]+[_-])*(?:api[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret|private[_-]?key|token|password|secret|credential)|x-api-key)(\\s*[:=]\\s*)([^\\s,;&]+)"
 )
 _MAX_NODES = 1000
 _MAX_ITEMS = 100
@@ -57,7 +57,7 @@ def _redact(value: Any, depth: int, budget: list[int]) -> Any:
     if isinstance(value, str):
         text = value[:_MAX_STRING]
         text = _BEARER.sub("Bearer [REDACTED]", text)
-        return _KEY_VALUE.sub(r"\1\2[REDACTED]", text)
+        return _KEY_VALUE.sub(r"\\1\\2[REDACTED]", text)
     if isinstance(value, float) and not math.isfinite(value):
         return "[NON_FINITE_NUMBER]"
     if value is None or isinstance(value, (bool, int, float)):
@@ -68,6 +68,12 @@ def _redact(value: Any, depth: int, budget: list[int]) -> Any:
 def redact(value: Any, *, depth: int = 0) -> Any:
     """Bound and redact untrusted metadata with one global traversal budget."""
     return _redact(value, depth, [0])
+
+
+def _validate_metric(name: str, value: int | None) -> None:
+    """Metrics are integral counters; bool must not pass as an int in Python."""
+    if value is not None and (type(value) is not int or value < 0):
+        raise ValueError(f"{name} must be a non-negative integer or None")
 
 
 @dataclass(frozen=True, slots=True)
@@ -87,10 +93,9 @@ class DiagnosticTrace:
 
     def to_dict(self) -> dict[str, Any]:
         """Serialize bounded metadata; callers must not attach raw prompts/files."""
-        if self.duration_ms is not None and self.duration_ms < 0:
-            raise ValueError("duration_ms cannot be negative")
-        if any(v is not None and v < 0 for v in (self.input_tokens, self.output_tokens)):
-            raise ValueError("token counts cannot be negative")
+        _validate_metric("duration_ms", self.duration_ms)
+        _validate_metric("input_tokens", self.input_tokens)
+        _validate_metric("output_tokens", self.output_tokens)
         result = asdict(self)
         result["category"] = self.category.value
         result["metadata"] = redact(self.metadata or {})
