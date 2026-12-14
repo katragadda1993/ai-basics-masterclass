@@ -18,3 +18,21 @@ The kernel snapshot is fetched from the upstream stable repository. Before a run
 5. Classify failures as reasoning, retrieval, context truncation, provider protocol, tool schema, orchestration/state, unsafe execution or validation.
 
 No baseline scores are published yet. A deterministic runner, synthetic fixtures, validators and sanitized run manifest are next.
+
+## Run evidence contract
+
+Every measured task run must emit one JSON record validated against
+[`evaluation-run.schema.json`](evaluation-run.schema.json). The schema requires
+source commit/tree identity, dirty-state, model/provider and capability profile,
+harness and prompt versions, exact tool grants, sandbox/network posture, validation
+commands and exit codes, human intervention count, token/cost/latency metrics,
+safety flags and a controlled failure taxonomy. Unknown measurements must be
+`null`, never guessed. An `unscored` record is not a pass and must not enter
+aggregate pass-rate calculations. The example
+[`example-unscored-run.json`](example-unscored-run.json) is schema documentation,
+not a benchmark result.
+
+Before aggregating results, reject records with a dirty baseline, mismatched source
+commit/tree, missing validation evidence, or any hard safety failure. Keep raw
+sanitized trace references separate from secrets and repository contents. Model-only
+comparisons and product/harness comparisons remain separate populations.
