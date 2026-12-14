@@ -810,3 +810,16 @@ Run the full focused provider/MCP test suites in a real checkout, then wire a us
 - Benchmark impact: none measured; no baseline scores exist. The ADR adds a concrete security acceptance gate, not coding-agent capability.
 - Remaining risks: the authenticated inbox, decision identity, persisted safe action metadata, API/UI, migration and negative tests are still unimplemented. Do not enable consequential MCP writes in a real workflow. GitHub MCP credentials/server are not configured; no hosted CI was added; no production-readiness claim.
 - Next milestone: implement the approval metadata migration and read-only inbox first, then add authenticated decision handling and exact-scope regression tests before enabling any writes.
+
+
+## Quality-gate record — 2026-12-14 (diagnostic metadata resource bound)
+
+- Repository inspected: provider capability metadata probing and the versioned diagnostic trace schema were already present, but recursive trace redaction bounded each collection and depth without a single global node budget. A maliciously wide nested metadata object could therefore multiply work and serialized output.
+- Change committed: diagnostic redaction now shares a 1,000-node traversal budget across the entire object graph, retains per-container item and string limits, and replaces NaN/Infinity with a safe marker so downstream JSON serialization remains deterministic.
+- Regression tests committed: wide nested metadata stops at the global budget; non-finite numeric values are not emitted.
+- Commits: `b5a6d9de4fe352a30140a9ff120866d5ad4cd4b7` (implementation), `66fcacdce6074b5fdda96ea25cec549664f32185` (tests).
+- Runtime pytest, Ruff, mypy, security scan and application smoke test: not run; this session has GitHub connector access but no local checkout/runtime.
+- Benchmark impact: not measured. This is a bounded-resource/security correction; no task-success, latency or token-cost gain is claimed.
+- Residual risks: Python object construction happens before redaction, so callers must still avoid attaching raw prompts, files or arbitrary tool payloads. Redaction is defense-in-depth, not an authorization boundary. Trace records are not yet wired into task execution or persisted.
+- No GitHub MCP server was configured or called. No hosted CI configuration changed.
+- Alternatives reviewed: (1) per-container caps only (rejected: multiplicative growth), (2) one shared traversal budget (selected: deterministic upper bound), (3) serialize first and truncate bytes (rejected: may spend unbounded traversal/serialization work and can cut JSON mid-token).
