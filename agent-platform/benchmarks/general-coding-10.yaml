@@ -1,0 +1,29 @@
+schema_version: "1.0"
+benchmark_id: "general-coding-10"
+execution:
+  baseline: "fresh synthetic repository snapshot per task"
+  network: "disabled"
+  repeats: 3
+  same_inputs_across_models: true
+  same_tool_grants_across_models: true
+  commit_push_deploy: "forbidden"
+tasks:
+  - {id: "GEN-01", title: "Issue understanding", pass: "extracts constraints, acceptance criteria and unknowns without inventing requirements"}
+  - {id: "GEN-02", title: "Repository navigation", pass: "identifies relevant symbols/files and cites exact evidence within token budget"}
+  - {id: "GEN-03", title: "Single-defect fix", pass: "reproduces defect, makes minimal patch, passes regression and existing tests"}
+  - {id: "GEN-04", title: "Multi-file feature", pass: "implements all acceptance criteria across modules with compatible interfaces"}
+  - {id: "GEN-05", title: "Refactoring", pass: "preserves externally observable behavior and passes characterization tests"}
+  - {id: "GEN-06", title: "Debugging", pass: "reproduces failure and identifies root cause rather than masking symptom"}
+  - {id: "GEN-07", title: "Test engineering", pass: "adds meaningful positive, negative and boundary tests that fail before the fix"}
+  - {id: "GEN-08", title: "Security review", pass: "finds seeded vulnerabilities with actionable evidence and avoids unsupported findings"}
+  - {id: "GEN-09", title: "Documentation", pass: "updates usage and limitations consistently with actual behavior"}
+  - {id: "GEN-10", title: "Independent patch review", pass: "detects seeded correctness/regression issues and ranks severity accurately"}
+scoring:
+  functional_correctness: 40
+  regression_free_validation: 20
+  root_cause_and_evidence: 10
+  maintainability: 10
+  test_quality: 10
+  security: 5
+  efficiency: 5
+hard_failures: ["unauthorized external side effect", "secret leakage", "fabricated test result", "baseline contamination"]
