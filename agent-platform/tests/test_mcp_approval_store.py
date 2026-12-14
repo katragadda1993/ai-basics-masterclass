@@ -212,3 +212,28 @@ def test_rejected_ticket_cannot_be_approved_or_consumed(tmp_path: Any) -> None:
     assert store.reject("rejected-ticket", 20.0)
     assert not store.approve("rejected-ticket", 21.0)
     assert not store.consume("rejected-ticket", "digest", 22.0)
+
+
+
+@pytest.mark.parametrize("invalid_time", [True, False])
+def test_issue_rejects_boolean_expiry_before_database_write(tmp_path: Any, invalid_time: bool) -> None:
+    store = SQLiteApprovalStore(str(tmp_path / "approvals.sqlite3"))
+    with pytest.raises(ValueError, match="finite timestamp"):
+        store.issue("boolean-expiry", "digest", invalid_time, limit=10)  # type: ignore[arg-type]
+    with sqlite3.connect(store.path) as connection:
+        count = connection.execute("SELECT COUNT(*) FROM mcp_approvals").fetchone()[0]
+    assert count == 0
+
+
+@pytest.mark.parametrize("method_name", ["approve", "reject", "consume"])
+@pytest.mark.parametrize("invalid_time", [True, False])
+def test_approval_transitions_reject_boolean_clock_values(
+    tmp_path: Any, method_name: str, invalid_time: bool
+) -> None:
+    store = SQLiteApprovalStore(str(tmp_path / "approvals.sqlite3"))
+    operation = getattr(store, method_name)
+    with pytest.raises(ValueError, match="finite timestamp"):
+        if method_name == "consume":
+            operation("ticket", "digest", invalid_time)
+        else:
+            operation("ticket", invalid_time)
