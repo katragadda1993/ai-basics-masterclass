@@ -72,14 +72,20 @@ def ollama_profile(model_id: str, payload: object) -> ModelCapabilities:
     names = set(capabilities)
     model_info = payload.get("model_info", {})
     if not isinstance(model_info, dict):
-        model_info = {}
+        raise ValueError("Ollama model_info must be an object")
+
+    # bool is a subclass of int in Python; reject it explicitly so malformed
+    # metadata cannot accidentally become a one-token context limit.
     ctx_values = [
-        value for key, value in model_info.items()
-        if key.endswith(".context_length") and isinstance(value, int) and value > 0
+        value
+        for key, value in model_info.items()
+        if isinstance(key, str)
+        and key.endswith(".context_length")
+        and isinstance(value, int)
+        and not isinstance(value, bool)
+        and value > 0
     ]
     tools = "tools" in names
-    vision = "vision" in names
-    _ = vision  # retained by provider metadata; not part of this text-agent contract
     observed = lambda yes, detail: Capability(yes, "observed", detail)
     unsupported = lambda detail: Capability(False, "observed", detail)
     unknown_cap = Capability(None, "unknown", "Ollama metadata does not establish this behavior")
