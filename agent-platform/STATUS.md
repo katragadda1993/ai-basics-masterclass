@@ -915,3 +915,16 @@ Run the full focused provider/MCP test suites in a real checkout, then wire a us
 - Residual risks: no argument byte/depth budget at this boundary; per-tool JSON Schema and policy checks remain mandatory downstream. A malformed provider turn is not retryable as a tool action.
 - Alternatives: trust the nested `function` shape (rejected); accept unknown discriminators (rejected); normalize protocol-specific payloads at adapters and require canonical function type here (selected). The 128-call cap is a defensive bound pending workload measurements.
 - Benchmark impact: no measured score change; future model/provider runs share this stricter protocol boundary.
+
+
+## Quality-gate record — 2026-12-15 (approval clock regression recheck)
+
+- Re-inspected the durable MCP approval ledger after comparing the implementation with the existing boolean-clock regression tests. The current source still used `isinstance(now, (int, float))` in reject and consume, despite an earlier status entry claiming exact-type validation. Since Python booleans are integers, those paths could accept `True`/`False` as timestamps.
+- Corrected both remaining paths to require exact `int` or `float` types and retain finite-number validation. The existing test suite already contains parameterized boolean rejection cases for approve, reject and consume; no new tests were needed for this exact regression.
+- Implementation commit: `fb08db87c848afe32268102c26faa9acc2d1b9ce`.
+- Verification: GitHub accepted the source update. A local checkout is unavailable (the runtime cannot resolve github.com), so pytest, Ruff, mypy, security scans and smoke tests were not run. The existing tests are committed but remain unexecuted here; no pass is claimed.
+- Alternatives: coercion was rejected (preserves ambiguity); `isinstance` was rejected (accepts bool); exact numeric type checks plus finite checks were selected consistently across all transitions.
+- Failure handling: invalid clock inputs fail before database transactions or state changes. This is not an authentication mechanism and does not close the missing trusted approval inbox/identity/CSRF gap.
+- Benchmark impact: none measured. This is approval-boundary input hardening, not a model or task-success improvement.
+- Remaining risks: trusted operator identity, read-only approval metadata inbox, decision audit and their negative tests remain unimplemented. No MCP server credentials were configured, no hosted CI was changed, and no production-readiness claim is made.
+- Next milestone: implement bounded non-secret approval metadata with a read-only inbox; keep decision routes disabled until local authentication and CSRF protections are available.
