@@ -22,7 +22,7 @@ Last repository update: 2026-12-14
 | VS Code extension | Planned | Not implemented |
 | Docker sandbox/native execution profiles | Planned | No sandbox claim |
 | Research/data/browser/business workflows | Planned | Not implemented |
-| Evaluation benchmark specifications | Implemented; execution pending | Versioned general 10-task and Linux kernel/driver 10-task suites under `benchmarks/`; no runner, fixtures, validators or baseline scores yet |
+| Evaluation benchmark specifications and run-manifest schema | Implemented; execution pending | Versioned general 10-task and Linux kernel/driver 10-task suites plus strict run JSON Schema and unscored example under `benchmarks/`; no runner, fixtures, validators or baseline scores yet |
 
 ## Quality-gate record — 2026-12-11
 
