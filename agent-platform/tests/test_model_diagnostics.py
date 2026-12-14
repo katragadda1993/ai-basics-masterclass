@@ -76,3 +76,15 @@ def test_negative_metrics_rejected() -> None:
     )
     with pytest.raises(ValueError):
         trace.to_dict()
+
+def test_redaction_uses_one_global_node_budget_for_wide_nested_values() -> None:
+    value = {"branch": [{"leaf": "x"} for _ in range(100)] for _ in range(100)}
+    result = redact(value)
+    rendered = str(result)
+    assert "[NODE_LIMIT]" in rendered
+    assert len(rendered) < 100_000
+
+
+def test_non_finite_numbers_are_not_emitted_into_trace_metadata() -> None:
+    result = redact({"nan": float("nan"), "positive": float("inf")})
+    assert result == {"nan": "[NON_FINITE_NUMBER]", "positive": "[NON_FINITE_NUMBER]"}
