@@ -823,3 +823,5 @@ Run the full focused provider/MCP test suites in a real checkout, then wire a us
 - Residual risks: Python object construction happens before redaction, so callers must still avoid attaching raw prompts, files or arbitrary tool payloads. Redaction is defense-in-depth, not an authorization boundary. Trace records are not yet wired into task execution or persisted.
 - No GitHub MCP server was configured or called. No hosted CI configuration changed.
 - Alternatives reviewed: (1) per-container caps only (rejected: multiplicative growth), (2) one shared traversal budget (selected: deterministic upper bound), (3) serialize first and truncate bytes (rejected: may spend unbounded traversal/serialization work and can cut JSON mid-token).
+
+- Follow-up review caught over-escaped regex literals in the first implementation commit; corrected them before closing this session and verified the fetched source contains active word-boundary/whitespace patterns. Correction commit: `ff9e6ad8bc1f31ea6c1c558c59a6301ae38f352c`. Runtime regression tests still need to confirm all existing inline-secret cases.
