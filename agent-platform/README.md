@@ -55,6 +55,10 @@ side-effect-free metadata probe, not a general provider compatibility test.
 ```
 
 
+## MCP protocol compatibility
+
+The MCP adapter uses the official Python SDK 2.x with automatic negotiation for the 2026-07-28 protocol and legacy 2025-11-25 handshake servers. See [protocol compatibility and security invariants](docs/MCP_PROTOCOL_COMPATIBILITY.md) and [ADR-0004](docs/adr/0004-mcp-protocol-negotiation.md). The product has not configured a GitHub MCP server or credentials. Effective grants and authenticated approval UX are still incomplete; no browser-facing tool invocation endpoint is exposed.
+
 ## API example
 
 ```bash
