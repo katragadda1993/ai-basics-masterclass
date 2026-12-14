@@ -1,24 +1,11 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://example.invalid/agent-platform/schemas/approval-review-v1.schema.json",
+  "$id": "urn:agent-platform:approval-review:v1",
   "title": "Redacted MCP approval review record",
   "description": "Non-secret display metadata only. Never store bearer tickets, raw arguments, headers, environment values, prompts, or tool output in this record.",
   "type": "object",
   "additionalProperties": false,
-  "required": [
-    "schema_version",
-    "public_id",
-    "server_id",
-    "tool_name",
-    "risk",
-    "summary",
-    "destination",
-    "request_digest",
-    "catalog_fingerprint",
-    "created_at",
-    "expires_at",
-    "status"
-  ],
+  "required": ["schema_version", "public_id", "server_id", "tool_name", "risk", "summary", "destination", "request_digest", "catalog_fingerprint", "created_at", "expires_at", "status"],
   "properties": {
     "schema_version": { "const": 1 },
     "public_id": { "type": "string", "minLength": 16, "maxLength": 96, "pattern": "^[A-Za-z0-9_-]+$" },
