@@ -21,7 +21,9 @@ def test_ollama_profile_uses_reported_capabilities_and_context() -> None:
         },
     )
     assert profile.tool_calling.supported is True
-    assert profile.tool_calling.evidence == "observed"
+    assert profile.tool_calling.evidence == "declared"
+    assert profile.streaming.supported is None
+    assert profile.streaming.evidence == "unknown"
     assert profile.context_length == 32768
     assert profile.responses_api.supported is False
     assert "example:latest" == profile.model_id
