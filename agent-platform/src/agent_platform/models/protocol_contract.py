@@ -48,11 +48,15 @@ def normalize_chat_completion(payload: object) -> NormalizedAssistantTurn:
     raw_calls = message.get("tool_calls", [])
     if not isinstance(raw_calls, list):
         raise ProviderProtocolError("tool_calls must be a list")
+    if len(raw_calls) > 128:
+        raise ProviderProtocolError("tool_calls exceeds the per-turn limit")
     calls: list[NormalizedToolCall] = []
     seen: set[str] = set()
     for raw in raw_calls:
         if not isinstance(raw, dict):
             raise ProviderProtocolError("tool call must be an object")
+        if raw.get("type") != "function":
+            raise ProviderProtocolError("tool call type must be function")
         call_id = raw.get("id")
         function = raw.get("function")
         if not isinstance(call_id, str) or not call_id or call_id in seen:
