@@ -31,3 +31,21 @@ def test_ollama_profile_uses_reported_capabilities_and_context() -> None:
 def test_malformed_probe_payload_fails_closed(payload: object) -> None:
     with pytest.raises(ValueError):
         ollama_profile("model", payload)
+
+
+
+@pytest.mark.parametrize("context_length", [True, False, 0, -1, "32768", None])
+def test_invalid_context_metadata_is_not_coerced_to_a_limit(context_length: object) -> None:
+    profile = ollama_profile(
+        "example:latest",
+        {
+            "capabilities": ["completion"],
+            "model_info": {"example.context_length": context_length},
+        },
+    )
+    assert profile.context_length is None
+
+
+def test_malformed_model_info_fails_closed() -> None:
+    with pytest.raises(ValueError, match="model_info"):
+        ollama_profile("example:latest", {"capabilities": [], "model_info": []})
