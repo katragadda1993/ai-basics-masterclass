@@ -825,3 +825,16 @@ Run the full focused provider/MCP test suites in a real checkout, then wire a us
 - Alternatives reviewed: (1) per-container caps only (rejected: multiplicative growth), (2) one shared traversal budget (selected: deterministic upper bound), (3) serialize first and truncate bytes (rejected: may spend unbounded traversal/serialization work and can cut JSON mid-token).
 
 - Follow-up review caught over-escaped regex literals in the first implementation commit; corrected them before closing this session and verified the fetched source contains active word-boundary/whitespace patterns. Correction commit: `ff9e6ad8bc1f31ea6c1c558c59a6301ae38f352c`. Runtime regression tests still need to confirm all existing inline-secret cases.
+
+
+## Quality-gate record — 2026-12-14 (kernel benchmark snapshot consistency)
+
+- Repository inspected: the kernel suite README described stable v6.12.121 while the machine-readable task manifest and top-level benchmark README still pinned v6.12.120. This could cause benchmark runs to silently use a different source snapshot than the documented suite.
+- Verified the upstream stable tag metadata on 2026-12-14: v6.12.121 resolves to commit `9d1a0a88d90ae4f45ec1a123b0a20ffd35ae54e4` and tree `1326e24bcef89c5d249132ed3463463adcffe71e`. The prior v6.12.120 pin was independently confirmed as commit `fa3ff5a9ce6f5ada4510bda0d8b891018a0be4b7` and tree `41438671073b5601c640ce6c12909d3559f4c5ff`; this was a genuine version mismatch, not an unverified typo.
+- Updated `benchmarks/linux-kernel-driver-10.yaml` and `benchmarks/README.md` to the same v6.12.121 commit/tree. The suite-specific README already used the v6.12.121 commit.
+- Commits: `fca97c82852025e0bdea696ed81a309a8642875c` (manifest), `735ab822ab2c915ff030829e3c9529d53368b217` (benchmark README).
+- Verification: upstream tag metadata checked and both updated files accepted by GitHub. No local checkout is available; manifest tests, source fetch-and-tree verification, Ruff, mypy, security scan and benchmark runner were not executed. No baseline model runs are claimed.
+- Design alternatives: (1) downgrade all docs to v6.12.120 (rejected because the suite-specific README already selected v6.12.121); (2) advance manifest and shared benchmark docs to the documented v6.12.121 pin (selected); (3) maintain multiple snapshots (rejected because it complicates reproducibility without an explicit multi-version experiment).
+- Failure/recovery: every run must verify both commit and tree before task setup and fail closed on mismatch. A tag moving or mirror disagreement must not trigger automatic fallback to a nearby version.
+- Benchmark impact: improved reproducibility only; no agent accuracy, latency, token or task-success measurement exists yet.
+- Remaining risks: task fixtures, gold validators and runner are still planned; no benchmark baseline exists. MCP approval inbox/authenticated decision remediation remains a higher-priority product security gap. No GitHub MCP server credentials were configured, no hosted CI was added, and no production-readiness claim is made.
