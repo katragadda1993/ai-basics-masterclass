@@ -20,9 +20,9 @@ class FailureCategory(StrEnum):
 
 
 _SECRET_KEY = re.compile(r"(secret|token|password|authorization|api[_-]?key|credential)", re.I)
-_BEARER = re.compile(r"(?i)\\bbearer\\s+[A-Za-z0-9._~+/-]+=*")
+_BEARER = re.compile(r"(?i)\bbearer\s+[A-Za-z0-9._~+/-]+=*")
 _KEY_VALUE = re.compile(
-    r"(?i)\\b((?:[a-z0-9]+[_-])*(?:api[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret|private[_-]?key|token|password|secret|credential)|x-api-key)(\\s*[:=]\\s*)([^\\s,;&]+)"
+    r"(?i)\b((?:[a-z0-9]+[_-])*(?:api[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret|private[_-]?key|token|password|secret|credential)|x-api-key)(\s*[:=]\s*)([^\s,;&]+)"
 )
 _MAX_NODES = 1000
 _MAX_ITEMS = 100
@@ -57,7 +57,7 @@ def _redact(value: Any, depth: int, budget: list[int]) -> Any:
     if isinstance(value, str):
         text = value[:_MAX_STRING]
         text = _BEARER.sub("Bearer [REDACTED]", text)
-        return _KEY_VALUE.sub(r"\\1\\2[REDACTED]", text)
+        return _KEY_VALUE.sub(r"\1\2[REDACTED]", text)
     if isinstance(value, float) and not math.isfinite(value):
         return "[NON_FINITE_NUMBER]"
     if value is None or isinstance(value, (bool, int, float)):
