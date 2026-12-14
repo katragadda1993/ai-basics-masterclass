@@ -43,3 +43,16 @@ def test_tool_results_must_match_exact_ids() -> None:
     validate_tool_result_association(("a", "b"), ("b", "a"))
     with pytest.raises(ProviderProtocolError):
         validate_tool_result_association(("a", "b"), ("a",))
+
+
+@pytest.mark.parametrize("call_type", ["", "custom", "computer", None, 1])
+def test_unknown_or_malformed_tool_call_type_is_rejected(call_type: object) -> None:
+    raw = call("a")
+    raw["type"] = call_type
+    with pytest.raises(ProviderProtocolError, match="type"):
+        normalize_chat_completion(response([raw]))
+
+
+def test_tool_call_count_is_bounded_before_parsing() -> None:
+    with pytest.raises(ProviderProtocolError, match="limit"):
+        normalize_chat_completion(response([call(str(i)) for i in range(129)]))
