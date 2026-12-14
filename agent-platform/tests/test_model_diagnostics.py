@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from typing import Any
+
 import pytest
 
 from agent_platform.models.diagnostics import DiagnosticTrace, FailureCategory, redact
@@ -106,10 +108,11 @@ def test_non_finite_numbers_are_not_emitted_into_trace_metadata() -> None:
 def test_metric_fields_reject_non_integer_or_negative_values(
     field: str, value: object
 ) -> None:
+    metrics: dict[str, Any] = {field: value}
     trace = DiagnosticTrace(
         trace_id="t", task_id="j", stage="test",
         category=FailureCategory.VALIDATION,
-        **{field: value},
+        **metrics,
     )
     with pytest.raises(ValueError, match=field):
         trace.to_dict()
