@@ -852,3 +852,16 @@ Run the full focused provider/MCP test suites in a real checkout, then wire a us
 - Failure handling: downstream orchestration must treat unknown as unavailable for mandatory features and use a documented fallback or stop. A future runtime probe must be explicit, bounded, sanitized and separately report its test evidence.
 - Remaining risks: only Ollama metadata inspection exists; no general provider adapter or active tool-call/streaming probe is wired. Trusted MCP approval inbox/authenticated operator decisions, two-server MCP acceptance execution, task runner, repository sandbox, VS Code extension and benchmark runner remain incomplete. GitHub MCP credentials/server are not configured; no hosted CI was added; no production-readiness claim.
 - Next milestone: implement the authenticated, read-only MCP approval inbox metadata path from ADR-0004, then run focused provider and MCP contract suites in a clean checkout before enabling any consequential operation.
+
+
+## Quality-gate record — 2026-12-14 (provider diagnostics contract)
+
+- Inspected the current app, Ollama metadata endpoint, product README/status and benchmark specification. The app currently supports local Ollama chat and a metadata-only capability probe; no evidence supports claiming runtime conformance for tool calling or streaming.
+- Added `schemas/diagnostic-trace-v1.schema.json`: strict allowlisted trace fields, bounded evidence, explicit failure taxonomy, and no prompt/completion/header/environment/raw-error fields.
+- Added `docs/provider-capability-contract.md`: declared vs observed vs unknown capability evidence, ten provider contract cases, local/cloud probe boundaries, three architecture alternatives, and replay/idempotency failure considerations.
+- Commits: `e98b9cf53f318bb83bfb0f49c51400e2d27d998a` (schema), `131b3dfc452867eff84ae14f637a9b444f1c493a` (contract documentation).
+- Runtime tests, schema validator, lint, type checks, security scan and app smoke test: **not run**; repository access is through GitHub connector only and no local checkout is available in this run.
+- Benchmark impact: none measured; no model/provider baseline or task success claims.
+- Remaining risks: trace producers do not yet enforce this schema; redaction is a producer responsibility; provider contract tests and Linux benchmark execution remain outstanding. Existing MCP approval boundary remains a priority and was not changed in this session.
+- Quality-gate outcome: repository/API review and commit verification passed; automated quality gates not run. No hosted CI added or modified.
+- Next milestone: implement typed trace emission and mocked provider contract tests, then exercise the existing MCP approval boundary against malformed and replayed requests.
