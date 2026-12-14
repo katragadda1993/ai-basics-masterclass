@@ -88,3 +88,40 @@ def test_redaction_uses_one_global_node_budget_for_wide_nested_values() -> None:
 def test_non_finite_numbers_are_not_emitted_into_trace_metadata() -> None:
     result = redact({"nan": float("nan"), "positive": float("inf")})
     assert result == {"nan": "[NON_FINITE_NUMBER]", "positive": "[NON_FINITE_NUMBER]"}
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("duration_ms", True),
+        ("duration_ms", 1.5),
+        ("duration_ms", "12"),
+        ("input_tokens", False),
+        ("input_tokens", 2.5),
+        ("input_tokens", "3"),
+        ("output_tokens", True),
+        ("output_tokens", -1),
+    ],
+)
+def test_metric_fields_reject_non_integer_or_negative_values(
+    field: str, value: object
+) -> None:
+    trace = DiagnosticTrace(
+        trace_id="t", task_id="j", stage="test",
+        category=FailureCategory.VALIDATION,
+        **{field: value},
+    )
+    with pytest.raises(ValueError, match=field):
+        trace.to_dict()
+
+
+def test_zero_and_none_metrics_are_valid() -> None:
+    trace = DiagnosticTrace(
+        trace_id="t", task_id="j", stage="test",
+        category=FailureCategory.VALIDATION,
+        duration_ms=0, input_tokens=0, output_tokens=None,
+    )
+    result = trace.to_dict()
+    assert result["duration_ms"] == 0
+    assert result["input_tokens"] == 0
+    assert result["output_tokens"] is None
