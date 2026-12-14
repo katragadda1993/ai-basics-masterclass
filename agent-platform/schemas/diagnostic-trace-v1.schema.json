@@ -1,0 +1,140 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agent-platform.local/schemas/diagnostic-trace-v1.json",
+  "title": "Sanitized diagnostic trace v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "trace_id",
+    "task_id",
+    "stage",
+    "failure_class",
+    "timestamp",
+    "evidence"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "trace_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "task_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "stage": {
+      "enum": [
+        "planning",
+        "retrieval",
+        "model_request",
+        "model_response",
+        "tool_selection",
+        "tool_validation",
+        "tool_execution",
+        "patch_review",
+        "validation",
+        "persistence"
+      ]
+    },
+    "failure_class": {
+      "enum": [
+        "none",
+        "model_reasoning",
+        "provider_protocol",
+        "context_truncation",
+        "retrieval",
+        "tool_schema",
+        "orchestration_state",
+        "unsafe_execution",
+        "execution",
+        "validation",
+        "timeout",
+        "cancelled"
+      ]
+    },
+    "timestamp": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "provider_id": {
+      "type": "string",
+      "maxLength": 128
+    },
+    "model_id": {
+      "type": "string",
+      "maxLength": 200
+    },
+    "capability_profile_hash": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "latency_ms": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "input_tokens": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "output_tokens": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "cache_read_tokens": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "tool_name": {
+      "type": "string",
+      "maxLength": 128
+    },
+    "tool_call_id": {
+      "type": "string",
+      "maxLength": 128
+    },
+    "retry_count": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 10
+    },
+    "evidence": {
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "summary"
+        ],
+        "properties": {
+          "kind": {
+            "enum": [
+              "status",
+              "error_code",
+              "validator",
+              "metric",
+              "decision"
+            ]
+          },
+          "summary": {
+            "type": "string",
+            "maxLength": 1000
+          },
+          "source_ref": {
+            "type": "string",
+            "maxLength": 256
+          }
+        }
+      }
+    },
+    "redaction_applied": {
+      "const": true
+    }
+  }
+}
