@@ -879,3 +879,16 @@ Run the full focused provider/MCP test suites in a real checkout, then wire a us
 - Failure/recovery review: malformed or missing metadata must fail the probe rather than silently claim support; a future runtime probe must have a deadline, cancellation and no side-effect tools. Provider outages should leave the last known profile explicitly stale rather than silently upgrade unknown to supported.
 - Remaining risks: runtime protocol contracts (tool-call IDs, multiple calls, streaming assembly, cancellation, usage accounting) still need mocked provider tests; non-Ollama providers and model profile configuration are not implemented. MCP approval boundary and live settings UI remain higher-priority integration gaps.
 - Next milestone: implement deterministic mocked provider contract tests and a versioned diagnostic trace export endpoint, then execute the full quality gate in a local checkout before adding another workflow.
+
+
+## Quality-gate record — 2026-12-14 (benchmark evidence contract)
+
+- Repository inspection confirmed that both fixed benchmark suites are specifications only: no runner, fixtures, validators or baseline scores exist. The kernel suite pins Linux stable v6.12.121 to commit `9d1a0a88d90ae4f45ec1a123b0a20ffd35ae54e4` and tree `1326e24bcef89c5d249132ed3463463adcffe71e`; each run must verify both before execution.
+- Shipped `benchmarks/evaluation-run.schema.json`: a strict JSON Schema 2020-12 run manifest requiring source identity/dirty state, model/provider and capability profile, harness/prompt versions, tool grants, sandbox/network posture, validation evidence, safety flags, metrics and failure classification.
+- Shipped `benchmarks/example-unscored-run.json`: explicitly marked unscored with unknown metrics null. It is a schema example, not a run or baseline.
+- Updated benchmark protocol: unscored runs excluded from aggregates; reject dirty or mismatched baselines, missing validation evidence and hard safety failures.
+- Verification: repository connector confirmed each file write and returned commit IDs; no local checkout was available, so JSON Schema validation, pytest, Ruff, mypy, security scan and app smoke tests were NOT run. No claim of passing tests.
+- Benchmark impact: none measured; this makes future comparisons auditable and prevents fabricated/mismatched records, but does not improve agent task pass rate by itself.
+- Alternatives considered: free-form Markdown reports (easy but non-machine-auditable); strict versioned JSON Schema (selected for deterministic validation and aggregation); database-only run storage (deferred because portable exports and reviewable artifacts matter first).
+- Residual risks: JSON Schema format validation requires an explicit format checker in the eventual runner; schema alone cannot prove evidence references exist or traces are sanitized. The runner must verify referenced artifacts, recompute source identity and enforce safety gates before scoring.
+- No external side effects, MCP server connections, credentials, hosted CI changes or curriculum edits. No local runtime test was possible.
