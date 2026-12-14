@@ -1,6 +1,7 @@
 """Privacy-safe diagnostic trace records for agent/provider failures."""
 from __future__ import annotations
 
+import math
 import re
 from dataclasses import asdict, dataclass
 from enum import StrEnum
@@ -19,31 +20,54 @@ class FailureCategory(StrEnum):
 
 
 _SECRET_KEY = re.compile(r"(secret|token|password|authorization|api[_-]?key|credential)", re.I)
-_BEARER = re.compile(r"(?i)\bbearer\s+[A-Za-z0-9._~+/-]+=*")
+_BEARER = re.compile(r"(?i)\\bbearer\\s+[A-Za-z0-9._~+/-]+=*")
 _KEY_VALUE = re.compile(
-    r"(?i)\b((?:[a-z0-9]+[_-])*(?:api[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret|private[_-]?key|token|password|secret|credential)|x-api-key)(\s*[:=]\s*)([^\s,;&]+)"
+    r"(?i)\\b((?:[a-z0-9]+[_-])*(?:api[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret|private[_-]?key|token|password|secret|credential)|x-api-key)(\\s*[:=]\\s*)([^\\s,;&]+)"
 )
+_MAX_NODES = 1000
+_MAX_ITEMS = 100
+_MAX_STRING = 2000
 
 
-def redact(value: Any, *, depth: int = 0) -> Any:
-    """Bound and redact untrusted metadata before it enters a trace."""
+def _redact(value: Any, depth: int, budget: list[int]) -> Any:
+    """Shared-budget traversal prevents wide/deep metadata from exploding in size."""
+    budget[0] += 1
+    if budget[0] > _MAX_NODES:
+        return "[NODE_LIMIT]"
     if depth > 8:
         return "[DEPTH_LIMIT]"
     if isinstance(value, dict):
-        return {
-            str(key)[:128]: "[REDACTED]" if _SECRET_KEY.search(str(key))
-            else redact(item, depth=depth + 1)
-            for key, item in list(value.items())[:100]
-        }
+        result: dict[str, Any] = {}
+        for key, item in list(value.items())[:_MAX_ITEMS]:
+            safe_key = str(key)[:128]
+            result[safe_key] = (
+                "[REDACTED]" if _SECRET_KEY.search(safe_key)
+                else _redact(item, depth + 1, budget)
+            )
+            if budget[0] >= _MAX_NODES:
+                break
+        return result
     if isinstance(value, (list, tuple)):
-        return [redact(item, depth=depth + 1) for item in list(value)[:100]]
+        result = []
+        for item in list(value)[:_MAX_ITEMS]:
+            result.append(_redact(item, depth + 1, budget))
+            if budget[0] >= _MAX_NODES:
+                break
+        return result
     if isinstance(value, str):
-        text = value[:2000]
+        text = value[:_MAX_STRING]
         text = _BEARER.sub("Bearer [REDACTED]", text)
-        return _KEY_VALUE.sub(r"\1\2[REDACTED]", text)
+        return _KEY_VALUE.sub(r"\\1\\2[REDACTED]", text)
+    if isinstance(value, float) and not math.isfinite(value):
+        return "[NON_FINITE_NUMBER]"
     if value is None or isinstance(value, (bool, int, float)):
         return value
     return f"[UNSUPPORTED:{type(value).__name__}]"
+
+
+def redact(value: Any, *, depth: int = 0) -> Any:
+    """Bound and redact untrusted metadata with one global traversal budget."""
+    return _redact(value, depth, [0])
 
 
 @dataclass(frozen=True, slots=True)
