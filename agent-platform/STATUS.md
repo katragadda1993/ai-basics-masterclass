@@ -904,3 +904,14 @@ Run the full focused provider/MCP test suites in a real checkout, then wire a us
 - Alternatives considered: free-form Markdown reports (easy but non-machine-auditable); strict versioned JSON Schema (selected for deterministic validation and aggregation); database-only run storage (deferred because portable exports and reviewable artifacts matter first).
 - Residual risks: JSON Schema format validation requires an explicit format checker in the eventual runner; schema alone cannot prove evidence references exist or traces are sanitized. The runner must verify referenced artifacts, recompute source identity and enforce safety gates before scoring.
 - No external side effects, MCP server connections, credentials, hosted CI changes or curriculum edits. No local runtime test was possible.
+
+
+## Quality-gate record — 2026-12-14 (provider tool-call contract)
+
+- Tightened `normalize_chat_completion`: Chat Completions tool calls must explicitly use `type: function`; turns above 128 tool calls are rejected before argument parsing.
+- Regression cases committed for missing/unknown/malformed discriminators and 129-call input.
+- Commits: `efebfb60281015970e531fcc4041940f47ce0c45` (implementation), `53122c0b4e1824800a0bf07d5019492e3e6b4757` (tests), `75865281f391c84a8326ecb8773f50a06e656cc9` (addendum).
+- Runtime quality gate: not run. GitHub clone unavailable in the execution environment (DNS resolution failure); pytest, Ruff, mypy, scans and smoke tests remain unverified. No hosted CI or benchmark scores added.
+- Residual risks: no argument byte/depth budget at this boundary; per-tool JSON Schema and policy checks remain mandatory downstream. A malformed provider turn is not retryable as a tool action.
+- Alternatives: trust the nested `function` shape (rejected); accept unknown discriminators (rejected); normalize protocol-specific payloads at adapters and require canonical function type here (selected). The 128-call cap is a defensive bound pending workload measurements.
+- Benchmark impact: no measured score change; future model/provider runs share this stricter protocol boundary.
