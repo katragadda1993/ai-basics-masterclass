@@ -5,7 +5,7 @@ These benchmark definitions are versioned inputs. They are not evidence that an 
 ## Suites
 
 - `general-coding-10.yaml`: ten domain-neutral repository engineering tasks.
-- `linux-kernel-driver-10.yaml`: ten kernel/driver engineering tasks against Linux stable v6.12.120, pinned by commit and tree SHA.
+- `linux-kernel-driver-10.yaml`: ten kernel/driver engineering tasks against Linux stable v6.12.121, pinned by commit and tree SHA.
 
 The kernel snapshot is fetched from the upstream stable repository. Before a run, verify the fetched commit and tree exactly; fail closed on mismatch. Use a clean disposable worktree, disable network during execution, and never assume access to a private repository. Task cards define required evidence and evaluation dimensions; seeded fixtures and independent gold validators are still required before a scored baseline can be published.
 
