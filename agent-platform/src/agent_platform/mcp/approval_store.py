@@ -78,7 +78,7 @@ class SQLiteApprovalStore:
             raise ValueError("Approval digest must be a non-empty string")
         if isinstance(limit, bool) or not isinstance(limit, int) or limit < 1:
             raise ValueError("Approval pending limit must be a positive integer")
-        if not isinstance(expires_at, (int, float)) or not math.isfinite(expires_at):
+        if type(expires_at) not in (int, float) or not math.isfinite(expires_at):
             raise ValueError("Approval expiry must be a finite timestamp")
         with closing(self._connect()) as connection:
             connection.execute("BEGIN IMMEDIATE")
@@ -98,7 +98,7 @@ class SQLiteApprovalStore:
         """Transition one live pending request to approved exactly once."""
         if not isinstance(ticket, str) or not ticket:
             raise ValueError("Approval ticket must be a non-empty string")
-        if not isinstance(now, (int, float)) or not math.isfinite(now):
+        if type(now) not in (int, float) or not math.isfinite(now):
             raise ValueError("Current time must be a finite timestamp")
         with closing(self._connect()) as connection:
             connection.execute("BEGIN IMMEDIATE")
