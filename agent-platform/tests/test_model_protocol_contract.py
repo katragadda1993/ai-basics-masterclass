@@ -56,3 +56,25 @@ def test_unknown_or_malformed_tool_call_type_is_rejected(call_type: object) -> N
 def test_tool_call_count_is_bounded_before_parsing() -> None:
     with pytest.raises(ProviderProtocolError, match="limit"):
         normalize_chat_completion(response([call(str(i)) for i in range(129)]))
+
+
+def test_oversized_tool_arguments_rejected_before_json_parsing() -> None:
+    encoded = '{"payload":"' + ("x" * (64 * 1024)) + '"}'
+    with pytest.raises(ProviderProtocolError, match="byte limit"):
+        normalize_chat_completion(response([call("a", arguments=encoded)]))
+
+
+def test_deeply_nested_tool_arguments_rejected() -> None:
+    encoded = '{"x":' * 34 + '0' + '}' * 34
+    with pytest.raises(ProviderProtocolError, match="nesting limit"):
+        normalize_chat_completion(response([call("a", arguments=encoded)]))
+
+
+def test_tool_result_duplicate_ids_rejected() -> None:
+    with pytest.raises(ProviderProtocolError, match="not unique"):
+        validate_tool_result_association(("a", "b"), ("a", "a"))
+
+
+def test_oversized_tool_call_id_rejected() -> None:
+    with pytest.raises(ProviderProtocolError, match="oversized"):
+        normalize_chat_completion(response([call("x" * 257)]))
