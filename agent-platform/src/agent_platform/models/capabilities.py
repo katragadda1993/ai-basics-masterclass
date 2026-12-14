@@ -86,8 +86,8 @@ def ollama_profile(model_id: str, payload: object) -> ModelCapabilities:
         and value > 0
     ]
     tools = "tools" in names
-    def observed(yes: bool, detail: str) -> Capability:
-        return Capability(yes, "observed", detail)
+    def declared(yes: bool, detail: str) -> Capability:
+        return Capability(yes, "declared", detail)
 
     def unsupported(detail: str) -> Capability:
         return Capability(False, "observed", detail)
@@ -101,10 +101,10 @@ def ollama_profile(model_id: str, payload: object) -> ModelCapabilities:
         output_limit=None,
         chat_completions=unsupported("Native Ollama API; OpenAI Chat Completions not probed"),
         responses_api=unsupported("Responses API not exposed by this native adapter"),
-        tool_calling=observed(tools, "Reported by Ollama model metadata; runtime contract test still required"),
+        tool_calling=declared(tools, "Reported by Ollama model metadata; runtime contract test still required"),
         parallel_tool_calls=unknown_cap,
         structured_output=unknown_cap,
-        streaming=observed(True, "Native chat streaming endpoint is documented by Ollama; runtime test pending"),
+        streaming=unknown_cap,
         reasoning_controls=unknown_cap,
         cancellation=unknown_cap,
         token_accounting=unknown_cap,
