@@ -865,3 +865,17 @@ Run the full focused provider/MCP test suites in a real checkout, then wire a us
 - Remaining risks: trace producers do not yet enforce this schema; redaction is a producer responsibility; provider contract tests and Linux benchmark execution remain outstanding. Existing MCP approval boundary remains a priority and was not changed in this session.
 - Quality-gate outcome: repository/API review and commit verification passed; automated quality gates not run. No hosted CI added or modified.
 - Next milestone: implement typed trace emission and mocked provider contract tests, then exercise the existing MCP approval boundary against malformed and replayed requests.
+
+
+## Quality-gate record — 2026-12-14 (capability profile fingerprint)
+
+- Inspected the existing provider capability contract, Ollama metadata mapper, capability tests, trace schema documentation and benchmark specification.
+- Added `ModelCapabilities.profile_hash()`: canonical sorted JSON plus SHA-256 over the full profile, including evidence level and details. This gives cache consumers and benchmark manifests a deterministic identity; a change from declared to observed evidence changes the hash.
+- Added regression coverage for repeatability, evidence/profile distinction and digest length.
+- Commits: `a3e6ce92bb5d2892a013c2c7d08ddf8cd617dc4b` (implementation), `1a2d37aa212ffb854a48bb036158544386b76d66` (tests).
+- Verification: GitHub API confirmed both file commits on branch `automation/provider-profile-fingerprint-2026-12-14`. Python tests, Ruff, mypy, security scan and application smoke test were **not run**; this session has connector access but no checked-out runtime.
+- Benchmark impact: not measured. The hash is suitable for provenance/cache invalidation but is not itself a model-quality or token-saving result.
+- Failure cases considered: unstable dictionary ordering, changed evidence with unchanged boolean support, NaN serialization and accidental omission of capability details. Canonical JSON sorting and `allow_nan=False` address serialization ambiguity; callers must still persist the full profile alongside its hash for diagnosis.
+- Alternatives: (1) hash only provider/model IDs (misses capability drift), (2) hash boolean support flags (misses evidence changes), (3) hash canonical complete profile (selected). A database-backed profile registry is deferred until provider profiles are persisted.
+- Remaining risks: profile hash is not yet wired to a persistent cache or benchmark run manifest; no runtime provider contract probe was added in this slice. MCP approval remediation remains unchanged and high priority.
+- No GitHub credentials were accessed, no external MCP server was started, no PR was created, and no hosted CI was added.
