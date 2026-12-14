@@ -51,3 +51,16 @@ def test_invalid_context_metadata_is_not_coerced_to_a_limit(context_length: obje
 def test_malformed_model_info_fails_closed() -> None:
     with pytest.raises(ValueError, match="model_info"):
         ollama_profile("example:latest", {"capabilities": [], "model_info": []})
+
+
+
+def test_profile_hash_is_stable_and_tracks_evidence_changes() -> None:
+    first = unknown("custom", "model-x", "openai-compatible")
+    same = unknown("custom", "model-x", "openai-compatible")
+    different = ollama_profile(
+        "model-x",
+        {"capabilities": ["tools"], "model_info": {}},
+    )
+    assert first.profile_hash() == same.profile_hash()
+    assert first.profile_hash() != different.profile_hash()
+    assert len(first.profile_hash()) == 64
