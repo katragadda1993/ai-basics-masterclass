@@ -99,7 +99,7 @@ No hosted CI checks are configured or enabled. A GitHub write is not evidence th
 | VS Code extension and CLI | Planned |
 | Docker sandbox/native execution profiles | Planned |
 | Research/data/browser/business workflows | Planned |
-| Evaluation benchmark and release gates | Planned |
+| Fixed benchmark specifications | Implemented; execution pending | [benchmarks/](benchmarks/README.md); no runner or baseline scores yet |
 
 ## MCP lifecycle operations
 
