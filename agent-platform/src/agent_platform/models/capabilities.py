@@ -7,6 +7,8 @@ unknown remain distinct so orchestration can choose safe fallbacks.
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass
+import hashlib
+import json
 from typing import Literal
 
 Evidence = Literal["observed", "declared", "unknown", "unsupported"]
@@ -39,6 +41,21 @@ class ModelCapabilities:
     def to_dict(self) -> dict[str, object]:
         """Return a JSON-compatible, credential-free capability record."""
         return asdict(self)
+
+    def profile_hash(self) -> str:
+        """Return a stable digest for cache keys and benchmark provenance.
+
+        The hash covers the complete evidence record, not just support flags,
+        so a declared-to-observed transition invalidates stale consumers.
+        """
+        canonical = json.dumps(
+            self.to_dict(),
+            sort_keys=True,
+            separators=(",", ":"),
+            ensure_ascii=True,
+            allow_nan=False,
+        ).encode("utf-8")
+        return hashlib.sha256(canonical).hexdigest()
 
 
 def unknown(provider: str, model_id: str, protocol: str) -> ModelCapabilities:
