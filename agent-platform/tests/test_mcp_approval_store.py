@@ -250,3 +250,26 @@ def test_approval_transitions_reject_boolean_clock_values(
             operation("ticket", "digest", invalid_time)
         else:
             operation("ticket", invalid_time)
+
+
+def test_approval_database_parent_is_private(tmp_path: Any) -> None:
+    import os
+    import stat
+
+    parent = tmp_path / "shared-data"
+    parent.mkdir(mode=0o755)
+    os.chmod(parent, 0o755)
+    SQLiteApprovalStore(str(parent / "approvals.sqlite3"))
+    assert stat.S_IMODE(parent.stat().st_mode) == 0o700
+
+
+def test_approval_database_rejects_symlinked_parent(tmp_path: Any) -> None:
+    real = tmp_path / "real-data"
+    real.mkdir()
+    link = tmp_path / "linked-data"
+    link.symlink_to(real, target_is_directory=True)
+
+    with pytest.raises(ValueError, match="real directory"):
+        SQLiteApprovalStore(str(link / "approvals.sqlite3"))
+
+    assert list(real.iterdir()) == []
