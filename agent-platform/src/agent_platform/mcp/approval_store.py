@@ -88,6 +88,8 @@ class SQLiteApprovalStore:
             raise ValueError("Approval pending limit must be a positive integer")
         if type(expires_at) not in (int, float) or not math.isfinite(expires_at):
             raise ValueError("Approval expiry must be a finite timestamp")
+        if expires_at <= time.time():
+            raise ValueError("Approval expiry must be in the future")
         with closing(self._connect()) as connection:
             connection.execute("BEGIN IMMEDIATE")
             connection.execute("DELETE FROM mcp_approvals WHERE expires_at <= ?", (time.time(),))
