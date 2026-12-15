@@ -16,7 +16,15 @@ class SQLiteApprovalStore:
 
     def __init__(self, database_path: str) -> None:
         self.path = Path(database_path).expanduser()
-        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self.path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+        # The ledger contains durable authorization state. A private database
+        # file is insufficient if another local user can replace it through a
+        # writable parent directory. Refuse symlinked parents and enforce a
+        # private directory before SQLite creates journals or opens the file.
+        parent_stat = self.path.parent.lstat()
+        if not stat.S_ISDIR(parent_stat.st_mode) or stat.S_ISLNK(parent_stat.st_mode):
+            raise ValueError("Approval database parent must be a real directory")
+        os.chmod(self.path.parent, 0o700)
         self._prepare_database_file()
         with closing(self._connect()) as connection:
             connection.execute(
