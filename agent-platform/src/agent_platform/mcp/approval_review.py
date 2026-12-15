@@ -9,13 +9,13 @@ from __future__ import annotations
 import json
 import math
 import re
-from pathlib import Path
+from importlib.resources import files
 from typing import Any, Mapping
 
 from jsonschema import Draft202012Validator
 
-_SCHEMA_PATH = Path(__file__).resolve().parents[3] / "schemas" / "approval-review-v1.schema.json"
-_SCHEMA = json.loads(_SCHEMA_PATH.read_text(encoding="utf-8"))
+_SCHEMA_TEXT = files("agent_platform.schemas").joinpath("approval-review-v1.schema.json").read_text(encoding="utf-8")
+_SCHEMA = json.loads(_SCHEMA_TEXT)
 _VALIDATOR = Draft202012Validator(_SCHEMA)
 _MAX_LIFETIME_SECONDS = 15 * 60
 _CONTROL = re.compile(r"[\x00-\x1f\x7f]")
