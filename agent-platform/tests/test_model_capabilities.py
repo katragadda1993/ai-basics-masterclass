@@ -65,3 +65,20 @@ def test_conflicting_context_metadata_is_not_overstated() -> None:
         },
     )
     assert profile.context_length is None
+
+def test_profile_hash_is_stable_and_changes_with_capabilities() -> None:
+    first = ollama_profile(
+        "example:latest",
+        {"capabilities": ["completion", "tools"], "model_info": {"example.context_length": 32768}},
+    )
+    reordered = ollama_profile(
+        "example:latest",
+        {"model_info": {"example.context_length": 32768}, "capabilities": ["completion", "tools"]},
+    )
+    changed = ollama_profile(
+        "example:latest",
+        {"capabilities": ["completion"], "model_info": {"example.context_length": 32768}},
+    )
+    assert first.profile_hash == reordered.profile_hash
+    assert first.profile_hash != changed.profile_hash
+    assert len(first.profile_hash) == 64
