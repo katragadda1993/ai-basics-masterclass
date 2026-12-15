@@ -95,8 +95,25 @@ def normalize_chat_completion(payload: object) -> NormalizedAssistantTurn:
             raise ProviderProtocolError("tool call name/arguments are malformed")
         if len(encoded.encode("utf-8")) > _MAX_ARGUMENT_BYTES:
             raise ProviderProtocolError("tool arguments exceed the byte limit")
+        def reject_duplicate_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+            parsed: dict[str, Any] = {}
+            for key, value in pairs:
+                if key in parsed:
+                    raise ProviderProtocolError("tool arguments contain duplicate object keys")
+                parsed[key] = value
+            return parsed
+
+        def reject_non_finite(value: str) -> None:
+            raise ProviderProtocolError("tool arguments contain a non-standard numeric constant")
+
         try:
-            arguments = json.loads(encoded)
+            arguments = json.loads(
+                encoded,
+                object_pairs_hook=reject_duplicate_keys,
+                parse_constant=reject_non_finite,
+            )
+        except ProviderProtocolError:
+            raise
         except (json.JSONDecodeError, TypeError, RecursionError) as exc:
             raise ProviderProtocolError("tool arguments are malformed or truncated") from exc
         if not isinstance(arguments, dict):
