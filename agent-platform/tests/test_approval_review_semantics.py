@@ -43,13 +43,18 @@ def test_rejects_invalid_or_excessive_lifetime(created: float, expires: float) -
     [
         ("summary", "Bearer abc.def"),
         ("summary", "api_key=secret-value"),
-        ("destination", "workspace:path\nforged"),
+        ("destination", "workspace:path\\nforged"),
         ("destination", "password: hunter2"),
-        ("summary", "ghp_abcdefghijklmnopqrstuvwxyz123456"),
-        ("summary", "github_pat_abcdefghijklmnopqrstuvwxyz123456"),
-        ("destination", "glpat-abcdefghijklmnopqrstuvwxyz123456"),
-        ("summary", "AKIA1234567890ABCDEF"),
+        ("summary", "ghp_" + "a" * 32),
+        ("summary", "github_pat_" + "a" * 32),
+        ("destination", "glpat-" + "a" * 32),
+        ("summary", "AKIA" + "A" * 16),
         ("destination", "-----BEGIN PRIVATE KEY-----"),
+        ("summary", "xoxb-" + "A" * 20),
+        ("destination", "npm_" + "a" * 36),
+        ("summary", "AIza" + "A" * 35),
+        ("destination", "sk_live_" + "a" * 24),
+        ("summary", "rk_test_" + "a" * 24),
     ],
 )
 def test_rejects_secret_like_or_control_character_display_text(field: str, value: str) -> None:
