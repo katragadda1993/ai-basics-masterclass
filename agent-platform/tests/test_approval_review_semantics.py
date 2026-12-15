@@ -43,7 +43,7 @@ def test_rejects_invalid_or_excessive_lifetime(created: float, expires: float) -
     [
         ("summary", "Bearer abc.def"),
         ("summary", "api_key=secret-value"),
-        ("destination", "workspace:path\\nforged"),
+        ("destination", "workspace:path" + chr(10) + "forged"),
         ("destination", "password: hunter2"),
         ("summary", "ghp_" + "a" * 32),
         ("summary", "github_pat_" + "a" * 32),
