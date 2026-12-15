@@ -1,3 +1,16 @@
+## Quality-gate record — 2026-12-16 (current MCP specification adoption review)
+
+- Re-inspected the product README, MCP host, approval ledger, host tests, durable approval-store tests, declarative registry tests and benchmark plan. Existing host behavior revalidates schema and catalog generation after approval consumption; durable tickets use wall-clock expiry while the in-memory development ledger uses monotonic time. The application still exposes no browser-facing tool invocation route.
+- Reviewed the official MCP `2026-07-28` specification, changelog, versioning guidance and release announcement. The current revision is stateless at the protocol layer, moves protocol version/client capability declarations into request metadata, removes the old initialize/session assumptions for the modern era, and formalizes list caching and extensions.
+- Added `docs/MCP_2026_SPEC_ADOPTION.md` and linked it from the product README. It defines the 2026-07-28 and 2025-11-25 compatibility targets, SDK boundary, cache invalidation, deprecation handling, failure/recovery behavior and explicit verification gates. No claim of current-protocol runtime conformance is made.
+- Alternatives: newest-only pinning (rejected because legacy servers remain deployed); hand-rolled negotiation/transports (rejected due protocol/security drift); official SDK negotiation plus independent local policy (retained).
+- Repository writes verified: documentation commit `c2a70a48afb7e689770b80a1757b60bb9978b25b`; README commit `ab0247ce9b7fd439e3395511b16491b70187f60a`.
+- Quality gates: remote source/doc inspection and GitHub write confirmation only. Pytest, Ruff, mypy, package install, protocol conformance, dependency/security scans, benchmark runner and app smoke tests were **NOT RUN**; no local checkout or Python runtime is available through this repository connector. No test pass claimed.
+- Benchmark impact: none measured. This is a compatibility specification update, not a model/task performance result.
+- Remaining risks: exact SDK version/lockfile and modern Streamable HTTP runtime behavior have not been verified; the two-server GitHub + mock MCP acceptance suite is incomplete; authenticated approval inbox, OAuth, task worker, coding sandbox, VS Code extension and runnable benchmark remain incomplete. No GitHub MCP server or credentials are configured.
+- Next milestone: add a deterministic local SDK protocol contract suite for modern stateless HTTP and legacy handshake peers, run it from a clean checkout, then continue authenticated approval inbox remediation. Keep consequential invocation disabled until identity, CSRF and durable redacted approval records are verified.
+- No hosted CI added/enabled. Curriculum and `workflow-platform/` prototype untouched. No release or production-readiness claim.
+
 ## Quality-gate record — 2026-12-15 (approval display secret-pattern coverage)
 
 - Re-inspected the approval-review validator, schema, tests, ledger and ADR-0005.
