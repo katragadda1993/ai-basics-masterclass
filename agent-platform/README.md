@@ -96,6 +96,7 @@ No hosted CI checks are configured or enabled. A GitHub write is not evidence th
 | Loopback-only model boundary | Implemented; independent review pending |
 | MCP local grants, schema validation, deterministic catalog and invocation gate | Implemented as transport-independent primitives |
 | MCP opaque one-time approval tickets | Implemented; in-memory default or injected SQLite durable ledger |
+| Redacted approval review semantic validation | Implemented; focused tests committed, execution pending |
 | MCP stdio/Streamable HTTP SDK adapter | Implemented; runtime verification pending |
 | FastAPI-owned MCP manager and loopback lifecycle API | Implemented; API tests committed but not executed |
 | Provider tool-call normalization and ID association contract | Implemented; tests committed, execution pending |\n| Bounded diagnostic trace schema and inline-secret redaction | Implemented; regression tests committed, execution pending |\n| Bounded Chat-Completions-style streaming delta assembler | Implemented; focused tests committed, execution pending |\n| Persistent approvals, audit UI, progress/cancel/reconnect/pagination | Planned |
