@@ -46,3 +46,6 @@ select = ["E", "F", "I", "B", "UP"]
 python_version = "3.11"
 strict = true
 mypy_path = "src"
+
+[tool.setuptools.package-data]
+"agent_platform.schemas" = ["*.json"]
