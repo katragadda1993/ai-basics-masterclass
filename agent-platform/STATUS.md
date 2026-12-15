@@ -1027,3 +1027,18 @@ Run the full focused provider/MCP test suites in a real checkout, then wire a us
 - Next milestone: implement and negatively test terminal-bootstrap operator sessions and CSRF/Origin enforcement before exposing any approval decision route. Then run provider/MCP acceptance suites in a clean local checkout.
 
 - Follow-up source review corrected regex escaping for AWS and Slack token boundaries; final source commit: `ebb185490d031eaaf25ca87a32ab06762dadebb0`. The GitHub read-back confirms the patterns are active. Automated tests remain unexecuted.
+
+
+## Quality-gate record — 2026-12-15 (diagnostic inline-secret redaction regression)
+
+- Re-inspected the provider-neutral capability contract and diagnostic serializer. The redaction module defined format-specific credential patterns and a PEM private-key matcher, but its string serializer only applied bearer and key/value patterns; inline token patterns and PEM matching were not actually invoked. This contradicted the previous status claim and left a real diagnostic data-leak path.
+- Fixed the serializer to redact PEM blocks first, then bearer/key-value credentials, then common inline GitHub/GitLab/AWS/Slack/API-token formats. The same bounded recursive traversal applies these protections inside nested lists and generic message fields.
+- Added regression coverage for a multiline PEM block and an inline GitHub credential nested in an event list. Existing parameterized tests cover the other supported formats and the short-identifier false-positive boundary.
+- Commits: `6ecc4738c4907b51775a929f7d6ca2c72efc6ca0` (implementation), `7653202bf69062827793561b33bf154a15f002f4` (regression tests).
+- Verification: GitHub accepted both file updates and read-back is still required. This run has no checked-out repository/runtime; pytest, Ruff, mypy, secret/dependency scans and application smoke tests were NOT run. No automated pass is claimed.
+- Alternatives: (1) remove generic error strings entirely (over-redacts useful diagnostics); (2) rely only on sensitive field names (misses credentials embedded in provider messages); (3) apply bounded format-specific patterns to all serialized strings (selected). The selected approach preserves most diagnostic context while reducing known credential leakage.
+- Adversarial/failure review: nested untrusted tool/provider errors are covered by the shared traversal budget; malformed non-string metadata remains represented safely. Unknown credential formats, encoded/split tokens and secrets embedded in binary payloads remain out of scope; producers must not attach raw headers, prompts, environment dumps or full tool payloads.
+- Benchmark impact: no task-success, token-cost or latency result measured. This closes a privacy regression in diagnostic output only.
+- Remaining risks: provider runtime contract tests and quality gate remain unexecuted; authenticated MCP operator approval inbox, two-server acceptance execution, repository sandbox and VS Code extension remain incomplete. No GitHub MCP server or credentials are configured.
+- Next milestone: run focused provider/diagnostic tests and full quality gate in a clean local checkout; continue authenticated operator-session and approval-boundary work without exposing decision routes prematurely.
+- No hosted CI changes; curriculum and `workflow-platform/` prototype remain untouched; no production-readiness claim.
