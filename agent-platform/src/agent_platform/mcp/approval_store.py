@@ -83,7 +83,9 @@ class SQLiteApprovalStore:
         with closing(self._connect()) as connection:
             connection.execute("BEGIN IMMEDIATE")
             connection.execute("DELETE FROM mcp_approvals WHERE expires_at <= ?", (time.time(),))
-            count = connection.execute("SELECT COUNT(*) FROM mcp_approvals").fetchone()[0]
+            count = connection.execute(
+                "SELECT COUNT(*) FROM mcp_approvals WHERE status='pending'"
+            ).fetchone()[0]
             if count >= limit:
                 connection.rollback()
                 return False
