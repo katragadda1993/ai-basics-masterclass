@@ -6,18 +6,17 @@ raw arguments, credentials, headers, prompts, or tool output.
 """
 from __future__ import annotations
 
+import json
 import math
 import re
-from importlib.resources import files
+from pathlib import Path
 from typing import Any, Mapping
 
 from jsonschema import Draft202012Validator
 
-_SCHEMA = files("agent_platform").joinpath(
-    "schemas/approval-review-v1.schema.json"
-)
-_VALIDATOR = Draft202012Validator(_SCHEMA.read_text(encoding="utf-8") and
-                                  __import__("json").loads(_SCHEMA.read_text(encoding="utf-8")))
+_SCHEMA_PATH = Path(__file__).resolve().parents[3] / "schemas" / "approval-review-v1.schema.json"
+_SCHEMA = json.loads(_SCHEMA_PATH.read_text(encoding="utf-8"))
+_VALIDATOR = Draft202012Validator(_SCHEMA)
 _MAX_LIFETIME_SECONDS = 15 * 60
 _CONTROL = re.compile(r"[\x00-\x1f\x7f]")
 _SECRET = re.compile(
@@ -33,8 +32,6 @@ class ApprovalReviewValidationError(ValueError):
 def validate_approval_review(record: Mapping[str, Any]) -> dict[str, Any]:
     """Return a detached JSON-safe record or reject it before persistence."""
     try:
-        import json
-
         detached = json.loads(json.dumps(record, allow_nan=False))
     except (TypeError, ValueError) as exc:
         raise ApprovalReviewValidationError("record must contain finite JSON values") from exc
@@ -49,7 +46,9 @@ def validate_approval_review(record: Mapping[str, Any]) -> dict[str, Any]:
         raise ApprovalReviewValidationError("timestamps must be finite")
     lifetime = expires - created
     if lifetime <= 0 or lifetime > _MAX_LIFETIME_SECONDS:
-        raise ApprovalReviewValidationError("approval lifetime must be positive and at most 15 minutes")
+        raise ApprovalReviewValidationError(
+            "approval lifetime must be positive and at most 15 minutes"
+        )
 
     for field in ("summary", "destination"):
         value = detached[field]
