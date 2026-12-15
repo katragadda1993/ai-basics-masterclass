@@ -101,3 +101,15 @@ def test_diagnostic_redactor_masks_common_inline_credential_formats(secret: str)
 
 def test_diagnostic_redactor_keeps_short_non_secret_identifiers() -> None:
     assert redact({"message": "status=sk-short"}) == {"message": "status=sk-short"}
+
+def test_diagnostic_redactor_masks_multiline_pem_in_generic_message() -> None:
+    pem = "-----BEGIN PRIVATE KEY-----\nprivate-material\n-----END PRIVATE KEY-----"
+    rendered = repr(redact({"message": f"failed to parse {pem}"}))
+    assert "private-material" not in rendered
+    assert "[REDACTED_PRIVATE_KEY]" in rendered
+
+
+def test_diagnostic_redactor_masks_inline_credentials_in_nested_lists() -> None:
+    rendered = redact({"events": [{"message": "request failed ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ123456"}]})
+    assert "ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ123456" not in repr(rendered)
+    assert "[REDACTED_CREDENTIAL]" in repr(rendered)
