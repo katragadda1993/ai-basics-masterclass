@@ -1025,3 +1025,5 @@ Run the full focused provider/MCP test suites in a real checkout, then wire a us
 - Remaining risks: authenticated local operator bootstrap/session and CSRF-protected approval inbox remain the next MCP security gate; browser decision/invocation routes stay disabled. Provider runtime protocol contracts, two-server MCP acceptance execution, benchmark runner/fixtures/baselines, coding sandbox and VS Code extension remain incomplete. No GitHub MCP server credentials are configured.
 - No hosted CI changes; curriculum and `workflow-platform/` prototype untouched; no production-readiness claim.
 - Next milestone: implement and negatively test terminal-bootstrap operator sessions and CSRF/Origin enforcement before exposing any approval decision route. Then run provider/MCP acceptance suites in a clean local checkout.
+
+- Follow-up source review corrected regex escaping for AWS and Slack token boundaries; final source commit: `ebb185490d031eaaf25ca87a32ab06762dadebb0`. The GitHub read-back confirms the patterns are active. Automated tests remain unexecuted.
