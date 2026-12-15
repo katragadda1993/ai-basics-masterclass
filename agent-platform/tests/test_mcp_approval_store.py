@@ -75,6 +75,18 @@ async def test_two_hosts_cannot_consume_same_ticket(tmp_path: Any) -> None:
     assert sum(result.decision is Decision.ALLOW for result in results) == 1
 
 
+def test_terminal_approvals_do_not_consume_pending_queue_capacity(tmp_path: Any) -> None:
+    store = SQLiteApprovalStore(str(tmp_path / "approvals.sqlite3"))
+    assert store.issue("approved-ticket", "digest-a", 9999999999, limit=1)
+    assert store.approve("approved-ticket", 100.0)
+
+    # A terminal ticket remains in the ledger until expiry, but is no longer
+    # pending and must not prevent a new request from entering the queue.
+    assert store.issue("next-ticket", "digest-b", 9999999999, limit=1)
+    assert store.reject("next-ticket", 100.0)
+    assert not store.issue("third-ticket", "digest-c", 9999999999, limit=1)
+
+
 def test_store_persists_only_ticket_hash(tmp_path: Any) -> None:
     path = str(tmp_path / "approvals.sqlite3")
     store = SQLiteApprovalStore(path)
