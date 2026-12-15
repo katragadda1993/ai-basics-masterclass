@@ -78,3 +78,12 @@ def test_tool_result_duplicate_ids_rejected() -> None:
 def test_oversized_tool_call_id_rejected() -> None:
     with pytest.raises(ProviderProtocolError, match="oversized"):
         normalize_chat_completion(response([call("x" * 257)]))
+
+
+@pytest.mark.parametrize(
+    "arguments",
+    ['{"path":"safe","path":"../../outside"}', '{"value":NaN}', '{"value":Infinity}', '{"value":-Infinity}'],
+)
+def test_ambiguous_or_nonstandard_json_arguments_are_rejected(arguments: str) -> None:
+    with pytest.raises(ProviderProtocolError):
+        normalize_chat_completion(response([call("a", arguments=arguments)]))
