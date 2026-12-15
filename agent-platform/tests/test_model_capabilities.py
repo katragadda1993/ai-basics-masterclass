@@ -51,3 +51,17 @@ def test_invalid_context_metadata_is_not_coerced_to_a_limit(context_length: obje
 def test_malformed_model_info_fails_closed() -> None:
     with pytest.raises(ValueError, match="model_info"):
         ollama_profile("example:latest", {"capabilities": [], "model_info": []})
+
+
+def test_conflicting_context_metadata_is_not_overstated() -> None:
+    profile = ollama_profile(
+        "example:latest",
+        {
+            "capabilities": ["completion"],
+            "model_info": {
+                "example.text.context_length": 32768,
+                "example.vision.context_length": 8192,
+            },
+        },
+    )
+    assert profile.context_length is None
