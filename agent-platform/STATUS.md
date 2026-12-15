@@ -1042,3 +1042,16 @@ Run the full focused provider/MCP test suites in a real checkout, then wire a us
 - Remaining risks: provider runtime contract tests and quality gate remain unexecuted; authenticated MCP operator approval inbox, two-server acceptance execution, repository sandbox and VS Code extension remain incomplete. No GitHub MCP server or credentials are configured.
 - Next milestone: run focused provider/diagnostic tests and full quality gate in a clean local checkout; continue authenticated operator-session and approval-boundary work without exposing decision routes prematurely.
 - No hosted CI changes; curriculum and `workflow-platform/` prototype remain untouched; no production-readiness claim.
+
+
+## Quality-gate record — 2026-12-15 (MCP 2026 Streamable HTTP compatibility)
+
+- Re-inspected the existing SDK compatibility decision and current official MCP transport specification. The 2026-07-28 revision removes protocol-level sessions and standalone GET streaming, requires per-request metadata headers, and defines request-scoped SSE cancellation.
+- Updated `docs/MCP_PROTOCOL_COMPATIBILITY.md` with modern/legacy behavioral differences and eight explicit transport contract cases, including malformed SSE, metadata mismatch, modern 400 handling, cancellation and stale-catalog invalidation.
+- Compared three strategies: pin only the latest protocol (breaks older servers); hand-roll transport negotiation (duplicates security-sensitive logic); use the official SDK's negotiation with explicit compatibility fixtures and fail-closed host policy (selected).
+- Documentation commit: `bc1f5d61fa81b06a47739132c726540a15f9c83d`; read-back confirmed the new section.
+- Verification: repository source/doc inspection and GitHub write/read confirmation only. No Python runtime, pytest, Ruff, mypy, protocol fixture, security scan, package install or app smoke test ran. No automated pass is claimed.
+- Benchmark impact: none measured. This is an interoperability test-plan improvement, not a model or agent quality result.
+- Remaining risks: SDK transport behavior still needs modern and legacy HTTP fixtures; the current mock is stdio only. No GitHub MCP server or credentials are configured. Authenticated approval inbox, coding sandbox, provider runtime contract execution, benchmark runner and VS Code extension remain incomplete.
+- No hosted CI changes; curriculum and `workflow-platform/` prototype untouched; no production-readiness claim.
+- Next milestone: add a credential-free Streamable HTTP fixture implementing modern stateless JSON and SSE responses plus a legacy handshake fixture; execute transport, provider contract and existing MCP security suites in a clean local checkout.
