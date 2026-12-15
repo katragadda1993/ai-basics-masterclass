@@ -313,3 +313,15 @@ A review found over-escaped regular expressions in the trace redactor. Bearer-to
 ## Provider diagnostics contract
 
 The versioned trace schema and model-capability evidence policy are documented in [docs/provider-capability-contract.md](docs/provider-capability-contract.md) and [schemas/diagnostic-trace-v1.schema.json](schemas/diagnostic-trace-v1.schema.json). These define the intended sanitized telemetry contract; runtime trace emission and provider contract tests remain pending.
+
+
+## Reproducible evaluation assets (2026-12-15)
+
+The first versioned benchmark specifications are now stored under `evals/`:
+
+- `evals/datasets/general-coding-10.json`: ten domain-neutral repository tasks.
+- `evals/datasets/linux-kernel-driver-10.json`: ten kernel/driver task definitions pinned to Linux stable v6.12.122, commit `d55bde4653692400e0cbb40c5400b295da34bf82` (2026-12-14).
+- `evals/schemas/diagnostic-trace.schema.json`: bounded, sanitized trace contract with failure taxonomy.
+- `evals/README.md`: scoring, repeatability rules, orchestration alternatives and adversarial/recovery test plan.
+
+These are task specifications and schemas, **not executed benchmark results**. Runnable fixtures, gold patches, trace emission/persistence and provider contract test execution remain open. The benchmark deliberately separates model-only comparisons from harness comparisons and does not claim Cursor parity or model superiority.
