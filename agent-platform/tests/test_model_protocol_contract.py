@@ -87,3 +87,14 @@ def test_oversized_tool_call_id_rejected() -> None:
 def test_ambiguous_or_nonstandard_json_arguments_are_rejected(arguments: str) -> None:
     with pytest.raises(ProviderProtocolError):
         normalize_chat_completion(response([call("a", arguments=arguments)]))
+
+
+@pytest.mark.parametrize("name", ["bad\nname", "bad\rname", "bad\x00name", "x" * 257])
+def test_control_or_oversized_tool_names_are_rejected(name: str) -> None:
+    with pytest.raises(ProviderProtocolError, match="name/arguments"):
+        normalize_chat_completion(response([call("a", name=name)]))
+
+
+def test_tool_name_with_del_is_rejected() -> None:
+    with pytest.raises(ProviderProtocolError, match="name/arguments"):
+        normalize_chat_completion(response([call("a", name="lookup\x7f")]))
