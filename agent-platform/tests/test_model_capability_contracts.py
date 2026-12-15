@@ -79,3 +79,25 @@ def test_diagnostic_metrics_reject_bool_negative_and_fractional_values(metric: o
 def test_redactor_does_not_emit_non_finite_numbers() -> None:
     result = redact({"latency": float("inf")})
     assert result == {"latency": "[NON_FINITE_NUMBER]"}
+
+
+@pytest.mark.parametrize(
+    "secret",
+    [
+        "ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ123456",
+        "github_pat_ABCDEFGHIJKLMNOPQRSTUVWXYZ123456",
+        "glpat-ABCDEFGHIJKLMNOPQRSTUVWXYZ123456",
+        "AKIA1234567890ABCDEF",
+        "xoxb-12345678901234567890-abcdef",
+        "sk-ABCDEFGHIJKLMNOPQRSTUVWXYZ123456",
+        "-----BEGIN PRIVATE KEY-----\\nMIIEvQIBADANBgkqhkiG9w0BAQEFAASC\\n-----END PRIVATE KEY-----",
+    ],
+)
+def test_diagnostic_redactor_masks_common_inline_credential_formats(secret: str) -> None:
+    rendered = repr(redact({"message": f"provider error: {secret}"}))
+    assert secret not in rendered
+    assert "[REDACTED" in rendered
+
+
+def test_diagnostic_redactor_keeps_short_non_secret_identifiers() -> None:
+    assert redact({"message": "status=sk-short"}) == {"message": "status=sk-short"}
