@@ -53,3 +53,50 @@ References (reviewed 2026-12-15):
 Run the mock stdio server without external credentials for discovery, schema validation, malformed results, deadlines, cancellation and reconnect. Run the same host policy tests against a second mock server that advertises GitHub-shaped read/write tools. Test real GitHub MCP only after the operator configures the official server and credentials.
 
 A successful SDK connection is not proof of safe authorization. Do not expose a tool-invocation route until grant ownership and approval decisions are tied to an authenticated local operator session with CSRF protection and an auditable identity.
+
+
+## 2026-07-28 Streamable HTTP interoperability checkpoint
+
+The current specification revision changes more than a version string. Implementations
+must not assume that a Streamable HTTP server has the 2025-era session lifecycle:
+
+- Each JSON-RPC request/notification is sent as its own POST to one MCP endpoint.
+- Responses may be one JSON object or a request-scoped SSE stream; the client must
+  accept both and associate progress notifications with the originating request.
+- Requests carry `MCP-Protocol-Version` and `Mcp-Method`; `Mcp-Name` is required
+  for methods such as `tools/call`, `resources/read` and `prompts/get`.
+- The 2026-07-28 revision removes the standalone GET stream endpoint and
+  protocol-level `Mcp-Session-Id` sessions. Do not send session IDs or rely on
+  `Last-Event-ID` resumption to this revision.
+- Cancellation of a request-scoped SSE response is signaled by closing that
+  response stream. The 2026 revision does not expect a separate
+  `notifications/cancelled` POST for Streamable HTTP.
+- For older Streamable HTTP servers (2025-03-26 through 2025-11-25), preserve
+  compatibility only through the SDK's version-aware transport behavior; do not
+  hand-roll a blind retry from a modern 400 response. Inspect protocol errors before
+  deciding whether legacy fallback is appropriate.
+
+Security requirements remain: validate Origin on servers, bind local servers to
+loopback, authenticate remote endpoints, and enforce an exact host allowlist on the
+client. A hostname allowlist alone does not prevent DNS rebinding; production remote
+egress requires an IP-aware egress control or trusted proxy.
+
+### Required transport contract cases before marking verified
+
+1. Modern stateless POST with a JSON response.
+2. Modern POST with request-scoped SSE progress and final response.
+3. Required metadata headers and mismatch rejection.
+4. Modern 400 protocol errors must not trigger legacy fallback.
+5. Legacy handshake/session server remains discoverable through the supported SDK.
+6. Cancellation closes the request stream and releases client resources.
+7. Disconnect during SSE leaves no reusable stale catalog or approval.
+8. Server that returns malformed JSON/SSE fails closed with a bounded error.
+
+These cases are acceptance requirements, not test results. The repository currently
+documents SDK negotiation but does not yet record a passing end-to-end run against
+both modern and legacy HTTP fixtures.
+
+Official specification references (reviewed 2026-12-15):
+- https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/docs/specification/2026-07-28/basic/transports/streamable-http.mdx
+- https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/docs/specification/2026-07-28/changelog.mdx
+- https://blog.modelcontextprotocol.io/posts/2026-07-28/
