@@ -97,7 +97,10 @@ def ollama_profile(model_id: str, payload: object) -> ModelCapabilities:
         provider="ollama",
         model_id=model_id,
         protocol="ollama-native",
-        context_length=max(ctx_values) if ctx_values else None,
+        # Multiple architecture namespaces can report different limits. Choosing
+        # max() would overstate the safe budget and risk context truncation; only
+        # publish a limit when all reported values agree.
+        context_length=ctx_values[0] if ctx_values and len(set(ctx_values)) == 1 else None,
         output_limit=None,
         chat_completions=unsupported("Native Ollama API; OpenAI Chat Completions not probed"),
         responses_api=unsupported("Responses API not exposed by this native adapter"),
