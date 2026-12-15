@@ -91,7 +91,13 @@ def normalize_chat_completion(payload: object) -> NormalizedAssistantTurn:
         if not isinstance(function, dict):
             raise ProviderProtocolError("tool call function is missing")
         name, encoded = function.get("name"), function.get("arguments")
-        if not isinstance(name, str) or not name or not isinstance(encoded, str):
+        if (
+            not isinstance(name, str)
+            or not name
+            or len(name) > 256
+            or any(ord(character) < 32 or ord(character) == 127 for character in name)
+            or not isinstance(encoded, str)
+        ):
             raise ProviderProtocolError("tool call name/arguments are malformed")
         if len(encoded.encode("utf-8")) > _MAX_ARGUMENT_BYTES:
             raise ProviderProtocolError("tool arguments exceed the byte limit")
