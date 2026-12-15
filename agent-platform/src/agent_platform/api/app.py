@@ -136,7 +136,10 @@ async def inspect_model_capabilities(model_id: str) -> dict[str, object]:
         if model_id not in installed:
             raise HTTPException(status_code=404, detail="Model is not installed in local Ollama.")
         payload = await provider.show_model(model_id)
-        return ollama_profile(model_id, payload).to_dict()
+        profile = ollama_profile(model_id, payload)
+        result = profile.to_dict()
+        result["profile_hash"] = profile.profile_hash
+        return result
     except ProviderError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     except ValueError as exc:
