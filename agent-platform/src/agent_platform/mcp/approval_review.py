@@ -18,13 +18,19 @@ _SCHEMA_TEXT = files("agent_platform.schemas").joinpath("approval-review-v1.sche
 _SCHEMA = json.loads(_SCHEMA_TEXT)
 _VALIDATOR = Draft202012Validator(_SCHEMA)
 _MAX_LIFETIME_SECONDS = 15 * 60
-_CONTROL = re.compile(r"[\x00-\x1f\x7f]")
+_CONTROL = re.compile(r"[\\x00-\\x1f\\x7f]")
+# This is a conservative display-field denylist, not a general-purpose secret
+# scanner. Raw arguments and headers must never enter approval-review records.
 _SECRET = re.compile(
-    r"(?i)(?:bearer\s+\S+|(?:api[_-]?key|access[_-]?token|password|secret)"
-    r"\s*[:=]\s*\S+)"
+    r"(?i)(?:bearer\\s+\\S+|(?:api[_-]?key|access[_-]?token|password|secret)"
+    r"\\s*[:=]\\s*\\S+)"
     r"|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}"
     r"|glpat-[A-Za-z0-9_-]{20,}|AKIA[0-9A-Z]{16}"
-    r"|sk-[A-Za-z0-9_-]{20,}|-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----"
+    r"|sk-[A-Za-z0-9_-]{20,}|sk_(?:live|test)_[A-Za-z0-9]{16,}"
+    r"|rk_(?:live|test)_[A-Za-z0-9]{16,}"
+    r"|xox[baprs]-[A-Za-z0-9-]{10,}|npm_[A-Za-z0-9]{20,}"
+    r"|AIza[0-9A-Za-z_-]{30,}"
+    r"|-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----"
 )
 
 
