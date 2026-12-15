@@ -2,6 +2,10 @@
 
 **Status:** schema contract added; runtime integration and tests are pending. This document intentionally does not imply that metadata inspection proves runtime compatibility.
 
+## Deterministic profile identity
+
+Each typed capability record exposes a SHA-256 `profile_hash` over canonical, sorted JSON of the credential-free profile. The fingerprint is stable across mapping-key order and changes when any capability evidence or limit changes. Use it as one input to provider-profile cache invalidation; it is not an endpoint identity, a proof of runtime support, or a substitute for recording adapter/model versions. Timestamps and credentials are deliberately excluded.
+
 ## Capability evidence levels
 
 A provider profile must distinguish three evidence levels:
