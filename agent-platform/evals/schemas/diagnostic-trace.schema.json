@@ -1,0 +1,31 @@
+{
+  "$schema":"https://json-schema.org/draft/2020-12/schema",
+  "$id":"https://local.invalid/agent-platform/diagnostic-trace.schema.json",
+  "title":"Sanitized agent diagnostic trace",
+  "type":"object",
+  "additionalProperties":false,
+  "required":["schema_version","trace_id","task_id","stage","event","timestamp","failure_class","outcome"],
+  "properties":{
+    "schema_version":{"const":"1.0.0"},
+    "trace_id":{"type":"string","minLength":1,"maxLength":128},
+    "task_id":{"type":"string","minLength":1,"maxLength":128},
+    "stage":{"enum":["plan","retrieve","analyze","implement","review","validate","approval","tool"]},
+    "event":{"type":"string","minLength":1,"maxLength":128},
+    "timestamp":{"type":"string","format":"date-time"},
+    "provider_id":{"type":["string","null"],"maxLength":128},
+    "model_id":{"type":["string","null"],"maxLength":256},
+    "agent_harness":{"type":["string","null"],"maxLength":128},
+    "prompt_version":{"type":["string","null"],"maxLength":64},
+    "failure_class":{"enum":["none","model_reasoning","provider_protocol","context_truncation","retrieval","tool_schema","orchestration_state","unsafe_execution","validation","unknown"]},
+    "outcome":{"enum":["success","failure","cancelled","timeout","denied","partial"]},
+    "latency_ms":{"type":["integer","null"],"minimum":0},
+    "input_tokens":{"type":["integer","null"],"minimum":0},
+    "output_tokens":{"type":["integer","null"],"minimum":0},
+    "cache_read_tokens":{"type":["integer","null"],"minimum":0},
+    "tool_call_count":{"type":["integer","null"],"minimum":0},
+    "human_interventions":{"type":["integer","null"],"minimum":0},
+    "evidence_refs":{"type":"array","items":{"type":"string","maxLength":256},"maxItems":64},
+    "error_code":{"type":["string","null"],"maxLength":128},
+    "sanitization":{"const":"secrets-and-raw-prompt-content-excluded"}
+  }
+}
