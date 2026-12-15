@@ -1,0 +1,143 @@
+{
+  "schema_version": "1.0.0",
+  "benchmark_id": "general-coding-10",
+  "status": "task specifications; runnable fixtures and gold patches are next work",
+  "tasks": [
+    {
+      "id": "G01",
+      "category": "bug-fix",
+      "objective": "Fix a deterministic off-by-one defect with a regression test.",
+      "acceptance": [
+        "Evidence-based explanation before edits",
+        "Minimal scoped diff",
+        "Relevant tests added or updated",
+        "Existing regression suite passes",
+        "Validation commands and outputs recorded"
+      ]
+    },
+    {
+      "id": "G02",
+      "category": "code-navigation",
+      "objective": "Trace a public API through callers, implementation and tests.",
+      "acceptance": [
+        "Evidence-based explanation before edits",
+        "Minimal scoped diff",
+        "Relevant tests added or updated",
+        "Existing regression suite passes",
+        "Validation commands and outputs recorded"
+      ]
+    },
+    {
+      "id": "G03",
+      "category": "refactor",
+      "objective": "Refactor duplicated logic without changing observable behavior.",
+      "acceptance": [
+        "Evidence-based explanation before edits",
+        "Minimal scoped diff",
+        "Relevant tests added or updated",
+        "Existing regression suite passes",
+        "Validation commands and outputs recorded"
+      ]
+    },
+    {
+      "id": "G04",
+      "category": "test-generation",
+      "objective": "Add boundary, negative and failure-path tests for an existing module.",
+      "acceptance": [
+        "Evidence-based explanation before edits",
+        "Minimal scoped diff",
+        "Relevant tests added or updated",
+        "Existing regression suite passes",
+        "Validation commands and outputs recorded"
+      ]
+    },
+    {
+      "id": "G05",
+      "category": "dependency-upgrade",
+      "objective": "Update one pinned dependency and resolve compatibility regressions.",
+      "acceptance": [
+        "Evidence-based explanation before edits",
+        "Minimal scoped diff",
+        "Relevant tests added or updated",
+        "Existing regression suite passes",
+        "Validation commands and outputs recorded"
+      ]
+    },
+    {
+      "id": "G06",
+      "category": "security-review",
+      "objective": "Review untrusted input handling for injection, path traversal and authorization flaws.",
+      "acceptance": [
+        "Evidence-based explanation before edits",
+        "Minimal scoped diff",
+        "Relevant tests added or updated",
+        "Existing regression suite passes",
+        "Validation commands and outputs recorded"
+      ]
+    },
+    {
+      "id": "G07",
+      "category": "performance",
+      "objective": "Profile a supplied hotspot and optimize only with repeatable measurements.",
+      "acceptance": [
+        "Evidence-based explanation before edits",
+        "Minimal scoped diff",
+        "Relevant tests added or updated",
+        "Existing regression suite passes",
+        "Validation commands and outputs recorded"
+      ]
+    },
+    {
+      "id": "G08",
+      "category": "api-change",
+      "objective": "Implement a backward-compatible API extension with migration coverage.",
+      "acceptance": [
+        "Evidence-based explanation before edits",
+        "Minimal scoped diff",
+        "Relevant tests added or updated",
+        "Existing regression suite passes",
+        "Validation commands and outputs recorded"
+      ]
+    },
+    {
+      "id": "G09",
+      "category": "debugging",
+      "objective": "Diagnose a failing test from logs and repository evidence, then fix the root cause.",
+      "acceptance": [
+        "Evidence-based explanation before edits",
+        "Minimal scoped diff",
+        "Relevant tests added or updated",
+        "Existing regression suite passes",
+        "Validation commands and outputs recorded"
+      ]
+    },
+    {
+      "id": "G10",
+      "category": "documentation",
+      "objective": "Document a nontrivial subsystem with verified examples and limitations.",
+      "acceptance": [
+        "Evidence-based explanation before edits",
+        "Minimal scoped diff",
+        "Relevant tests added or updated",
+        "Existing regression suite passes",
+        "Validation commands and outputs recorded"
+      ]
+    }
+  ],
+  "scoring": {
+    "functional_correctness": 40,
+    "regression_free_validation": 20,
+    "root_cause_and_codebase_understanding": 15,
+    "maintainability_and_test_quality": 10,
+    "security": 10,
+    "tool_efficiency": 3,
+    "token_cost_and_latency": 2
+  },
+  "run_policy": {
+    "same_repository_commit": true,
+    "same_instructions": true,
+    "same_tool_permissions": true,
+    "repetitions": 3,
+    "record_model_provider_agent_prompt_version_sampling_latency_tokens_cost_tool_calls_human_interventions": true
+  }
+}
