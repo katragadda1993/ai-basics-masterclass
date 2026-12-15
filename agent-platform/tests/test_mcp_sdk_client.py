@@ -337,7 +337,7 @@ async def test_paginated_discovery_uses_one_deadline_across_all_pages() -> None:
         def __init__(self) -> None:
             self.pages = 0
 
-        async def list_tools(self, *, cursor: str | None = None):
+        async def list_tools(self, *, cursor: str | None = None) -> SimpleNamespace:
             self.pages += 1
             await asyncio.sleep(0.65)
             return SimpleNamespace(
