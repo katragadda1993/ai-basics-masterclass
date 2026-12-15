@@ -995,3 +995,18 @@ Run the full focused provider/MCP test suites in a real checkout, then wire a us
 - Benchmark impact: none measured. This fixes queue availability under normal approval churn; no model task-success or token-efficiency gain is claimed.
 - Remaining risks: no authenticated inbox, session/CSRF boundary, durable human-readable redacted review records or dispatch-time human decision API. Runtime concurrency tests and the full local quality gate remain outstanding. No GitHub MCP server credentials are configured.
 - Next: implement review metadata and authenticated operator session as one cohesive security boundary; do not expose approve/reject or invocation HTTP routes before its negative tests pass. No hosted CI or curriculum/prototype changes.
+
+
+## Quality-gate record — 2026-12-15 (local operator session security contract)
+
+- Re-inspected the current FastAPI composition, MCP host, SQLite approval ledger, MCP policy/host tests, and accepted ADR-0005. The host already has exact-argument/catalog-bound one-time tickets and durable ticket consumption, but the web app has no authenticated operator identity or safe, durable display record. Exposing approval routes now would create a local confused-deputy path.
+- Added `docs/adr/0006-local-operator-bootstrap.md` defining the implementation contract for explicit terminal bootstrap, Argon2id password storage, opaque server-side sessions, HttpOnly/SameSite cookies, CSRF, exact Origin/Host checks, session rotation/revocation, auth/grant separation and fail-closed behavior. It intentionally does not enable an inbox or decision route.
+- Compared four approaches: loopback-only (rejected), static shared key (rejected as primary flow), terminal bootstrap plus server-side session (selected), external identity provider (deferred for local-first deployment).
+- Failure cases specified: bootstrap replay/races, CSRF and hostile Host/Origin, session fixation/theft/revocation, concurrent approvals, restart, database failure, secret leakage and malicious MCP metadata. Ten concrete acceptance tests are now specified before enabling the inbox.
+- Commit: `f75aeae938abc21a330dd642e51e34d9d57724e8` (ADR-0006).
+- Verification: fetched the new ADR back from GitHub and confirmed its content. **No local checkout/runtime is available in this run; no code was changed, and pytest, Ruff, mypy, security/dependency scans, smoke tests or benchmark runs were not executed. No automated pass is claimed.** No feature is marked implemented by this documentation change.
+- Alternatives/trade-off: external IdP would be stronger for multi-user network deployments but introduces outbound identity dependencies; the selected terminal bootstrap fits a single local operator and still does not make local host compromise safe.
+- Benchmark impact: none measured. This is a prerequisite security boundary, not a coding-agent quality result.
+- Remaining risks: no operator session implementation, durable redacted approval summary, inbox UI or decision routes; no end-to-end two-server MCP acceptance run; provider runtime contracts and fixed benchmark baselines remain unexecuted. No GitHub MCP server credentials are configured.
+- Next milestone: implement and test bootstrap/session primitives (including negative CSRF/Origin/session-replay tests) without exposing approval endpoints; then add durable redacted review records and only later the authenticated inbox. Preserve local-only default and keep all consequential actions disabled until end-to-end gates pass.
+- No hosted CI changes; curriculum and `workflow-platform/` prototype remain untouched; no production-readiness claim.
