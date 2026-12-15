@@ -1,3 +1,16 @@
+## Quality-gate record — 2026-12-15 (approval display secret-pattern coverage)
+
+- Re-inspected the approval-review validator, schema, tests, ledger and ADR-0005.
+- Extended display-field detection for common GitHub token prefixes, GitLab tokens, AWS access-key identifiers, common `sk-` strings and PEM private-key headers. This is defense-in-depth, not a general secret scanner.
+- Added regression cases for those formats. Existing lifetime, finite timestamp and detached-record checks remain unchanged.
+- Commits: `dd9f02286f15234b08593dfd51bedffdb0843ba1` (validator), `5e31605ab2d8d7d9870c295057ef6f2e4140c72d` (tests).
+- Alternatives: model-generated summaries (rejected); generic secret-scanner coupling (rejected); focused display-field patterns plus trusted typed summary construction (selected).
+- Verification: source/test inspection and GitHub commit confirmation only. Pytest, Ruff, mypy, packaging, security scans and runtime smoke tests were not run because no local checkout/runtime is available. No test pass claimed.
+- Benchmark impact: none measured.
+- Remaining risks: arbitrary, encoded and novel secrets evade regex detection. Authenticated operator sessions, CSRF, durable redacted records and dispatch-time digest/catalog revalidation remain gated by ADR-0005. No GitHub MCP server or credentials configured.
+- Next: authenticated local operator session and CSRF-protected approval inbox; execute provider and MCP contract suites when a local runtime is available.
+- No hosted CI changes; curriculum and prototype untouched; no production-readiness claim.
+
 ## Quality-gate record — 2026-12-15 (approval inbox threat-model gate)
 
 - Re-inspected the live API, MCP settings UI, host, SQLite approval ledger, Ollama capability profile/tests and both fixed benchmark specifications. The capability metadata probe and the versioned general/kernel task suites already exist; there is still no executable benchmark runner or measured baseline.
