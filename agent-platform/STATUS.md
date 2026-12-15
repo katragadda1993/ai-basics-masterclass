@@ -1068,3 +1068,17 @@ Run the full focused provider/MCP test suites in a real checkout, then wire a us
 - Remaining risks: SDK transport behavior still needs modern and legacy HTTP fixtures; the current mock is stdio only. No GitHub MCP server or credentials are configured. Authenticated approval inbox, coding sandbox, provider runtime contract execution, benchmark runner and VS Code extension remain incomplete.
 - No hosted CI changes; curriculum and `workflow-platform/` prototype untouched; no production-readiness claim.
 - Next milestone: add a credential-free Streamable HTTP fixture implementing modern stateless JSON and SSE responses plus a legacy handshake fixture; execute transport, provider contract and existing MCP security suites in a clean local checkout.
+
+
+## Quality-gate record — 2026-12-16 (conservative context-limit probe)
+
+- Re-inspected the Ollama capability mapper and its focused tests. The mapper previously selected the maximum when multiple architecture metadata keys reported a context length. For a model with differing text/vision or architecture limits, this could overstate the safe context budget and encourage truncation.
+- Changed the profile to publish a context limit only when all valid reported values agree; conflicting values now remain unknown (null). Added a regression test with conflicting 32,768 and 8,192 values.
+- Commits: implementation 1814b29a40f874056336b560b38354ba83c90a18; regression test 528cd08bd9f179dc9d7e289646cd854731407501.
+- Verification: GitHub accepted both updates. Read-back and local test execution were not available in this run. pytest, Ruff, mypy, security/dependency scans, install and application smoke tests were not run; no automated pass is claimed. No benchmark was run.
+- Alternatives: use the maximum (rejected: unsafe overstatement); use the minimum (rejected: may silently underutilize a known model while concealing inconsistent metadata); return unknown on disagreement (selected: safe and explicit until a provider-specific resolution rule is proven).
+- Failure/recovery: a conflicting probe does not block chat; it withholds the context limit so the caller must use a conservative configured budget. It does not imply any runtime tool-calling or streaming capability.
+- Benchmark impact: none measured. This is a provider-context safety correction, not a task-success or token-efficiency result.
+- Remaining risks: the full provider protocol contract suite and modern/legacy Streamable HTTP fixtures remain unexecuted; authenticated MCP approval inbox, two-server end-to-end acceptance run, coding sandbox and VS Code extension remain incomplete. No GitHub MCP server credentials are configured.
+- No hosted CI changes; curriculum and workflow-platform prototype remain untouched; no production-readiness claim.
+- Next milestone: add and execute credential-free modern/legacy Streamable HTTP SDK fixtures, then run the provider contract and MCP security suites in a clean checkout.
