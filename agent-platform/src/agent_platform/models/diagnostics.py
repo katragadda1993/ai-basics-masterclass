@@ -73,8 +73,14 @@ def _redact(value: Any, depth: int, budget: list[int]) -> Any:
         return result
     if isinstance(value, str):
         text = value[:_MAX_STRING]
+        # Remove PEM material and common inline credentials even when they appear
+        # inside otherwise innocuous provider error strings.
+        text = _PEM_PRIVATE_KEY.sub("[REDACTED_PRIVATE_KEY]", text)
         text = _BEARER.sub("Bearer [REDACTED]", text)
-        return _KEY_VALUE.sub(r"\1\2[REDACTED]", text)
+        text = _KEY_VALUE.sub(r"\1\2[REDACTED]", text)
+        for pattern in _INLINE_SECRETS:
+            text = pattern.sub("[REDACTED_CREDENTIAL]", text)
+        return text
     if isinstance(value, float) and not math.isfinite(value):
         return "[NON_FINITE_NUMBER]"
     if value is None or isinstance(value, (bool, int, float)):
