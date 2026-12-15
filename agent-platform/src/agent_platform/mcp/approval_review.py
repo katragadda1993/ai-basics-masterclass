@@ -1,0 +1,58 @@
+"""Semantic validation for approval-review metadata.
+
+JSON Schema checks shape; this module enforces cross-field invariants before
+records are persisted or shown to an operator. It deliberately accepts no
+raw arguments, credentials, headers, prompts, or tool output.
+"""
+from __future__ import annotations
+
+import math
+import re
+from importlib.resources import files
+from typing import Any, Mapping
+
+from jsonschema import Draft202012Validator
+
+_SCHEMA = files("agent_platform").joinpath(
+    "schemas/approval-review-v1.schema.json"
+)
+_VALIDATOR = Draft202012Validator(_SCHEMA.read_text(encoding="utf-8") and
+                                  __import__("json").loads(_SCHEMA.read_text(encoding="utf-8")))
+_MAX_LIFETIME_SECONDS = 15 * 60
+_CONTROL = re.compile(r"[\x00-\x1f\x7f]")
+_SECRET = re.compile(
+    r"(?i)(?:bearer\s+\S+|(?:api[_-]?key|access[_-]?token|password|secret)"
+    r"\s*[:=]\s*\S+)"
+)
+
+
+class ApprovalReviewValidationError(ValueError):
+    """Raised when an approval review record is unsafe or inconsistent."""
+
+
+def validate_approval_review(record: Mapping[str, Any]) -> dict[str, Any]:
+    """Return a detached JSON-safe record or reject it before persistence."""
+    try:
+        import json
+
+        detached = json.loads(json.dumps(record, allow_nan=False))
+    except (TypeError, ValueError) as exc:
+        raise ApprovalReviewValidationError("record must contain finite JSON values") from exc
+
+    errors = sorted(_VALIDATOR.iter_errors(detached), key=lambda error: list(error.path))
+    if errors:
+        raise ApprovalReviewValidationError("record does not match approval-review v1 schema")
+
+    created = detached["created_at"]
+    expires = detached["expires_at"]
+    if not (math.isfinite(created) and math.isfinite(expires)):
+        raise ApprovalReviewValidationError("timestamps must be finite")
+    lifetime = expires - created
+    if lifetime <= 0 or lifetime > _MAX_LIFETIME_SECONDS:
+        raise ApprovalReviewValidationError("approval lifetime must be positive and at most 15 minutes")
+
+    for field in ("summary", "destination"):
+        value = detached[field]
+        if _CONTROL.search(value) or _SECRET.search(value):
+            raise ApprovalReviewValidationError(f"{field} contains unsafe display text")
+    return detached
