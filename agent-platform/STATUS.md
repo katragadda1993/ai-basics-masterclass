@@ -982,3 +982,16 @@ Run the full focused provider/MCP test suites in a real checkout, then wire a us
 - Benchmark impact: none measured; this hardens the model-to-tool boundary but does not establish task success, provider conformance or token savings. The fixed general and Linux benchmark suites remain specifications without executed baselines.
 - Remaining risks: no complete multi-provider gateway, authenticated MCP approval inbox, live GitHub MCP server, full two-server MCP acceptance run, repository sandbox or VS Code extension. GitHub connector repository access is available, but no GitHub MCP server credentials were configured. No hosted CI was added and no production-readiness claim is made.
 - Next milestone: execute the focused provider protocol/diagnostic tests in a clean local checkout, then continue the trusted MCP approval inbox and exact-scope decision tests.
+
+## Quality-gate record — 2026-12-15 (pending approval capacity accounting)
+
+- Re-inspected the SQLite approval ledger and its existing restart, single-use, expiry and concurrency tests.
+- Fixed queue capacity accounting: terminal `approved` and `rejected` records no longer consume the configured *pending* approval limit. Expired rows are still pruned during issue; terminal records remain until expiry, preserving the current ledger's behavior.
+- Added a regression test proving terminal records do not block new pending requests, while a genuinely pending request still enforces the limit.
+- Commits: `1afa2a55afa3430e84b31ca52010d91506e2af88` (implementation), `f77675ed5baff744536da0de463cff74742ed71d` (initial test), `ccd379dc112c49d513abfd0d72aaeedc11a3ff40` (corrected test assertions).
+- Verification: fetched the committed implementation and test back from GitHub; confirmed the SQL filters `status='pending'` and the regression covers both capacity-full and freed-capacity cases. Pytest, Ruff, mypy, security scans and application smoke tests were not run; this session has no local checkout/runtime. No automated pass is claimed.
+- Alternatives: count every unexpired row (rejected: terminal decisions are not pending); delete terminal rows immediately (deferred: would discard useful ledger evidence); count only pending rows and retain terminal rows until expiry (selected).
+- Failure/recovery: transaction remains `BEGIN IMMEDIATE`, so concurrent issuers serialize around the capacity check and insert. The configured limit now bounds pending work rather than all recently decided work. A separate retention/audit policy is still needed before building the human inbox.
+- Benchmark impact: none measured. This fixes queue availability under normal approval churn; no model task-success or token-efficiency gain is claimed.
+- Remaining risks: no authenticated inbox, session/CSRF boundary, durable human-readable redacted review records or dispatch-time human decision API. Runtime concurrency tests and the full local quality gate remain outstanding. No GitHub MCP server credentials are configured.
+- Next: implement review metadata and authenticated operator session as one cohesive security boundary; do not expose approve/reject or invocation HTTP routes before its negative tests pass. No hosted CI or curriculum/prototype changes.
