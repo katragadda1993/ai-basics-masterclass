@@ -325,3 +325,38 @@ def test_stdio_accepts_multibyte_environment_value_at_byte_limit(tmp_path) -> No
     )
     connection = MCPConnection(config, allowed_commands=frozenset({sys.executable}))
     assert len(connection.config.env["MCP_LABEL"].encode("utf-8")) == 16_383
+
+
+@pytest.mark.asyncio
+async def test_paginated_discovery_uses_one_deadline_across_all_pages() -> None:
+    """A slow server must not multiply the discovery deadline per page."""
+    import asyncio
+    from types import SimpleNamespace
+
+    class SlowPagedClient:
+        def __init__(self) -> None:
+            self.pages = 0
+
+        async def list_tools(self, *, cursor: str | None = None):
+            self.pages += 1
+            await asyncio.sleep(0.65)
+            return SimpleNamespace(
+                tools=[],
+                next_cursor="page-2" if cursor is None else None,
+            )
+
+    config = MCPServerConfig(
+        server_id="local-http",
+        transport="streamable_http",
+        endpoint="http://127.0.0.1:8000/mcp",
+    )
+    connection = MCPConnection(config, timeout_seconds=1)
+    fake = SlowPagedClient()
+    connection._client = fake  # type: ignore[assignment]
+
+    with pytest.raises(TimeoutError):
+        await connection.list_tools()
+
+    # The first page completed; the second was interrupted by the original
+    # operation deadline rather than receiving a fresh per-page timeout.
+    assert fake.pages == 2
