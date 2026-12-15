@@ -1010,3 +1010,18 @@ Run the full focused provider/MCP test suites in a real checkout, then wire a us
 - Remaining risks: no operator session implementation, durable redacted approval summary, inbox UI or decision routes; no end-to-end two-server MCP acceptance run; provider runtime contracts and fixed benchmark baselines remain unexecuted. No GitHub MCP server credentials are configured.
 - Next milestone: implement and test bootstrap/session primitives (including negative CSRF/Origin/session-replay tests) without exposing approval endpoints; then add durable redacted review records and only later the authenticated inbox. Preserve local-only default and keep all consequential actions disabled until end-to-end gates pass.
 - No hosted CI changes; curriculum and `workflow-platform/` prototype remain untouched; no production-readiness claim.
+
+
+## Quality-gate record — 2026-12-15 (diagnostic inline credential redaction)
+
+- Inspected the provider capability contract, diagnostic serializer, existing redaction tests and current MCP approval boundary before editing.
+- Added bounded inline-format redaction for common GitHub classic/fine-grained tokens, GitLab personal tokens, AWS access-key IDs, Slack-style tokens, long `sk-` credentials and PEM private-key blocks. The existing field-name and key/value redaction remains in place. Short non-secret `sk-` identifiers are deliberately retained.
+- Added parameterized regression tests for all formats and the short-identifier false-positive boundary.
+- Commits: `391f003c27ac3d89276c708c72971669b3ef92f4` (initial redactor), `944de40f4fb5bf50f39c8299b6d7bf45c7af5c6f` (tests), `a25104e777e63cc49fe6481e3deec439b636d364` (regex boundary correction), `71a2484567f8eda8ea8af80998c2d72da5191f3b` (apply patterns in serializer).
+- Verification: fetched the final source and test files back from GitHub and reviewed the serialized path. **No local checkout/runtime is available; pytest, Ruff, mypy, security/dependency scans, clean install and application smoke tests were not run. No automated pass is claimed.** GitHub write acceptance is not a test result.
+- Alternatives: field-name-only redaction (rejected: secrets in generic error strings escape); redact every long opaque string (rejected: destroys useful diagnostic identifiers); bounded format-specific patterns plus existing key-name handling (selected). This is defense-in-depth, not a comprehensive secret scanner.
+- Failure analysis: PEM blocks are redacted before return; traversal and string limits remain bounded. Novel/encoded tokens, secrets split across fields, and unrecognized provider formats may still evade detection. Diagnostic producers must still never attach prompts, request headers, environment dumps or raw tool payloads.
+- Benchmark impact: none measured; this improves privacy hygiene only and does not demonstrate model task-success or token-cost gains.
+- Remaining risks: authenticated local operator bootstrap/session and CSRF-protected approval inbox remain the next MCP security gate; browser decision/invocation routes stay disabled. Provider runtime protocol contracts, two-server MCP acceptance execution, benchmark runner/fixtures/baselines, coding sandbox and VS Code extension remain incomplete. No GitHub MCP server credentials are configured.
+- No hosted CI changes; curriculum and `workflow-platform/` prototype untouched; no production-readiness claim.
+- Next milestone: implement and negatively test terminal-bootstrap operator sessions and CSRF/Origin enforcement before exposing any approval decision route. Then run provider/MCP acceptance suites in a clean local checkout.
