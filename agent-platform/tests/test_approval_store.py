@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import sqlite3
+import time
 from pathlib import Path
 from typing import Any
 
@@ -151,3 +152,15 @@ def test_schema_validation_happens_before_tool_dispatch(tmp_path: Path) -> None:
         assert transport.calls == []
 
     asyncio.run(scenario())
+
+
+def test_issue_rejects_expired_ticket_without_persisting(tmp_path: Path) -> None:
+    database = tmp_path / "approvals.sqlite3"
+    store = SQLiteApprovalStore(str(database))
+
+    with pytest.raises(ValueError, match="must be in the future"):
+        store.issue("expired-ticket", "request-digest", time.time() - 1, limit=10)
+
+    with sqlite3.connect(database) as connection:
+        count = connection.execute("SELECT COUNT(*) FROM mcp_approvals").fetchone()[0]
+    assert count == 0
