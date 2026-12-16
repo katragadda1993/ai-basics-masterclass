@@ -360,3 +360,48 @@ async def test_paginated_discovery_uses_one_deadline_across_all_pages() -> None:
     # The first page completed; the second was interrupted by the original
     # operation deadline rather than receiving a fresh per-page timeout.
     assert fake.pages == 2
+
+
+
+@pytest.mark.asyncio
+async def test_paginated_discovery_propagates_cancellation_without_fetching_next_page() -> None:
+    """Caller cancellation must stop the current page and prevent later page requests."""
+    import asyncio
+    from types import SimpleNamespace
+
+    started = asyncio.Event()
+    cancelled = asyncio.Event()
+
+    class BlockingPagedClient:
+        def __init__(self) -> None:
+            self.pages = 0
+
+        async def list_tools(self, *, cursor: str | None = None) -> SimpleNamespace:
+            self.pages += 1
+            if cursor is None:
+                return SimpleNamespace(tools=[], next_cursor="page-2")
+            started.set()
+            try:
+                await asyncio.Future()
+            except asyncio.CancelledError:
+                cancelled.set()
+                raise
+
+    config = MCPServerConfig(
+        server_id="local-http",
+        transport="streamable_http",
+        endpoint="http://127.0.0.1:8000/mcp",
+    )
+    connection = MCPConnection(config, timeout_seconds=30)
+    fake = BlockingPagedClient()
+    connection._client = fake  # type: ignore[assignment]
+
+    operation = asyncio.create_task(connection.list_tools())
+    await asyncio.wait_for(started.wait(), timeout=1)
+    operation.cancel()
+
+    with pytest.raises(asyncio.CancelledError):
+        await operation
+
+    assert cancelled.is_set()
+    assert fake.pages == 2
