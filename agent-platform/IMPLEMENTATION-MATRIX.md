@@ -6,6 +6,7 @@ Status meanings: **implemented** means source exists; **tested** means tests hav
 |---|---|---|
 | Python package metadata | implemented | `pyproject.toml`; direct versions pinned; no transitive lockfile yet |
 | MCP stdio subprocess client | experimental | Official Python SDK adapter; allowlisted command, bounded argv, timeout and workspace cwd containment; not runtime-tested |
+| Privacy-safe diagnostic trace schema | implemented | `diagnostics.py`: stable failure taxonomy, bounded metadata and credential redaction; tests authored, not executed |
 | MCP catalog cache | implemented | Deterministic digest; schema alias normalization; operator risk labels included in cache identity |
 | MCP JSON Schema validation | implemented | Validation before dispatch; requires `jsonschema` |
 | MCP read/write grants | experimental | Exact server/tool/risk grants; default risk is write; operator configuration required |
