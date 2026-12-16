@@ -75,3 +75,21 @@ def test_non_json_arguments_are_rejected(tmp_path):
     store = AuthenticatedApprovalStore(tmp_path / "approvals.sqlite")
     with pytest.raises(ValueError):
         issue(store, arguments={"invalid": float("nan")})
+
+
+def test_concurrent_consumers_cannot_both_use_one_ticket(tmp_path):
+    from concurrent.futures import ThreadPoolExecutor
+
+    store = AuthenticatedApprovalStore(tmp_path / "approvals.sqlite")
+    ticket = issue(store)
+
+    def attempt():
+        try:
+            consume(store, ticket)
+            return True
+        except ApprovalDenied:
+            return False
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = list(pool.map(lambda _: attempt(), range(2)))
+    assert sorted(results) == [False, True]
