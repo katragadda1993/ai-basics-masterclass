@@ -456,3 +456,42 @@ def test_stdio_rejects_non_executable_targets(tmp_path, target_kind: str) -> Non
     )
     with pytest.raises(ValueError, match="executable regular file"):
         MCPConnection(config, allowed_commands=frozenset({str(target)}))
+
+
+@pytest.mark.asyncio
+async def test_stdio_mock_server_discovers_calls_and_reconnects(tmp_path) -> None:
+    """Exercise the real SDK subprocess transport without external credentials."""
+    import shutil
+    from pathlib import Path
+
+    fixture = Path(__file__).parent / "fixtures" / "stdio_mcp_server.py"
+    server_script = tmp_path / "stdio_mcp_server.py"
+    shutil.copyfile(fixture, server_script)
+
+    config = MCPServerConfig(
+        server_id="local-fixture",
+        transport="stdio",
+        command=sys.executable,
+        args=(str(server_script),),
+        cwd=str(tmp_path),
+        workspace_root=str(tmp_path),
+    )
+
+    # A fresh connection is required after process exit; this verifies that
+    # discovery and tool execution work across two independent lifecycles.
+    for _ in range(2):
+        connection = MCPConnection(
+            config,
+            allowed_commands=frozenset({sys.executable}),
+            timeout_seconds=15,
+        )
+        async with connection:
+            tools = await connection.list_tools()
+            assert [tool["name"] for tool in tools] == ["echo"]
+            result = await connection.call_tool("echo", {"message": "hello"})
+            assert result["isError"] is False
+            assert any(
+                item.get("text") == "echo:hello"
+                for item in result["content"]
+                if isinstance(item, dict)
+            )
