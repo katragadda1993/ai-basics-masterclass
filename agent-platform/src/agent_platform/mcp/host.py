@@ -45,9 +45,9 @@ class MCPHost:
         self,
         catalog: CatalogCache,
         max_result_bytes: int = 256_000,
-        max_argument_bytes: int = 256_000,
         approval_ttl_seconds: float = 300.0,
         approval_store: ApprovalStore | None = None,
+        max_argument_bytes: int = 256_000,
     ) -> None:
         if max_result_bytes < 1:
             raise ValueError("max_result_bytes must be positive")
