@@ -40,6 +40,24 @@ def test_boolean_timestamp_is_rejected_before_schema_validation(
         validate_approval_review(record)
 
 
+@pytest.mark.parametrize("field", ["created_at", "expires_at"])
+def test_arbitrarily_large_integer_timestamp_does_not_leak_overflow(
+    field: str,
+) -> None:
+    record = valid_record()
+    large_timestamp = 10**400
+    if field == "created_at":
+        record["created_at"] = large_timestamp
+        record["expires_at"] = large_timestamp + 1
+    else:
+        record["created_at"] = large_timestamp - 1
+        record["expires_at"] = large_timestamp
+
+    result = validate_approval_review(record)
+
+    assert result[field] == large_timestamp
+
+
 def test_valid_review_record_is_returned_as_detached_json_data() -> None:
     record = valid_record()
 
