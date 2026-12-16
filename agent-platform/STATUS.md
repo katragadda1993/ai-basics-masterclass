@@ -1,3 +1,16 @@
+## Quality-gate record — 2026-12-16 (GitHub-shaped MCP second-server fixture)
+
+- Re-inspected the current stdio integration test, production SDK connection boundary, product status and current MCP authorization/transport guidance. The existing credential-free fixture covered local tool/resource/prompt discovery, but there was no second server contract fixture for GitHub-shaped repository operations.
+- Added `tests/fixtures/mock_github_mcp_server.py`, an isolated official-SDK stdio fixture exposing repository metadata, issue listing and a create-issue write-shaped tool. Added `tests/test_mcp_github_contract_fixture.py` to launch it through the same production `MCPConnection`, discover all three tools and exercise the two read-only operations.
+- Alternatives: depend on a live GitHub account (rejected: credentials, permissions and network make tests non-reproducible); only mock Python transport objects (rejected: misses stdio framing/process launch); add a second official-SDK child-process fixture with GitHub-shaped schemas (selected).
+- Commits: fixture `440f5d3d1ba91f14239d036d509a5367ac884fb7`; integration test `5203c8ccd9bdd0de4d9bfe3d8d1381f9caa6f360`.
+- Verification: GitHub accepted both writes. The fixture and test have not been executed: this connector environment has no local Python runtime/checkout. Pytest, Ruff, mypy, package install and smoke tests were NOT run; no pass is claimed.
+- Security boundary: fixture is local-only and has no credentials/network access. Its `create_issue` tool is only a schema/discovery fixture; this test does not invoke it, classify it in the host policy layer, or prove approval gating. It is not the official GitHub MCP server and does not configure GitHub access.
+- Benchmark impact: none measured. This adds reproducible integration coverage for a second server contract, not model/task benchmark results.
+- Remaining risks: the two fixture tests are not yet run together; denied write/approval gating, malformed output, pagination, disconnect during call, reconnect after crash, cancellation, secret redaction, catalog invalidation, authenticated operator sessions and CSRF remain open or separately unverified. Consequential browser invocation remains disabled.
+- Next: run both stdio fixture tests from a clean install, then add host-layer write denial/approval tests against the GitHub-shaped fixture and malformed-output/disconnect cases. Preserve the official GitHub integration guide; credentials must be user-configured.
+- No hosted CI added/enabled. Curriculum and `workflow-platform/` prototype untouched. No production-readiness claim.
+
 ## Quality-gate record — 2026-12-16 (approval timestamp integer overflow)
 
 - Re-inspected the current approval-review validator and regression tests after the previous Boolean timestamp fix. The exact-type guard correctly excludes booleans, but `math.isfinite()` converts arbitrary-size Python integers to float and can raise an uncaught `OverflowError`. A syntactically valid, very large integer timestamp could therefore escape the validator's documented error type.
