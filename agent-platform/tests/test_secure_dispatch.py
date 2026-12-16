@@ -1,0 +1,113 @@
+import pytest
+
+from agent_platform.mcp.authenticated_approval import AuthenticatedApprovalStore
+from agent_platform.mcp.secure_dispatch import (
+    DispatchDenied, ToolRisk, secure_dispatch,
+)
+
+
+@pytest.mark.asyncio
+async def test_read_only_requires_grant_and_does_not_need_ticket(tmp_path):
+    store = AuthenticatedApprovalStore(tmp_path / "approvals.sqlite")
+    called = []
+    result = await secure_dispatch(
+        approvals=store, operator_id="alice", server_id="docs",
+        tool_name="search", arguments={"q": "python"},
+        risk=ToolRisk.READ_ONLY, approval_ticket=None,
+        has_grant=lambda *_: True,
+        invoke=lambda args: called.append(args) or "ok",
+    )
+    assert result == "ok"
+    assert called == [{"q": "python"}]
+
+
+@pytest.mark.asyncio
+async def test_write_requires_approval_and_consumes_before_dispatch(tmp_path):
+    store = AuthenticatedApprovalStore(tmp_path / "approvals.sqlite")
+    args = {"path": "notes.txt", "content": "hello"}
+    ticket = store.issue(
+        operator_id="alice", server_id="files", tool_name="write",
+        arguments=args,
+    )
+    seen = []
+
+    async def invoke(value):
+        seen.append(value)
+        return "written"
+
+    result = await secure_dispatch(
+        approvals=store, operator_id="alice", server_id="files",
+        tool_name="write", arguments=args, risk=ToolRisk.WRITE,
+        approval_ticket=ticket, has_grant=lambda *_: True, invoke=invoke,
+    )
+    assert result == "written"
+    assert seen == [args]
+    with pytest.raises(DispatchDenied):
+        await secure_dispatch(
+            approvals=store, operator_id="alice", server_id="files",
+            tool_name="write", arguments=args, risk=ToolRisk.WRITE,
+            approval_ticket=ticket, has_grant=lambda *_: True, invoke=invoke,
+        )
+
+
+@pytest.mark.asyncio
+async def test_denied_grant_never_invokes_or_consumes_ticket(tmp_path):
+    store = AuthenticatedApprovalStore(tmp_path / "approvals.sqlite")
+    args = {"message": "publish"}
+    ticket = store.issue(
+        operator_id="alice", server_id="remote", tool_name="publish",
+        arguments=args,
+    )
+    called = []
+    with pytest.raises(DispatchDenied):
+        await secure_dispatch(
+            approvals=store, operator_id="alice", server_id="remote",
+            tool_name="publish", arguments=args, risk=ToolRisk.CONSEQUENTIAL,
+            approval_ticket=ticket, has_grant=lambda *_: False,
+            invoke=lambda value: called.append(value),
+        )
+    assert called == []
+    # A grant can be restored without issuing a new ticket because denial
+    # happened before the approval was consumed.
+    assert await secure_dispatch(
+        approvals=store, operator_id="alice", server_id="remote",
+        tool_name="publish", arguments=args, risk=ToolRisk.CONSEQUENTIAL,
+        approval_ticket=ticket, has_grant=lambda *_: True,
+        invoke=lambda value: "approved",
+    ) == "approved"
+
+
+@pytest.mark.asyncio
+async def test_argument_mismatch_never_invokes(tmp_path):
+    store = AuthenticatedApprovalStore(tmp_path / "approvals.sqlite")
+    ticket = store.issue(
+        operator_id="alice", server_id="files", tool_name="delete",
+        arguments={"path": "safe.txt"},
+    )
+    called = []
+    with pytest.raises(DispatchDenied):
+        await secure_dispatch(
+            approvals=store, operator_id="alice", server_id="files",
+            tool_name="delete", arguments={"path": "other.txt"},
+            risk=ToolRisk.CONSEQUENTIAL, approval_ticket=ticket,
+            has_grant=lambda *_: True,
+            invoke=lambda value: called.append(value),
+        )
+    assert called == []
+
+
+@pytest.mark.asyncio
+async def test_audit_never_contains_arguments_or_ticket(tmp_path):
+    store = AuthenticatedApprovalStore(tmp_path / "approvals.sqlite")
+    events = []
+    with pytest.raises(DispatchDenied):
+        await secure_dispatch(
+            approvals=store, operator_id="alice", server_id="remote",
+            tool_name="send", arguments={"secret": "do-not-log"},
+            risk=ToolRisk.CONSEQUENTIAL, approval_ticket="raw-ticket",
+            has_grant=lambda *_: True, invoke=lambda _: None, audit=events.append,
+        )
+    rendered = repr(events)
+    assert "do-not-log" not in rendered
+    assert "raw-ticket" not in rendered
+    assert events[0]["outcome"] == "denied"
