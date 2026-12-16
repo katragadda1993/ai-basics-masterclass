@@ -132,11 +132,14 @@ class MCPHost:
             encoded_arguments = json.dumps(
                 arguments, ensure_ascii=False, allow_nan=False, separators=(",", ":")
             ).encode("utf-8")
-        except (TypeError, ValueError) as exc:
-            raise ValueError("MCP tool arguments must contain only JSON values") from exc
+        except (TypeError, ValueError, RecursionError) as exc:
+            raise ValueError("MCP tool arguments must contain only bounded-depth JSON values") from exc
         if len(encoded_arguments) > self._max_argument_bytes:
             raise ValueError("MCP tool arguments exceed configured size limit")
-        stable_arguments = json.loads(encoded_arguments)
+        try:
+            stable_arguments = json.loads(encoded_arguments)
+        except (ValueError, RecursionError) as exc:
+            raise ValueError("MCP tool arguments exceed JSON parser limits") from exc
         request = ToolRequest(server_id, tool_name, stable_arguments)
         self._catalog.validate_arguments(server_id, tool_name, stable_arguments)
         policy = evaluate(request, grant)
