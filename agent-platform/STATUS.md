@@ -1142,3 +1142,16 @@ Run the full focused provider/MCP test suites in a real checkout, then wire a us
 - Remaining risk: Python JSON serialization allocates before the byte cap is checked; ingress request-body limits and bounded concurrency are still required. This guard is not a substitute for process isolation.
 - Next milestone: add request-body and concurrent invocation bounds at the API boundary, then run the MCP host tests in a clean local checkout.
 - No hosted CI, curriculum or prototype changes. No production-readiness claim.
+
+## Quality-gate record — 2026-12-16 (stdio argument-vector cardinality)
+
+- Re-inspected the MCP SDK adapter, existing stdio lifecycle fixture and timeout/reconnect tests. The repository already had a separate real stdio timeout test and reconnect test; no duplicate timeout fixture was needed.
+- Found a resource-boundary gap: the aggregate argument-byte limit still allowed a very large tuple of empty strings, and the dataclass type annotation alone did not prevent mutable list input.
+- Added a 128-argument maximum and required an immutable tuple before SDK subprocess parameter construction. Retained the existing 32 KiB aggregate byte cap and argument character checks. Added negative tests for 129 empty arguments and list-valued arguments.
+- Alternatives: byte limit alone (rejected: empty-argument cardinality bypass); silently tuple-convert mutable inputs (rejected: configuration should be immutable and explicit); reject mutable inputs and cap count plus bytes (selected).
+- Commits: implementation `3c634323913710951e11dd910f048ee1db1e596e`; tests `61180ecd7840e81ff8d6145e56449c0d25d902b3`; reverted an unnecessary unused fixture extension in `16a975afa1e2bd86f6bc4de29fb49472a34a7d7d`.
+- Verification: GitHub writes succeeded. Runtime pytest, Ruff, mypy, package install and smoke tests were not run because this session has no local checkout/runtime. No test pass is claimed.
+- Failure/security considerations: this bounds argument count and serialized bytes but does not impose an OS-level process resource limit; executable allowlisting and workspace scoping remain necessary. The test is a negative configuration test, not a process-launch benchmark.
+- Benchmark impact: none measured. This is an MCP subprocess configuration hardening change.
+- Next: audit registry-to-SDK configuration normalization so persisted JSON cannot bypass immutable/type checks; add a registry integration test that rejects malformed args before process launch. Then run the focused SDK/registry suite in a local checkout.
+- No hosted CI added. Curriculum and workflow-platform prototype untouched. No production-readiness claim.
