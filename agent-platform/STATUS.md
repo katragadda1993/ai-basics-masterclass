@@ -1155,3 +1155,5 @@ Run the full focused provider/MCP test suites in a real checkout, then wire a us
 - Benchmark impact: none measured. This is an MCP subprocess configuration hardening change.
 - Next: audit registry-to-SDK configuration normalization so persisted JSON cannot bypass immutable/type checks; add a registry integration test that rejects malformed args before process launch. Then run the focused SDK/registry suite in a local checkout.
 - No hosted CI added. Curriculum and workflow-platform prototype untouched. No production-readiness claim.
+
+- Verification correction: the first source update in this session added the limit constant but its block replacement did not land; read-back caught the mismatch before reporting completion. A follow-up source commit `42b584ee42da8534086c229eed1cd7e5094b26fd` now enforces the tuple guard, 128-item limit and 32 KiB aggregate limit. Treat the earlier implementation commit as incomplete; the follow-up is authoritative. This is why post-write read-back is part of the quality gate.
