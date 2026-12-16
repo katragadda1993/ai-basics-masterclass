@@ -26,6 +26,8 @@ _DANGEROUS_ENV_KEYS = frozenset({
 _MAX_ENV_VARS = 64
 _MAX_ENV_VALUE_BYTES = 16_384
 _MAX_ENV_TOTAL_BYTES = 65_536
+_MAX_STDIO_ARGS = 128
+_MAX_STDIO_ARGS_BYTES = 32_768
 
 
 @dataclass(frozen=True, slots=True)
