@@ -237,6 +237,20 @@ async def test_oversized_arguments_are_rejected_before_transport(setup: tuple[MC
         )
     assert transport.calls == 0
 
+@pytest.mark.asyncio
+async def test_excessively_nested_arguments_fail_closed_before_transport(setup: tuple[MCPHost, ToolGrant]) -> None:
+    host, grant = setup
+    transport = FakeTransport()
+    deeply_nested: Any = "leaf"
+    for _ in range(2_000):
+        deeply_nested = [deeply_nested]
+    with pytest.raises(ValueError, match="bounded-depth JSON"):
+        await host.invoke(
+            server_id="local", tool_name="read_item",
+            arguments={"key": deeply_nested}, grant=grant, transport=transport,
+        )
+    assert transport.calls == 0
+
 
 def test_argument_size_limit_must_be_positive() -> None:
     with pytest.raises(ValueError, match="max_argument_bytes"):
