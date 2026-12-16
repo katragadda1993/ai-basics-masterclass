@@ -16,8 +16,8 @@
     "destination": { "type": "string", "minLength": 1, "maxLength": 256 },
     "request_digest": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
     "catalog_fingerprint": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
-    "created_at": { "type": "number" },
-    "expires_at": { "type": "number" },
+    "created_at": { "type": "number", "minimum": 0, "maximum": 253402300799 },
+    "expires_at": { "type": "number", "minimum": 0, "maximum": 253402300799 },
     "status": { "enum": ["pending", "approved", "rejected", "consumed", "expired", "invalidated"] }
   }
 }
