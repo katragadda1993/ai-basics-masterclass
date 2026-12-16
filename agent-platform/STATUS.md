@@ -1,3 +1,14 @@
+## Quality-gate record — 2026-12-16 (stdio executable target validation)
+
+- Re-inspected the current MCP SDK adapter and its transport security tests. The stdio command allowlist canonicalized paths but did not verify that an allowed path was an executable regular file; a directory or non-executable file could pass configuration validation and fail only at process launch.
+- Tightened the adapter to require an existing regular file with execute permission before allowlist acceptance and before constructing SDK subprocess parameters. Added negative tests for a directory and a non-executable file.
+- Alternatives: rely on subprocess launch errors (rejected: late, less actionable failure); validate only the allowlist string (insufficient); validate canonical target type and execute permission at configuration time (selected).
+- Verification: source/test changes committed and read back from GitHub. Python tests, Ruff, mypy and runtime subprocess smoke tests were not run because this connector session has no local checkout/runtime. No test pass is claimed.
+- Security limits: filesystem permissions can change between validation and process creation; OS sandboxing and an explicit executable allowlist remain required. This does not add network or filesystem isolation.
+- Benchmark impact: none measured. This reduces misconfiguration and unsafe launch ambiguity; no coding-agent benchmark was run.
+- Next: add a real credential-free stdio mock-server lifecycle test (start, discover, call, disconnect, reconnect) and then run the two-server MCP acceptance suite locally.
+- No hosted CI added. Curriculum and workflow-platform prototype untouched; no production-readiness claim.
+
 ## Quality-gate record — 2026-12-16 (deterministic provider profile identity)
 
 - Re-inspected the model capability contract, Ollama metadata mapper, protocol normalizer tests, provider diagnostic schema, benchmark definitions and MCP approval/security status. The fixed general and Linux kernel/driver task specifications already exist; no executable benchmark runner or baseline is present.
