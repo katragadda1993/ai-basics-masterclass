@@ -3,20 +3,26 @@ import hashlib, json
 from typing import Any
 
 class CatalogCache:
-    """Deterministic in-memory catalog; digest changes invalidate stale entries."""
+    """Deterministic catalog cache with operator-owned risk labels."""
     def __init__(self) -> None:
         self._items: dict[str, tuple[str, list[dict[str, Any]]]] = {}
 
     @staticmethod
-    def _normalize(tools: Any) -> list[dict[str, Any]]:
+    def _normalize(tools: Any, risk_overrides: dict[str, str] | None = None) -> list[dict[str, Any]]:
         rows = []
+        overrides = risk_overrides or {}
         for item in tools:
             row = item.model_dump(mode="json", exclude_none=True) if hasattr(item, "model_dump") else dict(item)
+            name = row.get("name")
+            # Never trust server-supplied annotations for authorization classification.
+            row["_risk"] = overrides.get(name, "write")
+            if row["_risk"] not in {"read", "write", "consequential"}:
+                raise ValueError(f"invalid operator risk classification for {name!r}")
             rows.append(row)
         return sorted(rows, key=lambda x: str(x.get("name", "")))
 
-    def update(self, server_id: str, tools: Any) -> bool:
-        rows = self._normalize(tools)
+    def update(self, server_id: str, tools: Any, *, risk_overrides: dict[str, str] | None = None) -> bool:
+        rows = self._normalize(tools, risk_overrides)
         encoded = json.dumps(rows, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
         digest = hashlib.sha256(encoded.encode()).hexdigest()
         changed = server_id not in self._items or self._items[server_id][0] != digest
