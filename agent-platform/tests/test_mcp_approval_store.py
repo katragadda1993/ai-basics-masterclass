@@ -273,3 +273,18 @@ def test_approval_database_rejects_symlinked_parent(tmp_path: Any) -> None:
         SQLiteApprovalStore(str(link / "approvals.sqlite3"))
 
     assert list(real.iterdir()) == []
+
+def test_issue_rechecks_expiry_after_waiting_for_write_lock(
+    tmp_path: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A ticket expiring between preflight and BEGIN IMMEDIATE is never inserted."""
+    store = SQLiteApprovalStore(str(tmp_path / "approvals.sqlite3"))
+    clock = iter((100.0, 200.0))
+    monkeypatch.setattr("agent_platform.mcp.approval_store.time.time", lambda: next(clock))
+
+    # The first clock read accepts the future expiry; the second happens after
+    # the simulated lock wait and must reject it inside the transaction.
+    assert not store.issue("racing-expiry", "digest", 150.0, limit=10)
+    with sqlite3.connect(store.path) as connection:
+        count = connection.execute("SELECT COUNT(*) FROM mcp_approvals").fetchone()[0]
+    assert count == 0
