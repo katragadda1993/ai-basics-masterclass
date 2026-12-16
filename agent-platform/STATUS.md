@@ -1095,3 +1095,15 @@ Run the full focused provider/MCP test suites in a real checkout, then wire a us
 - Remaining risks: the full provider protocol contract suite and modern/legacy Streamable HTTP fixtures remain unexecuted; authenticated MCP approval inbox, two-server end-to-end acceptance run, coding sandbox and VS Code extension remain incomplete. No GitHub MCP server credentials are configured.
 - No hosted CI changes; curriculum and workflow-platform prototype remain untouched; no production-readiness claim.
 - Next milestone: add and execute credential-free modern/legacy Streamable HTTP SDK fixtures, then run the provider contract and MCP security suites in a clean checkout.
+
+## Quality-gate record — 2026-12-16 (MCP invocation argument budget)
+
+- Re-inspected the MCP host, catalog limits and invocation tests. Server results were bounded, but serialized caller arguments had no aggregate byte budget before schema validation and approval processing.
+- Added configurable `max_argument_bytes` to `MCPHost`, default 256,000 UTF-8 bytes. Strict JSON serialization and byte-counting now precede catalog validation, approval-ticket issuance and transport dispatch. Oversized and non-JSON inputs fail closed.
+- Added regressions for oversized arguments and invalid zero configuration. Updated README.
+- Commits: implementation `16bc064d698444011cd792b40a4cd95c1e84f4d5`; tests `6b368e3d85ecc88fbd45577d1cadb09e4134d9cb`; README `202987c79bcc786f1170e65859816a4278b07a78`.
+- Alternatives: rely on JSON Schema alone (rejected: validation itself can consume resources); truncate (rejected: silently mutates requested operation); reject a bounded serialized payload before validation (selected). This does not replace ingress/transport body limits.
+- Verification: GitHub accepted the updates. Local pytest, Ruff, mypy, security scan and app smoke test were not run. No automated pass is claimed. Benchmark impact not measured.
+- Remaining risks: serialization allocates its representation before the byte check; API ingress limits and transport limits remain required. Full MCP two-server acceptance, modern/legacy HTTP conformance, provider runtime contracts, coding sandbox and VS Code extension remain incomplete.
+- Next milestone: add ingress-level body limits and concurrency tests for oversized invocations, then run MCP host/manager security tests in a local checkout.
+- No hosted CI changes; curriculum and `workflow-platform/` prototype untouched; no production-readiness claim.
