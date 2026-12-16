@@ -14,6 +14,20 @@ from pathlib import Path
 class SQLiteApprovalStore:
     """Cross-process, single-use approval ledger backed by local SQLite."""
 
+    _MAX_EPOCH_SECONDS = 253402300799
+
+    @classmethod
+    def _validate_epoch(cls, value: object, label: str) -> None:
+        """Reject bools, non-finite floats, and epochs outside supported UTC years."""
+        if type(value) not in (int, float):
+            raise ValueError(f"{label} must be a finite timestamp")
+        if type(value) is float and not math.isfinite(value):
+            raise ValueError(f"{label} must be a finite timestamp")
+        if value < 0 or value > cls._MAX_EPOCH_SECONDS:
+            raise ValueError(f"{label} must be Unix seconds in years 1970–9999")
+
+    """Cross-process, single-use approval ledger backed by local SQLite."""
+
     def __init__(self, database_path: str) -> None:
         self.path = Path(database_path).expanduser()
         self.path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
@@ -86,8 +100,7 @@ class SQLiteApprovalStore:
             raise ValueError("Approval digest must be a non-empty string")
         if isinstance(limit, bool) or not isinstance(limit, int) or limit < 1:
             raise ValueError("Approval pending limit must be a positive integer")
-        if type(expires_at) not in (int, float) or not math.isfinite(expires_at):
-            raise ValueError("Approval expiry must be a finite timestamp")
+        self._validate_epoch(expires_at, "Approval expiry")
         if expires_at <= time.time():
             raise ValueError("Approval expiry must be in the future")
         with closing(self._connect()) as connection:
@@ -116,8 +129,7 @@ class SQLiteApprovalStore:
         """Transition one live pending request to approved exactly once."""
         if not isinstance(ticket, str) or not ticket:
             raise ValueError("Approval ticket must be a non-empty string")
-        if type(now) not in (int, float) or not math.isfinite(now):
-            raise ValueError("Current time must be a finite timestamp")
+        self._validate_epoch(now, "Current time")
         with closing(self._connect()) as connection:
             connection.execute("BEGIN IMMEDIATE")
             cursor = connection.execute(
