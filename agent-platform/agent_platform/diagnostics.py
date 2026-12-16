@@ -27,7 +27,7 @@ class FailureClass(StrEnum):
 _SECRET_KEY = re.compile(r"(authorization|api[_-]?key|token|secret|password|credential)", re.I)
 _BEARER = re.compile(r"(?i)\bBearer\s+[A-Za-z0-9._~+/=-]+")
 _KEY_VALUE = re.compile(
-    r"(?i)(api[_-]?key|access[_-]?token|client[_-]?secret|password)\s*[:=]\s*[^\s,;]+"
+    r"(?i)(api[_-]?key|access[_-]?token|client[_-]?secret|password)\s*[:=]\s*[^\s,;&?#]+"
 )
 _QUERY_SECRET = re.compile(
     r"(?i)([?&](?:access_token|api_key|apikey|token|client_secret|password)=)[^&#\s]+"
