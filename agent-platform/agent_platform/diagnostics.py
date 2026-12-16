@@ -26,7 +26,25 @@ class FailureClass(StrEnum):
 
 _SECRET_KEY = re.compile(r"(authorization|api[_-]?key|token|secret|password|credential)", re.I)
 _BEARER = re.compile(r"(?i)\bBearer\s+[A-Za-z0-9._~+/=-]+")
-_KEY_VALUE = re.compile(r"(?i)(api[_-]?key|access[_-]?token|client[_-]?secret)\s*[:=]\s*[^\s,;]+")
+_KEY_VALUE = re.compile(
+    r"(?i)(api[_-]?key|access[_-]?token|client[_-]?secret|password)\s*[:=]\s*[^\s,;]+"
+)
+# Recognize common opaque credentials even when they appear in innocently named fields.
+_OPAQUE_CREDENTIALS = re.compile(
+    r"(?i)\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|"
+    r"AKIA[0-9A-Z]{16}|sk-[A-Za-z0-9_-]{20,})\b"
+)
+_JWT = re.compile(r"\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b")
+_URL_USERINFO = re.compile(r"(https?://)[^/@\s:]+:[^/@\s]+@", re.I)
+
+
+def _redact_string(value: str) -> str:
+    value = _BEARER.sub("Bearer [REDACTED]", value)
+    value = _KEY_VALUE.sub(r"\1=[REDACTED]", value)
+    value = _URL_USERINFO.sub(r"\1[REDACTED]@", value)
+    value = _OPAQUE_CREDENTIALS.sub("[REDACTED]", value)
+    value = _JWT.sub("[REDACTED]", value)
+    return value[:4096]
 
 
 def redact(value: Any, *, depth: int = 0) -> Any:
@@ -41,7 +59,7 @@ def redact(value: Any, *, depth: int = 0) -> Any:
     if isinstance(value, (list, tuple)):
         return [redact(v, depth=depth + 1) for v in value[:100]]
     if isinstance(value, str):
-        return _KEY_VALUE.sub(r"\1=[REDACTED]", _BEARER.sub("Bearer [REDACTED]", value))[:4096]
+        return _redact_string(value)
     if value is None or isinstance(value, (bool, int, float)):
         return value
     return f"[unsupported:{type(value).__name__}]"
