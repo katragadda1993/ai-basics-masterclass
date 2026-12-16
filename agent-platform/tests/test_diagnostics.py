@@ -17,9 +17,8 @@ def test_trace_is_json_safe_and_redacts_secret_metadata():
         },
     )
     encoded = json.dumps(trace.to_dict())
-    assert "super-secret" not in encoded
-    assert "abc.def" not in encoded
-    assert "xyz" not in encoded
+    for secret in ("super-secret", "abc.def", "xyz", "hidden"):
+        assert secret not in encoded
     assert "[REDACTED]" in encoded
 
 
@@ -35,3 +34,18 @@ def test_redaction_bounds_depth_and_list_size():
     value = {"items": list(range(150)), "deep": {"a": {"b": {"c": {"d": 1}}}}}
     result = redact(value)
     assert len(result["items"]) == 100
+
+
+def test_redacts_opaque_credentials_and_url_userinfo():
+    value = {
+        "endpoint": "https://alice:password123@example.invalid/api",
+        "description": "token ghp_" + "A" * 36,
+        "other": "github_pat_" + "B" * 30,
+        "cloud": "AKIA1234567890ABCDEF",
+        "provider": "sk-" + "C" * 32,
+        "jwt": "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjMifQ.signaturelongenough",
+    }
+    encoded = json.dumps(redact(value))
+    for secret in ("alice", "password123", "ghp_", "github_pat_", "AKIA1234567890ABCDEF", "sk-", "eyJhbGci"):
+        assert secret not in encoded
+    assert "[REDACTED]@example.invalid" in encoded
