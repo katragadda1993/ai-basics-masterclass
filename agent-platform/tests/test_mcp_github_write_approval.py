@@ -29,7 +29,7 @@ def test_github_write_fixture_is_denied_then_approval_gated(tmp_path: Path) -> N
             timeout_seconds=10,
         ) as connection:
             catalog = CatalogCache()
-            catalog.update("github-contract", await connection.list_tools())
+            catalog.update(\n                "github-contract", await connection.list_tools(),\n                risk_overrides={"get_repository": "read", "list_issues": "read"},\n            )
             host = MCPHost(
                 catalog,
                 approval_store=SQLiteApprovalStore(str(tmp_path / "approvals.sqlite3")),
