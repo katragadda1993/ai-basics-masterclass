@@ -1,3 +1,15 @@
+## Quality-gate record — 2026-12-16 (GitHub-shaped write approval integration)
+
+- Re-inspected the latest repository state, current GitHub-shaped stdio fixture, production MCP host, policy evaluator, durable SQLite approval ledger and existing host unit tests. The previous integration exercised read-only GitHub-shaped tools at the SDK boundary, while approval tests used only an in-memory fake transport; no test crossed both the real stdio subprocess and the production approval gate.
+- Added `tests/test_mcp_github_write_approval.py`. It launches the credential-free GitHub-shaped MCP subprocess, discovers and validates its catalog, and routes `create_issue` through `MCPHost` backed by `SQLiteApprovalStore`. It asserts: no grant is denied without dispatch; a local write grant creates a pending approval without dispatch; explicit approval dispatches exactly once; and replay cannot dispatch again.
+- Alternatives: test only the policy evaluator (already covered, but misses SDK/process integration); connect to a live GitHub account (rejected: credentials/network and real side effects); exercise the real local MCP subprocess through the durable host gate (selected).
+- Security/recovery: fixture has no credentials/network and its issue creation is in-memory only. The approval ticket remains bound to server/tool/arguments/catalog fingerprint and is consumed atomically before dispatch. A remote timeout remains ambiguous and is not automatically retried. This test does not establish authenticated human identity or a browser approval endpoint.
+- Verification: GitHub accepted the test and status update; both were read back. This connector session has no local Python checkout/runtime, so pytest, Ruff, mypy, install, and smoke tests were NOT run. No automated pass is claimed.
+- Benchmark impact: no model/task benchmark executed; this adds an executable integration acceptance case for approval-gated writes.
+- Remaining risks: the approval issuer/approver API is still not bound to authenticated operator identity with CSRF protection; browser-facing consequential invocation remains disabled. Runtime test execution, malformed output, cancellation, pagination and remote OAuth/Streamable HTTP authorization remain outstanding.
+- Next: implement authenticated operator session + CSRF-protected review endpoints and a redacted durable inbox, or keep all consequential invocation unreachable from the browser until that boundary is complete. Preserve deny-by-default grants.
+- No hosted CI added. Curriculum and `workflow-platform/` prototype untouched. No production-readiness claim.
+
 ## Quality-gate record — 2026-12-16 (GitHub-shaped MCP second-server fixture)
 
 - Re-inspected the current stdio integration test, production SDK connection boundary, product status and current MCP authorization/transport guidance. The existing credential-free fixture covered local tool/resource/prompt discovery, but there was no second server contract fixture for GitHub-shaped repository operations.
