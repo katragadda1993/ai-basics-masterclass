@@ -4,10 +4,10 @@
 - Added an explicit exact-type check for `created_at` and `expires_at` before schema validation. Added `tests/test_mcp_approval_review.py` covering both boolean values in both timestamp fields and a valid detached-record case.
 - Alternatives: rely on JSON Schema's current boolean/number distinction (rejected: leaves the trust-boundary invariant implicit); coerce booleans to floats (rejected: silently changes malformed input); exact numeric type guard (selected).
 - Commits: validator `2b1d49cc40168dca03f3a65f0af37b189422b94f`; tests `90b4e16a346a0415389148f71d01910321e23668`.
-- Verification: source and test writes were accepted by GitHub. Python/pytest/Ruff/mypy and app smoke tests were not run because this session has no local checkout/runtime. No test pass is claimed; final GitHub read-back is required.
+- Verification: validator, test and status files were read back from GitHub after their commits. Python/pytest/Ruff/mypy and app smoke tests were not run because this session has no local checkout/runtime. No test pass is claimed.
 - Security/recovery: rejects malformed display metadata before persistence/rendering; no bearer ticket or raw arguments are added to the record. Does not implement operator identity, CSRF, durable inbox listing, or approval dispatch.
 - Benchmark impact: none measured; this is approval metadata validation, not a coding-agent benchmark result.
-- Next: verify both commits by reading back the exact source/test files; then continue the authenticated operator session + CSRF + durable redacted inbox implementation while keeping browser-facing consequential invocation disabled.
+- Next: implement authenticated operator session + CSRF + durable redacted inbox while keeping browser-facing consequential invocation disabled.
 - No hosted CI added. Curriculum and `workflow-platform/` prototype untouched. No production-readiness claim.
 
 ## Quality-gate record — 2026-12-16 (real stdio MCP lifecycle fixture)
