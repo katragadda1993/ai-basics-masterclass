@@ -1207,3 +1207,17 @@ Run the full focused provider/MCP test suites in a real checkout, then wire a us
 - Benchmark impact: none measured; approval metadata correctness only.
 - Remaining risks: authenticated operator inbox/CSRF, durable redacted review records, concurrent/replay tests, modern/legacy MCP transport execution, provider contracts and coding-agent benchmark runner remain outstanding. Browser-facing consequential invocation must remain disabled.
 - No hosted CI added. Curriculum and `workflow-platform/` prototype untouched. No production-readiness claim.
+
+
+## Quality-gate record — 2026-12-16 (durable approval-store epoch bounds)
+
+- Re-inspected the durable SQLite approval ledger and its regression suite. The review-metadata validator already constrained timestamps to Unix seconds in 1970–9999, but the durable store only checked float finiteness. Huge Python integers could pass that check and then fail at SQLite binding; negative epochs were also accepted by issue/transition methods.
+- Added one shared epoch validator for issue, approve, reject and consume. It rejects booleans/non-numeric values, non-finite floats, negative epochs and values beyond 253402300799 before database work.
+- Added eight parameterized regression cases: issue rejects negative and 10**400 epochs without inserting; approve/reject/consume reject both values.
+- Commits: implementation d1fd45a3693b2d0170bed52bb647275c319ca730, class-declaration cleanup 680f5068d88ce589b9dfe266c61358a0b281cfb3, tests 7a93df003b7782301a8feb3552d92c8af0fea677.
+- Alternatives: catch SQLite OverflowError after binding (rejected: late and leaks storage-specific behavior); coerce integers to float (rejected: precision loss); enforce the same semantic Unix epoch range before any database operation (selected).
+- Verification: GitHub accepted writes; final source/test read-back is being checked. No local checkout/runtime is available, so pytest, Ruff, mypy, security scan and app smoke test were NOT run. No automated pass is claimed.
+- Security/recovery: malformed epochs fail closed before SQLite transactions; ticket hashing, single-use state transitions and expiry lock recheck remain unchanged. This does not provide operator identity, CSRF protection or an approval inbox.
+- Benchmark impact: none measured; this is a durable authorization-state correctness fix, not a coding-agent benchmark result.
+- Remaining risks: authenticated operator session/CSRF, durable redacted review records, concurrent/replay UI tests, two-server MCP acceptance execution, provider runtime contracts, benchmark runner and coding sandbox remain incomplete. Browser-facing consequential invocation stays disabled.
+- No hosted CI added; curriculum and workflow-platform prototype untouched; no production-readiness claim.
