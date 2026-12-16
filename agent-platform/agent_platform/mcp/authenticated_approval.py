@@ -11,8 +11,9 @@ import json
 import secrets
 import sqlite3
 import time
+from contextlib import contextmanager
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterator
 
 
 class ApprovalDenied(PermissionError):
@@ -42,11 +43,15 @@ class AuthenticatedApprovalStore:
                 consumed_at REAL
             )""")
 
-    def _connect(self) -> sqlite3.Connection:
+    @contextmanager
+    def _connect(self) -> Iterator[sqlite3.Connection]:
         db = sqlite3.connect(self.path, timeout=10, isolation_level=None)
-        db.execute("PRAGMA busy_timeout=10000")
-        db.execute("PRAGMA journal_mode=WAL")
-        return db
+        try:
+            db.execute("PRAGMA busy_timeout=10000")
+            db.execute("PRAGMA journal_mode=WAL")
+            yield db
+        finally:
+            db.close()
 
     def issue(self, *, operator_id: str, server_id: str, tool_name: str,
               arguments: Any, ttl_seconds: int = 300,
