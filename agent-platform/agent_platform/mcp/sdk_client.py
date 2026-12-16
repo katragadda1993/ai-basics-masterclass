@@ -25,7 +25,7 @@ class MCPConnection:
             raise ValueError("MCP command is not allowlisted")
         if not isinstance(config.args, tuple) or len(config.args) > 128:
             raise ValueError("args must be a tuple of at most 128 items")
-        if any(not isinstance(x, str) or len(x) > 4096 or "\\x00" in x for x in config.args):
+        if any(not isinstance(x, str) or len(x) > 4096 or "\x00" in x for x in config.args):
             raise ValueError("invalid MCP process argument")
         if sum(len(x.encode()) for x in config.args) > 32768:
             raise ValueError("MCP process arguments exceed 32 KiB")
