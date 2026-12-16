@@ -12,9 +12,10 @@ class CatalogCache:
         rows = []
         overrides = risk_overrides or {}
         for item in tools:
-            row = item.model_dump(mode="json", exclude_none=True) if hasattr(item, "model_dump") else dict(item)
+            row = item.model_dump(mode="json", by_alias=True, exclude_none=True) if hasattr(item, "model_dump") else dict(item)
+            if "inputSchema" not in row and "input_schema" in row:
+                row["inputSchema"] = row.pop("input_schema")
             name = row.get("name")
-            # Never trust server-supplied annotations for authorization classification.
             row["_risk"] = overrides.get(name, "write")
             if row["_risk"] not in {"read", "write", "consequential"}:
                 raise ValueError(f"invalid operator risk classification for {name!r}")
