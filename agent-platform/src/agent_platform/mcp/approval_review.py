@@ -18,12 +18,12 @@ _SCHEMA_TEXT = files("agent_platform.schemas").joinpath("approval-review-v1.sche
 _SCHEMA = json.loads(_SCHEMA_TEXT)
 _VALIDATOR = Draft202012Validator(_SCHEMA)
 _MAX_LIFETIME_SECONDS = 15 * 60
-_CONTROL = re.compile(r"[\x00-\x1f\x7f]")
+_CONTROL = re.compile(r"[\\x00-\\x1f\\x7f]")
 # This is a conservative display-field denylist, not a general-purpose secret
 # scanner. Raw arguments and headers must never enter approval-review records.
 _SECRET = re.compile(
-    r"(?i)(?:bearer\s+\S+|(?:api[_-]?key|access[_-]?token|password|secret)"
-    r"\s*[:=]\s*\S+)"
+    r"(?i)(?:bearer\\s+\\S+|(?:api[_-]?key|access[_-]?token|password|secret)"
+    r"\\s*[:=]\\s*\\S+)"
     r"|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}"
     r"|glpat-[A-Za-z0-9_-]{20,}|AKIA[0-9A-Z]{16}"
     r"|sk-[A-Za-z0-9_-]{20,}|sk_(?:live|test)_[A-Za-z0-9]{16,}"
@@ -42,7 +42,7 @@ def validate_approval_review(record: Mapping[str, Any]) -> dict[str, Any]:
     """Return a detached JSON-safe record or reject it before persistence."""
     try:
         detached = json.loads(json.dumps(record, allow_nan=False))
-    except (TypeError, ValueError) as exc:
+    except (TypeError, ValueError, OverflowError, RecursionError) as exc:
         raise ApprovalReviewValidationError("record must contain finite JSON values") from exc
 
     # bool subclasses int in Python. Reject it explicitly at the trust boundary
@@ -57,7 +57,10 @@ def validate_approval_review(record: Mapping[str, Any]) -> dict[str, Any]:
 
     created = detached["created_at"]
     expires = detached["expires_at"]
-    if not (math.isfinite(created) and math.isfinite(expires)):
+    # math.isfinite converts integers to float and can itself raise OverflowError
+    # for arbitrarily large JSON integers. Integers are finite by definition;
+    # only floating-point values need an IEEE-754 finiteness check.
+    if any(type(value) is float and not math.isfinite(value) for value in (created, expires)):
         raise ApprovalReviewValidationError("timestamps must be finite")
     lifetime = expires - created
     if lifetime <= 0 or lifetime > _MAX_LIFETIME_SECONDS:
