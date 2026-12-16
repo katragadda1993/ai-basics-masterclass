@@ -41,9 +41,7 @@ def test_boolean_timestamp_is_rejected_before_schema_validation(
 
 
 @pytest.mark.parametrize("field", ["created_at", "expires_at"])
-def test_arbitrarily_large_integer_timestamp_does_not_leak_overflow(
-    field: str,
-) -> None:
+def test_arbitrarily_large_integer_timestamp_is_rejected(field: str) -> None:
     record = valid_record()
     large_timestamp = 10**400
     if field == "created_at":
@@ -53,9 +51,25 @@ def test_arbitrarily_large_integer_timestamp_does_not_leak_overflow(
         record["created_at"] = large_timestamp - 1
         record["expires_at"] = large_timestamp
 
-    result = validate_approval_review(record)
+    with pytest.raises(ApprovalReviewValidationError):
+        validate_approval_review(record)
 
-    assert result[field] == large_timestamp
+
+@pytest.mark.parametrize("field", ["created_at", "expires_at"])
+def test_negative_epoch_timestamp_is_rejected(field: str) -> None:
+    record = valid_record()
+    record[field] = -1
+
+    with pytest.raises(ApprovalReviewValidationError):
+        validate_approval_review(record)
+
+
+def test_maximum_supported_epoch_timestamp_is_accepted() -> None:
+    record = valid_record()
+    record["created_at"] = 253402300799 - 1
+    record["expires_at"] = 253402300799
+
+    assert validate_approval_review(record)["expires_at"] == 253402300799
 
 
 def test_valid_review_record_is_returned_as_detached_json_data() -> None:
