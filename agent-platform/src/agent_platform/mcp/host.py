@@ -45,15 +45,19 @@ class MCPHost:
         self,
         catalog: CatalogCache,
         max_result_bytes: int = 256_000,
+        max_argument_bytes: int = 256_000,
         approval_ttl_seconds: float = 300.0,
         approval_store: ApprovalStore | None = None,
     ) -> None:
         if max_result_bytes < 1:
             raise ValueError("max_result_bytes must be positive")
+        if max_argument_bytes < 1:
+            raise ValueError("max_argument_bytes must be positive")
         if not 1.0 <= approval_ttl_seconds <= 86_400.0:
             raise ValueError("approval_ttl_seconds must be between 1 second and 24 hours")
         self._catalog = catalog
         self._max_result_bytes = max_result_bytes
+        self._max_argument_bytes = max_argument_bytes
         self._approval_ttl_seconds = approval_ttl_seconds
         self._approval_store = approval_store
         self._approval_lock = asyncio.Lock()
@@ -125,11 +129,14 @@ class MCPHost:
         if not isinstance(arguments, dict):
             raise ValueError("MCP tool arguments must be an object")
         try:
-            stable_arguments = json.loads(
-                json.dumps(arguments, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
-            )
+            encoded_arguments = json.dumps(
+                arguments, ensure_ascii=False, allow_nan=False, separators=(",", ":")
+            ).encode("utf-8")
         except (TypeError, ValueError) as exc:
             raise ValueError("MCP tool arguments must contain only JSON values") from exc
+        if len(encoded_arguments) > self._max_argument_bytes:
+            raise ValueError("MCP tool arguments exceed configured size limit")
+        stable_arguments = json.loads(encoded_arguments)
         request = ToolRequest(server_id, tool_name, stable_arguments)
         self._catalog.validate_arguments(server_id, tool_name, stable_arguments)
         policy = evaluate(request, grant)
