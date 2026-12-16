@@ -435,3 +435,24 @@ async def test_paginated_discovery_rejects_repeated_cursor_without_looping() -> 
     # The first occurrence is followed by one repeated occurrence; no third
     # request is made with a cursor that the server has already returned.
     assert fake.pages == 2
+
+
+@pytest.mark.parametrize("target_kind", ["directory", "non_executable_file"])
+def test_stdio_rejects_non_executable_targets(tmp_path, target_kind: str) -> None:
+    if target_kind == "directory":
+        target = tmp_path / "not-an-executable"
+        target.mkdir()
+    else:
+        target = tmp_path / "not-executable"
+        target.write_text("plain text", encoding="utf-8")
+        target.chmod(0o600)
+
+    config = MCPServerConfig(
+        server_id="local",
+        transport="stdio",
+        command=str(target),
+        cwd=str(tmp_path),
+        workspace_root=str(tmp_path),
+    )
+    with pytest.raises(ValueError, match="executable regular file"):
+        MCPConnection(config, allowed_commands=frozenset({str(target)}))
