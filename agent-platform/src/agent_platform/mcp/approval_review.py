@@ -45,6 +45,12 @@ def validate_approval_review(record: Mapping[str, Any]) -> dict[str, Any]:
     except (TypeError, ValueError) as exc:
         raise ApprovalReviewValidationError("record must contain finite JSON values") from exc
 
+    # bool subclasses int in Python. Reject it explicitly at the trust boundary
+    # instead of relying on JSON Schema/Python numeric coercion semantics.
+    for field in ("created_at", "expires_at"):
+        if type(detached.get(field)) not in (int, float):
+            raise ApprovalReviewValidationError(f"{field} must be a numeric timestamp")
+
     errors = sorted(_VALIDATOR.iter_errors(detached), key=lambda error: list(error.path))
     if errors:
         raise ApprovalReviewValidationError("record does not match approval-review v1 schema")
