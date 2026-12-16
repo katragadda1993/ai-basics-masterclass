@@ -18,6 +18,8 @@ _SCHEMA_TEXT = files("agent_platform.schemas").joinpath("approval-review-v1.sche
 _SCHEMA = json.loads(_SCHEMA_TEXT)
 _VALIDATOR = Draft202012Validator(_SCHEMA)
 _MAX_LIFETIME_SECONDS = 15 * 60
+# Unix seconds through 9999-12-31T23:59:59Z; rejects absurd integer epochs.
+_MAX_TIMESTAMP_SECONDS = 253402300799
 _CONTROL = re.compile(r"[\x00-\x1f\x7f]")
 # This is a conservative display-field denylist, not a general-purpose secret
 # scanner. Raw arguments and headers must never enter approval-review records.
@@ -57,11 +59,12 @@ def validate_approval_review(record: Mapping[str, Any]) -> dict[str, Any]:
 
     created = detached["created_at"]
     expires = detached["expires_at"]
-    # math.isfinite converts integers to float and can itself raise OverflowError
-    # for arbitrarily large JSON integers. Integers are finite by definition;
-    # only floating-point values need an IEEE-754 finiteness check.
+    # Reject non-finite floats and out-of-range epochs before lifetime math.
+    # Integers are finite by definition; do not coerce arbitrary-size values.
     if any(type(value) is float and not math.isfinite(value) for value in (created, expires)):
         raise ApprovalReviewValidationError("timestamps must be finite")
+    if any(value < 0 or value > _MAX_TIMESTAMP_SECONDS for value in (created, expires)):
+        raise ApprovalReviewValidationError("timestamps must be Unix seconds in years 1970–9999")
     lifetime = expires - created
     if lifetime <= 0 or lifetime > _MAX_LIFETIME_SECONDS:
         raise ApprovalReviewValidationError(
