@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import asyncio
 import ipaddress
+import os
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal
@@ -118,7 +119,10 @@ class MCPConnection:
         if config.transport == "stdio":
             if not config.command or not Path(config.command).is_absolute():
                 raise ValueError("stdio command must be an absolute executable path")
-            command = str(Path(config.command).resolve(strict=True))
+            command_path = Path(config.command).resolve(strict=True)
+            if not command_path.is_file() or not os.access(command_path, os.X_OK):
+                raise ValueError("stdio command must resolve to an executable regular file")
+            command = str(command_path)
             allowed = {str(Path(item).resolve(strict=True)) for item in allowed_commands}
             if command not in allowed:
                 raise ValueError("stdio executable is not in the configured command allowlist")
