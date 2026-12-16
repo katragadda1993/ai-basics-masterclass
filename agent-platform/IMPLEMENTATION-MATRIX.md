@@ -1,0 +1,22 @@
+# Implementation matrix
+
+Status meanings: **implemented** means source exists; **tested** means tests have actually run in a supported environment; **experimental** means partial behavior without release guarantees; **planned** means not implemented.
+
+| Capability | Status | Evidence / limitation |
+|---|---|---|
+| Python package metadata | implemented | `pyproject.toml`; direct versions pinned; no transitive lockfile yet |
+| MCP stdio subprocess client | experimental | Official Python SDK adapter; allowlisted command, bounded argv, timeout and workspace cwd containment; not runtime-tested |
+| MCP catalog cache | implemented | Deterministic digest; schema alias normalization; operator risk labels included in cache identity |
+| MCP JSON Schema validation | implemented | Validation before dispatch; requires `jsonschema` |
+| MCP read/write grants | experimental | Exact server/tool/risk grants; default risk is write; operator configuration required |
+| Durable approvals | experimental | SQLite WAL, argument-bound, expiring, single-use tickets |
+| Credential-free GitHub-shaped MCP fixture | implemented | Local fixture only; not official GitHub integration |
+| MCP Streamable HTTP / OAuth | planned | Not implemented |
+| Resource/prompt listing, pagination, progress and reconnect supervisor | planned | Not implemented |
+| Authenticated approval inbox / CSRF | planned | Not implemented; no browser-facing consequential invocation |
+| Model gateway / capability probes | planned | Not implemented |
+| Repository-aware coding workflow / sandbox | planned | Not implemented |
+| Web UI / Docker Compose / VS Code extension | planned | Not implemented |
+| Quality gate / clean-install smoke test | planned | No local execution environment in this session |
+
+Do not infer deployment readiness from the presence of the package core.
