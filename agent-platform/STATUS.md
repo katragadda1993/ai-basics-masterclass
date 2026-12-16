@@ -1,3 +1,15 @@
+## Quality-gate record — 2026-12-16 (real stdio MCP lifecycle fixture)
+
+- Re-inspected the current official-SDK adapter, its configuration guards and existing mocked pagination/cancellation tests. The adapter had no credential-free test crossing the actual subprocess transport boundary.
+- Added `tests/fixtures/stdio_mcp_server.py`, a minimal official SDK v2 server exposing one deterministic `echo` tool. Added an integration test that launches it through the production `MCPConnection` stdio path, discovers the tool, invokes it, exits, then repeats with a fresh connection to exercise reconnect.
+- Alternatives: continue using mocked client objects (rejected: does not exercise framing/process lifecycle); invoke an external third-party MCP server (rejected: non-deterministic and credential/network dependent); launch a repository-owned SDK fixture as a child process (selected).
+- Commits: fixture `0ac4e2ae675a2a077c7515ed0b29b5f4201d1ae4`; integration test `1d58a649b634d904c9fb5112e938ac310af25889`.
+- Verification: fixture and test changes were committed. This session has no local checkout/runtime, so pytest, Ruff, mypy and an actual subprocess launch were NOT run. The test is not claimed as passing; GitHub read-back is pending final verification.
+- Failure considerations: each lifecycle uses a fresh process/client; test has a 15-second adapter deadline; it does not yet test abrupt server death mid-call, cancellation of an in-flight subprocess tool, or remote Streamable HTTP.
+- Benchmark impact: none measured. This improves MCP transport integration coverage, not coding-agent model/task performance.
+- Next: verify committed fixture/test contents, then add abrupt-disconnect and in-flight cancellation cases and run the focused integration test in a local checkout. Continue two-server acceptance work with a mocked GitHub-compatible contract; no credentials are assumed.
+- No hosted CI added. Curriculum and workflow-platform prototype untouched. No production-readiness claim.
+
 ## Quality-gate record — 2026-12-16 (stdio executable target validation)
 
 - Re-inspected the current MCP SDK adapter and its transport security tests. The stdio command allowlist canonicalized paths but did not verify that an allowed path was an executable regular file; a directory or non-executable file could pass configuration validation and fail only at process launch.
