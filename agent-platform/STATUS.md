@@ -1108,3 +1108,14 @@ Run the full focused provider/MCP test suites in a real checkout, then wire a us
 - Next milestone: add ingress-level body limits and concurrency tests for oversized invocations, then run MCP host/manager security tests in a local checkout.
 - No hosted CI changes; curriculum and `workflow-platform/` prototype untouched; no production-readiness claim.
 - Follow-up compatibility review kept the new optional constructor parameter at the end of the signature so existing positional calls to `MCPHost(catalog, max_result_bytes, approval_ttl_seconds, approval_store)` retain their meaning. Commit `4e4d1b5fedd625664ee020b7bd6d7d6c8c27cc53`; final source read-back verified.
+
+## Quality-gate record — 2026-12-16 (bounded-depth MCP argument parsing)
+
+- Re-inspected the current MCP host, host regression tests and product status. The host already caps serialized argument bytes and snapshots arguments before approval; however, deeply nested caller-supplied JSON could raise an unnormalized RecursionError during serialization/parsing.
+- Hardened the invocation boundary to convert serialization recursion failures into a stable ValueError and explicitly fail closed if JSON parsing exceeds parser recursion limits. Added a regression test with 2,000 nested arrays and asserted the transport is never called.
+- Alternatives: only byte limits (insufficient because a small deeply nested payload can exhaust recursion); silently flatten/truncate (unsafe because it changes tool semantics); explicit parser-depth enforcement with rejection (selected; no mutation of requested arguments).
+- GitHub writes are sequential because update_file requires the latest blob SHA. Pytest, Ruff, mypy, package install, security scans and application smoke tests are not available through this connector session and are NOT RUN. No test pass is claimed.
+- Benchmark impact: none measured; this is an adversarial-input regression, not a coding-agent benchmark result.
+- Remaining risk: Python JSON serialization allocates before the byte cap is checked; ingress request-body limits and bounded concurrency are still required. This guard is not a substitute for process isolation.
+- Next milestone: add request-body and concurrent invocation bounds at the API boundary, then run the MCP host tests in a clean local checkout.
+- No hosted CI, curriculum or prototype changes. No production-readiness claim.
