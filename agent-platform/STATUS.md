@@ -1221,3 +1221,5 @@ Run the full focused provider/MCP test suites in a real checkout, then wire a us
 - Benchmark impact: none measured; this is a durable authorization-state correctness fix, not a coding-agent benchmark result.
 - Remaining risks: authenticated operator session/CSRF, durable redacted review records, concurrent/replay UI tests, two-server MCP acceptance execution, provider runtime contracts, benchmark runner and coding sandbox remain incomplete. Browser-facing consequential invocation stays disabled.
 - No hosted CI added; curriculum and workflow-platform prototype untouched; no production-readiness claim.
+
+- Read-back correction: the first refactor had updated `approve` but left the same legacy finiteness guard in `reject` and `consume`. The final source commit `902d0e16aa9d0eab9b6efdc00d150806933d875b` applies the shared epoch validator to all three transitions. Final source read-back confirms three transition calls and zero remaining legacy `math.isfinite(now)` checks. Automated execution remains pending.
