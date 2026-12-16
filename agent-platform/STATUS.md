@@ -1157,3 +1157,15 @@ Run the full focused provider/MCP test suites in a real checkout, then wire a us
 - No hosted CI added. Curriculum and workflow-platform prototype untouched. No production-readiness claim.
 
 - Verification correction: the first source update in this session added the limit constant but its block replacement did not land; read-back caught the mismatch before reporting completion. A follow-up source commit `42b584ee42da8534086c229eed1cd7e5094b26fd` now enforces the tuple guard, 128-item limit and 32 KiB aggregate limit. Treat the earlier implementation commit as incomplete; the follow-up is authoritative. This is why post-write read-back is part of the quality gate.
+
+## Quality-gate record — 2026-12-16 (approval expiry/lock-wait regression)
+
+- Re-inspected the SQLite approval ledger and its transition tests. The implementation already performs a second expiry check after acquiring `BEGIN IMMEDIATE`; that concurrency invariant lacked a deterministic regression test.
+- Added `test_issue_rechecks_expiry_after_waiting_for_write_lock`. It advances a controlled clock between the fast preflight and the in-transaction check, then asserts that the expired ticket is not inserted.
+- Alternatives: timing/sleep-based concurrency test (rejected as flaky); invasive SQLite lock orchestration (unnecessary for this narrow invariant); deterministic clock advancement across the two checks (selected).
+- Commit: `93d59a7ea0d64c73a24381e5792dee61610c9f4b`.
+- Verification: source and test read-back are pending. This connector cannot run Python, pytest, Ruff or mypy; no test pass is claimed. No local install or app smoke test was run.
+- Security/recovery impact: prevents an approval ticket that expires while waiting for the SQLite write lock from entering the pending queue. Existing single-use and digest-binding behavior is unchanged. This test does not replace multi-process stress testing.
+- Benchmark impact: none measured; this is an approval-ledger correctness regression test.
+- Next: run the focused approval-store and concurrency tests from a clean local checkout; continue authenticated approval-inbox work only after identity/CSRF and durable redacted review-record gates are met.
+- No hosted CI added. Curriculum and `workflow-platform/` remain untouched; no production-readiness claim.
