@@ -405,3 +405,33 @@ async def test_paginated_discovery_propagates_cancellation_without_fetching_next
 
     assert cancelled.is_set()
     assert fake.pages == 2
+
+
+@pytest.mark.asyncio
+async def test_paginated_discovery_rejects_repeated_cursor_without_looping() -> None:
+    """A broken server must not trap discovery in a repeated-cursor loop."""
+    from types import SimpleNamespace
+
+    class RepeatingCursorClient:
+        def __init__(self) -> None:
+            self.pages = 0
+
+        async def list_tools(self, *, cursor: str | None = None) -> SimpleNamespace:
+            self.pages += 1
+            return SimpleNamespace(tools=[], next_cursor="same-cursor")
+
+    config = MCPServerConfig(
+        server_id="local-http",
+        transport="streamable_http",
+        endpoint="http://127.0.0.1:8000/mcp",
+    )
+    connection = MCPConnection(config, timeout_seconds=5)
+    fake = RepeatingCursorClient()
+    connection._client = fake  # type: ignore[assignment]
+
+    with pytest.raises(RuntimeError, match="repeated a pagination cursor"):
+        await connection.list_tools()
+
+    # The first occurrence is followed by one repeated occurrence; no third
+    # request is made with a cursor that the server has already returned.
+    assert fake.pages == 2
