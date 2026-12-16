@@ -159,7 +159,7 @@ The SDK transport adapter now repeats validation even when called without the de
 pytest tests/test_mcp_sdk_client.py tests/test_mcp_registry_validation.py -v
 ```
 
-These tests are committed but have not been executed in this environment. Host allowlisting still does not pin DNS resolution; use an egress policy/proxy before connecting untrusted remote endpoints.
+These tests are committed but have not been executed in this environment. The pagination regression coverage also verifies that caller cancellation interrupts an in-flight page and does not request subsequent pages. Host allowlisting still does not pin DNS resolution; use an egress policy/proxy before connecting untrusted remote endpoints.
 
 ## Durable MCP approval store (new, verification pending)
 
