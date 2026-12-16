@@ -111,3 +111,23 @@ async def test_audit_never_contains_arguments_or_ticket(tmp_path):
     assert "do-not-log" not in rendered
     assert "raw-ticket" not in rendered
     assert events[0]["outcome"] == "denied"
+
+
+@pytest.mark.asyncio
+async def test_grant_is_scoped_to_exact_tool_name(tmp_path):
+    store = AuthenticatedApprovalStore(tmp_path / "approvals.sqlite")
+    checked = []
+
+    def grant(operator_id, server_id, tool_name, risk):
+        checked.append((operator_id, server_id, tool_name, risk))
+        return tool_name == "list_records"
+
+    with pytest.raises(DispatchDenied):
+        await secure_dispatch(
+            approvals=store, operator_id="alice", server_id="records",
+            tool_name="delete_records", arguments={}, risk=ToolRisk.READ_ONLY,
+            approval_ticket=None, has_grant=grant,
+            invoke=lambda _: pytest.fail("unauthorized tool must not execute"),
+        )
+
+    assert checked == [("alice", "records", "delete_records", ToolRisk.READ_ONLY)]
