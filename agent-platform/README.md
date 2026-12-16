@@ -334,3 +334,16 @@ The current public MCP revision is `2026-07-28`. The SDK adapter remains the pro
 ## MCP invocation argument limits
 
 The unified MCP host now bounds serialized caller arguments before schema validation, approval-ticket creation or transport dispatch. The default is 256,000 UTF-8 bytes per invocation; configure `max_argument_bytes` when constructing `MCPHost`. Oversized and non-JSON payloads fail closed, and no tool call is made. This is an application-layer request bound; transport/server limits and per-tool schema constraints still apply.
+
+
+## GitHub-shaped MCP contract fixture
+
+A second credential-free official-SDK stdio fixture now models a small GitHub repository/issues surface. It exposes repository metadata and issue listing as read operations plus a create-issue tool for future host-policy tests. It does not contact GitHub, use credentials, or imply that a real GitHub MCP server is connected.
+
+Run the two stdio integration fixtures together from a clean development install:
+
+```bash
+pytest tests/test_mcp_stdio_integration.py tests/test_mcp_github_contract_fixture.py -v
+```
+
+These tests are committed but have not been executed in the connector-only environment. The second fixture currently tests discovery and read-only calls; approval/denial of its write-shaped tool is a separate pending host-policy test.
