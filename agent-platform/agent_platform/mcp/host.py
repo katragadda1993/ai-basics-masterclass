@@ -20,16 +20,6 @@ class MCPHost:
         self.catalog = catalog
         self.approval_store = approval_store
 
-    @staticmethod
-    def _risk(tool: dict[str, Any]) -> ToolRisk:
-        # Server annotations are untrusted hints, never authorization grants.
-        hints = tool.get("annotations") or {}
-        if hints.get("destructiveHint") is True or hints.get("openWorldHint") is True:
-            return ToolRisk.CONSEQUENTIAL
-        if hints.get("readOnlyHint") is True:
-            return ToolRisk.READ
-        return ToolRisk.WRITE
-
     async def invoke(self, *, server_id: str, tool_name: str, arguments: dict[str, Any],
                      grant: ToolGrant | None, transport: ToolTransport,
                      approval_id: str | None = None) -> Invocation:
@@ -48,7 +38,10 @@ class MCPHost:
             return Invocation(Decision.DENY, reason="tool schema is invalid")
         if errors:
             return Invocation(Decision.DENY, reason="tool arguments do not match the advertised schema")
-        risk = self._risk(tool)
+        try:
+            risk = ToolRisk(tool["_risk"])
+        except (KeyError, ValueError):
+            return Invocation(Decision.DENY, reason="operator risk classification is missing or invalid")
         if grant is None or not grant.permits(server_id, tool_name, risk):
             return Invocation(Decision.DENY, reason="no matching least-privilege tool grant")
         if risk is ToolRisk.READ:
