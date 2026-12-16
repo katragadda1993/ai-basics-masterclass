@@ -288,3 +288,30 @@ def test_issue_rechecks_expiry_after_waiting_for_write_lock(
     with sqlite3.connect(store.path) as connection:
         count = connection.execute("SELECT COUNT(*) FROM mcp_approvals").fetchone()[0]
     assert count == 0
+
+
+
+@pytest.mark.parametrize("invalid_epoch", [-1, 10**400])
+def test_issue_rejects_out_of_range_epoch_before_database_write(
+    tmp_path: Any, invalid_epoch: int
+) -> None:
+    store = SQLiteApprovalStore(str(tmp_path / "approvals.sqlite3"))
+    with pytest.raises(ValueError, match="Unix seconds"):
+        store.issue("out-of-range", "digest", invalid_epoch, limit=10)
+    with sqlite3.connect(store.path) as connection:
+        count = connection.execute("SELECT COUNT(*) FROM mcp_approvals").fetchone()[0]
+    assert count == 0
+
+
+@pytest.mark.parametrize("method_name", ["approve", "reject", "consume"])
+@pytest.mark.parametrize("invalid_epoch", [-1, 10**400])
+def test_transitions_reject_out_of_range_clock_values(
+    tmp_path: Any, method_name: str, invalid_epoch: int
+) -> None:
+    store = SQLiteApprovalStore(str(tmp_path / "approvals.sqlite3"))
+    operation = getattr(store, method_name)
+    with pytest.raises(ValueError, match="Unix seconds"):
+        if method_name == "consume":
+            operation("ticket", "digest", invalid_epoch)
+        else:
+            operation("ticket", invalid_epoch)
