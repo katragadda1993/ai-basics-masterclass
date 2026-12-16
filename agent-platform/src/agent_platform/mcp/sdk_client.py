@@ -135,9 +135,13 @@ class MCPConnection:
             if not root.is_dir() or not cwd.is_dir() or not cwd.is_relative_to(root):
                 raise ValueError("stdio working directory must remain inside the workspace root")
             _validate_env(config.env)
-            if any(not isinstance(arg, str) or any(char in arg for char in ("\x00", "\n", "\r")) for arg in config.args):
+            if not isinstance(config.args, tuple):
+                raise ValueError("stdio arguments must be an immutable tuple")
+            if len(config.args) > _MAX_STDIO_ARGS:
+                raise ValueError(f"stdio arguments exceed the {_MAX_STDIO_ARGS}-argument limit")
+            if any(not isinstance(arg, str) or any(char in arg for char in ("\\x00", "\\n", "\\r")) for arg in config.args):
                 raise ValueError("stdio arguments must be strings without NUL bytes or line breaks")
-            if sum(len(arg.encode("utf-8")) for arg in config.args) > 32_768:
+            if sum(len(arg.encode("utf-8")) for arg in config.args) > _MAX_STDIO_ARGS_BYTES:
                 raise ValueError("Combined stdio arguments exceed the 32 KiB safety limit")
             self._target = StdioServerParameters(command=command, args=list(config.args), env=dict(config.env), cwd=str(cwd))
         elif config.transport == "streamable_http":
