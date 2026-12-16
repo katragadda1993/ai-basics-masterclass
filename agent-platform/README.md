@@ -30,7 +30,7 @@ The GitHub-shaped fixture is local-only; it is **not** the official GitHub MCP s
 
 ## Security boundary
 
-MCP tool annotations and descriptions are untrusted metadata. The host never grants access from those fields. An operator must classify each tool using `CatalogCache.update(..., risk_overrides=...)`; tools default to `write`. Grants are exact to server ID, tool name and risk. Write calls create an approval ticket; the ticket is consumed atomically before the external call and cannot be replayed.
+MCP tool annotations and descriptions are untrusted metadata. The host never grants access from those fields. An operator must classify each tool using `CatalogCache.update(..., risk_overrides=...)`; tools default to `write`. Grants are exact to operator, server ID, tool name and risk; a grant for one tool cannot authorize another tool on the same server. Write calls create an approval ticket; the ticket is consumed atomically before the external call and cannot be replayed.
 
 ```python
 catalog.update(
