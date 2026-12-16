@@ -1107,3 +1107,4 @@ Run the full focused provider/MCP test suites in a real checkout, then wire a us
 - Remaining risks: serialization allocates its representation before the byte check; API ingress limits and transport limits remain required. Full MCP two-server acceptance, modern/legacy HTTP conformance, provider runtime contracts, coding sandbox and VS Code extension remain incomplete.
 - Next milestone: add ingress-level body limits and concurrency tests for oversized invocations, then run MCP host/manager security tests in a local checkout.
 - No hosted CI changes; curriculum and `workflow-platform/` prototype untouched; no production-readiness claim.
+- Follow-up compatibility review kept the new optional constructor parameter at the end of the signature so existing positional calls to `MCPHost(catalog, max_result_bytes, approval_ttl_seconds, approval_store)` retain their meaning. Commit `4e4d1b5fedd625664ee020b7bd6d7d6c8c27cc53`; final source read-back verified.
