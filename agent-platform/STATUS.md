@@ -1,3 +1,16 @@
+## Quality-gate record — 2026-12-16 (approval timestamp integer overflow)
+
+- Re-inspected the current approval-review validator and regression tests after the previous Boolean timestamp fix. The exact-type guard correctly excludes booleans, but `math.isfinite()` converts arbitrary-size Python integers to float and can raise an uncaught `OverflowError`. A syntactically valid, very large integer timestamp could therefore escape the validator's documented error type.
+- Changed finiteness checking to apply only to exact `float` values; integers are finite by definition and their computed lifetime is still constrained to a positive maximum of 15 minutes. JSON detachment now also normalizes serialization `OverflowError` and `RecursionError` into `ApprovalReviewValidationError`.
+- Added regression tests for 10**400 timestamps in both timestamp fields. Existing Boolean and detached-record tests remain.
+- Commits: implementation correction `814d424406dcce7054c0328ad5482f3684c809a8`; regression tests `2c597363b4d171940d270e23388026504d6d8946`. An initial implementation commit `978cd9ebcacc6c95c7240dcf80d8816b0854afab` was immediately corrected after read-back revealed escaped regex literals; authoritative source is the follow-up commit. Final read-back confirms original control-character and secret patterns are preserved.
+- Alternatives: catch OverflowError around each finiteness check (rejected: unnecessarily treats valid integers as float-convertible); cap timestamp magnitude without a domain requirement (rejected: arbitrary policy); exact float finiteness plus integer lifetime bound (selected).
+- Verification: source and test files were fetched again from GitHub; regexes, code and regression cases were inspected. Python/pytest/Ruff/mypy and application smoke tests were NOT run because this session has no local checkout/runtime. No automated pass is claimed.
+- Security/recovery: malformed JSON serialization and extreme numeric metadata now fail with the validator's stable exception; no coercion or truncation occurs. This does not change approval authority, dispatch, or the outstanding authenticated inbox/CSRF blocker.
+- Benchmark impact: none measured; this is a trust-boundary correctness fix, not a coding-agent benchmark result.
+- Next: continue the authenticated operator-session/CSRF and durable redacted approval inbox work; keep browser-facing consequential invocation disabled until those gates and runtime tests pass.
+- No hosted CI added. Curriculum and `workflow-platform/` prototype untouched. No production-readiness claim.
+
 ## Quality-gate record — 2026-12-16 (approval review timestamp type integrity)
 
 - Re-inspected the approval-review validator, JSON Schema, approval-store timestamp checks and existing regression tests. The SQLite ledger already rejects booleans explicitly because Python treats `bool` as an `int`; the redacted approval-review validator relied on later JSON Schema validation instead of enforcing the same boundary invariant directly.
