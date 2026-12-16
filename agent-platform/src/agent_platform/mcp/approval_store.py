@@ -92,7 +92,13 @@ class SQLiteApprovalStore:
             raise ValueError("Approval expiry must be in the future")
         with closing(self._connect()) as connection:
             connection.execute("BEGIN IMMEDIATE")
-            connection.execute("DELETE FROM mcp_approvals WHERE expires_at <= ?", (time.time(),))
+            # Re-check under the write transaction. A ticket can expire after
+            # the fast preflight check but before SQLite acquires its write lock.
+            now = time.time()
+            connection.execute("DELETE FROM mcp_approvals WHERE expires_at <= ?", (now,))
+            if expires_at <= now:
+                connection.rollback()
+                return False
             count = connection.execute(
                 "SELECT COUNT(*) FROM mcp_approvals WHERE status='pending'"
             ).fetchone()[0]
