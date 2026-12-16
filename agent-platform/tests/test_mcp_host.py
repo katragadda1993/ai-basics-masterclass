@@ -224,3 +224,20 @@ async def test_non_json_arguments_are_rejected_before_transport(setup: tuple[MCP
             arguments={"key": object()}, grant=grant, transport=transport,
         )
     assert transport.calls == 0
+
+@pytest.mark.asyncio
+async def test_oversized_arguments_are_rejected_before_transport(setup: tuple[MCPHost, ToolGrant]) -> None:
+    catalog_host, grant = setup
+    host = MCPHost(catalog_host._catalog, max_argument_bytes=32)
+    transport = FakeTransport()
+    with pytest.raises(ValueError, match="arguments exceed configured size limit"):
+        await host.invoke(
+            server_id="local", tool_name="read_item",
+            arguments={"key": "x" * 64}, grant=grant, transport=transport,
+        )
+    assert transport.calls == 0
+
+
+def test_argument_size_limit_must_be_positive() -> None:
+    with pytest.raises(ValueError, match="max_argument_bytes"):
+        MCPHost(CatalogCache(), max_argument_bytes=0)
