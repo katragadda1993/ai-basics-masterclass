@@ -26,8 +26,6 @@ class SQLiteApprovalStore:
         if value < 0 or value > cls._MAX_EPOCH_SECONDS:
             raise ValueError(f"{label} must be Unix seconds in years 1970–9999")
 
-    """Cross-process, single-use approval ledger backed by local SQLite."""
-
     def __init__(self, database_path: str) -> None:
         self.path = Path(database_path).expanduser()
         self.path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
