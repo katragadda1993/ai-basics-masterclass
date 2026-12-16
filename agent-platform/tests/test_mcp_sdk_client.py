@@ -495,3 +495,29 @@ async def test_stdio_mock_server_discovers_calls_and_reconnects(tmp_path) -> Non
                 for item in result["content"]
                 if isinstance(item, dict)
             )
+
+
+def test_stdio_rejects_excessive_argument_count(tmp_path) -> None:
+    config = MCPServerConfig(
+        server_id="local",
+        transport="stdio",
+        command=sys.executable,
+        cwd=str(tmp_path),
+        workspace_root=str(tmp_path),
+        args=tuple("" for _ in range(129)),
+    )
+    with pytest.raises(ValueError, match="128-argument limit"):
+        MCPConnection(config, allowed_commands=frozenset({sys.executable}))
+
+
+def test_stdio_requires_immutable_argument_tuple(tmp_path) -> None:
+    config = MCPServerConfig(
+        server_id="local",
+        transport="stdio",
+        command=sys.executable,
+        cwd=str(tmp_path),
+        workspace_root=str(tmp_path),
+        args=["--version"],
+    )
+    with pytest.raises(ValueError, match="immutable tuple"):
+        MCPConnection(config, allowed_commands=frozenset({sys.executable}))
