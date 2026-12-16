@@ -23,7 +23,7 @@ class DispatchDenied(PermissionError):
     """The operator lacks a grant or a valid one-time approval."""
 
 
-GrantChecker = Callable[[str, str, ToolRisk], bool]
+GrantChecker = Callable[[str, str, str, ToolRisk], bool]
 AuditSink = Callable[[Mapping[str, Any]], None]
 
 
@@ -62,7 +62,8 @@ async def secure_dispatch(
             })
 
     try:
-        if not has_grant(operator_id, server_id, risk):
+        # Grants are tool-scoped, not merely server-scoped.
+        if not has_grant(operator_id, server_id, tool_name, risk):
             raise DispatchDenied("dispatch denied")
         if risk is not ToolRisk.READ_ONLY:
             if not approval_ticket:
