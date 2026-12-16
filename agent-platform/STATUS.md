@@ -1194,3 +1194,16 @@ Run the full focused provider/MCP test suites in a real checkout, then wire a us
 - Benchmark impact: none measured; this is an approval-ledger correctness regression test.
 - Next: run the focused approval-store and concurrency tests from a clean local checkout; continue authenticated approval-inbox work only after identity/CSRF and durable redacted review-record gates are met.
 - No hosted CI added. Curriculum and `workflow-platform/` remain untouched; no production-readiness claim.
+
+
+## Quality-gate record — 2026-12-16 (approval epoch range boundary)
+
+- Re-inspected the approval-review validator, JSON Schema and tests. The previous overflow hardening avoided converting arbitrarily large integers to float, but the regression test incorrectly accepted a pair of enormous timestamps when their difference was within the 15-minute lifetime. Numeric finiteness alone is insufficient: these values are not meaningful Unix epoch seconds and can break downstream date/rendering code.
+- Added a shared semantic upper bound of 253402300799 (9999-12-31T23:59:59 UTC) and non-negative Unix epoch checks; mirrored the bounds in the versioned JSON Schema. Replaced the erroneous large-integer acceptance test with rejection tests for both fields, added negative-epoch cases, and added the maximum-boundary acceptance case.
+- Alternatives: arbitrary-size integer acceptance (rejected: downstream conversion hazard); machine float maximum (rejected: not a meaningful timestamp); Unix epoch range through year 9999 (selected and schema-enforced).
+- Commits: validator `54be605f2656453a12a555f55b4a40500b58e28d`; schema `b9b249f96de8784e460d4326c2880e5174c9b672`; tests `ba8a08f57c39c84591e69cb6bf7303c544da84b4`.
+- Verification: GitHub accepted all three sequential updates. Local pytest, Ruff, mypy, package install and app smoke tests were NOT run; this session has no local checkout/runtime. Final read-back is being performed; no automated pass is claimed.
+- Security/recovery: timestamps outside 1970–9999 now fail before review display/persistence; JSON Schema and semantic validation agree. The fix does not establish operator identity, CSRF protection or approval dispatch authority.
+- Benchmark impact: none measured; approval metadata correctness only.
+- Remaining risks: authenticated operator inbox/CSRF, durable redacted review records, concurrent/replay tests, modern/legacy MCP transport execution, provider contracts and coding-agent benchmark runner remain outstanding. Browser-facing consequential invocation must remain disabled.
+- No hosted CI added. Curriculum and `workflow-platform/` prototype untouched. No production-readiness claim.
