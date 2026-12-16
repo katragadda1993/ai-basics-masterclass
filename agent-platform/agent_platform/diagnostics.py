@@ -25,21 +25,20 @@ class FailureClass(StrEnum):
 
 
 _SECRET_KEY = re.compile(r"(authorization|api[_-]?key|token|secret|password|credential)", re.I)
-_BEARER = re.compile(r"(?i)\\bBearer\\s+[A-Za-z0-9._~+/=-]+")
+_BEARER = re.compile(r"(?i)\bBearer\s+[A-Za-z0-9._~+/=-]+")
 _KEY_VALUE = re.compile(
-    r"(?i)(api[_-]?key|access[_-]?token|client[_-]?secret|password)\\s*[:=]\\s*[^\\s,;]+"
+    r"(?i)(api[_-]?key|access[_-]?token|client[_-]?secret|password)\s*[:=]\s*[^\s,;]+"
 )
 _QUERY_SECRET = re.compile(
-    r"(?i)([?&](?:access_token|api_key|apikey|token|client_secret|password)=)[^&#\\s]+"
+    r"(?i)([?&](?:access_token|api_key|apikey|token|client_secret|password)=)[^&#\s]+"
 )
-# Recognize common opaque credentials even when they appear in innocently named fields.
 _OPAQUE_CREDENTIALS = re.compile(
-    r"(?i)\\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|"
+    r"(?i)\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|"
     r"AKIA[0-9A-Z]{16}|sk-[A-Za-z0-9_-]{20,}|xox[baprs]-[A-Za-z0-9-]{10,}|"
-    r"npm_[A-Za-z0-9]{20,}|AIza[0-9A-Za-z_-]{30,})\\b"
+    r"npm_[A-Za-z0-9]{20,}|AIza[0-9A-Za-z_-]{30,})\b"
 )
-_JWT = re.compile(r"\\beyJ[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9_-]{8,}\\b")
-_URL_USERINFO = re.compile(r"(https?://)[^/@\\s:]+:[^/@\\s]+@", re.I)
+_JWT = re.compile(r"\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b")
+_URL_USERINFO = re.compile(r"(https?://)[^/@\s:]+:[^/@\s]+@", re.I)
 _PRIVATE_KEY = re.compile(
     r"-----BEGIN (?:RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----.*?"
     r"-----END (?:RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----",
@@ -49,9 +48,9 @@ _PRIVATE_KEY = re.compile(
 
 def _redact_string(value: str) -> str:
     value = _BEARER.sub("Bearer [REDACTED]", value)
-    value = _KEY_VALUE.sub(r"\\1=[REDACTED]", value)
-    value = _QUERY_SECRET.sub(r"\\1[REDACTED]", value)
-    value = _URL_USERINFO.sub(r"\\1[REDACTED]@", value)
+    value = _KEY_VALUE.sub(r"\1=[REDACTED]", value)
+    value = _QUERY_SECRET.sub(r"\1[REDACTED]", value)
+    value = _URL_USERINFO.sub(r"\1[REDACTED]@", value)
     value = _OPAQUE_CREDENTIALS.sub("[REDACTED]", value)
     value = _JWT.sub("[REDACTED]", value)
     value = _PRIVATE_KEY.sub("[REDACTED PRIVATE KEY]", value)
