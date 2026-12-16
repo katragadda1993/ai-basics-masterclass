@@ -330,3 +330,7 @@ These are task specifications and schemas, **not executed benchmark results**. R
 ## Current MCP specification adoption (2026-12-16)
 
 The current public MCP revision is `2026-07-28`. The SDK adapter remains the protocol boundary; do not infer full stateless Streamable HTTP conformance from the dependency major version alone. The implementation target, legacy compatibility expectations, cache rules, deprecations and required runtime tests are recorded in [MCP 2026 spec adoption notes](docs/MCP_2026_SPEC_ADOPTION.md). Modern HTTP stateless behavior and legacy handshake behavior are both marked runtime-verification-pending until tests run against the exact locked SDK. OAuth and effective authenticated tool grants remain incomplete.
+
+## MCP invocation argument limits
+
+The unified MCP host now bounds serialized caller arguments before schema validation, approval-ticket creation or transport dispatch. The default is 256,000 UTF-8 bytes per invocation; configure `max_argument_bytes` when constructing `MCPHost`. Oversized and non-JSON payloads fail closed, and no tool call is made. This is an application-layer request bound; transport/server limits and per-tool schema constraints still apply.
