@@ -11,7 +11,7 @@ This folder contains the standalone product implementation. The current delivera
 - Transport-neutral connection/lifecycle protocols; the registry accepts stdio and HTTP config types.
 - Deterministic tool catalog with operator-owned risk labels.
 - Central `CatalogCache.validate_arguments(...)` helper for validating untrusted model-supplied JSON against discovered tool schemas; authorization and approval remain separate mandatory checks.
-- Durable SQLite approval tickets bound to operator identity, server, tool and canonical arguments; expiry and single-use consumption. Tickets created before the operator-binding migration have a NULL operator and cannot be approved or consumed.
+- Durable SQLite approval tickets bound to operator identity, server, tool, canonical arguments and the complete discovered catalog/risk-policy fingerprint; expiry and single-use consumption. Any catalog/schema/description/risk change invalidates previously approved tickets. Tickets created before the operator-binding migration have a NULL operator and cannot be approved or consumed.
 - Credential-free local GitHub-shaped MCP fixture.
 
 ## Install and run focused tests
