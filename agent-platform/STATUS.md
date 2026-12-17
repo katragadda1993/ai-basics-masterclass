@@ -114,3 +114,18 @@
 - Remaining risk: this gate is not yet wired to an authenticated web/API approval inbox or durable grant-management UI. Audit remains callback-based rather than transactionally coupled to the approval database. OAuth, modern MCP HTTP transport, full local mock-server acceptance suite and runtime checks remain outstanding.
 - Benchmark impact: no coding benchmark run; no success-rate, token, cost or latency claims. This closes a critical policy seam needed before end-to-end MCP integration.
 - No hosted CI added; curriculum and `workflow-platform/` prototype untouched; no production-readiness claim.
+
+
+## Quality-gate record — 2026-12-17 (MCP catalog mutation isolation)
+
+- Re-inspected the latest committed catalog, invocation gate, approval store and regression suite. Adversarial review found a trust-boundary flaw: get() and find() returned shallow copies, leaving nested JSON Schema dictionaries shared with the cache. A caller holding a returned catalog row could mutate the cached validation policy; normalization also retained nested references to caller-owned discovery data.
+- Deep-copied untrusted discovery rows on ingestion and made public catalog reads defensive deep copies. Validated arguments are now returned as a deep copy so nested values passed downstream do not alias the model-owned object.
+- Added regression tests that mutate a nested schema through a returned catalog row and mutate the original discovery input after registration. Both mutations must leave the authoritative schema unchanged.
+- Alternatives: freeze every nested structure (more invasive and awkward for JSON SDK objects); expose immutable wrappers (serialization complexity); deep-copy at trust boundaries (selected: simple, explicit isolation; cost proportional to catalog/argument size).
+- Changed paths: agent-platform/agent_platform/mcp/catalog.py and agent-platform/tests/test_mcp_invocation.py.
+- Commits: implementation d5d8fc60cac9ebd22abbac9ae81a274a5ce3b877; tests d84862acad2d04867307616cc20c72be3aa7534a. Both writes succeeded. Read-back and commit verification remain to be performed.
+- Verification: no local Python runtime is exposed in this session. Pytest, Ruff, mypy, install, dependency/secret scans and smoke tests were NOT run. No automated pass count is claimed.
+- Adversarial scope: cache schema mutation and caller-owned input aliasing are covered. This does not defend against a remote MCP server changing tool semantics after discovery; catalog refresh/invalidation and server trust remain separate concerns.
+- Benchmark impact: no model/task benchmark run; no accuracy, latency or token savings claimed. This closes a schema-policy mutation path in the pre-invocation security boundary.
+- Remaining risks: invocation gate is not wired to authenticated UI/API, audit is not transactional, and modern 2026-07-28 HTTP compatibility, OAuth and end-to-end MCP fixture execution remain incomplete.
+- No hosted CI added; curriculum and workflow-platform prototype untouched; no production-readiness claim.
