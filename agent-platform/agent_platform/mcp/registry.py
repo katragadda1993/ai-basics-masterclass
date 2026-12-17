@@ -124,6 +124,12 @@ class MCPServerRegistry:
     async def set_enabled(self, server_id: str, enabled: bool) -> None:
         entry = self._entry(server_id)
         async with entry.lock:
+            # Treat repeated settings updates as idempotent. In particular, an
+            # "enabled=true" refresh must not mark a live connection disconnected
+            # or cause the next connect() to create a second transport.
+            if enabled == entry.enabled:
+                return
+
             if not enabled and entry.connection is not None:
                 manager = entry.connection
                 entry.connection = None
@@ -133,6 +139,7 @@ class MCPServerRegistry:
                     entry.enabled = False
                     entry.state = ServerState.DISABLED
                 return
+
             entry.enabled = enabled
             entry.state = ServerState.DISCONNECTED if enabled else ServerState.DISABLED
 
