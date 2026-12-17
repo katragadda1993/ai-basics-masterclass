@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import asyncio
 import pytest
 
 from agent_platform.mcp.approval_store import SQLiteApprovalStore
@@ -28,17 +27,17 @@ def setup(tmp_path, *, grant=True, audit=None):
         catalog, SQLiteApprovalStore(str(tmp_path / "approvals.db")),
         lambda _: conn, lambda operator, server, tool, risk: grant, audit,
     )
-    return gate, conn
+    return gate, conn, catalog
 
 
 @pytest.mark.asyncio
 async def test_read_call_requires_exact_grant_and_valid_schema(tmp_path):
-    gate, conn = setup(tmp_path)
+    gate, conn, _ = setup(tmp_path)
     assert await gate.invoke("alice", "local", "read_item", {"id": 1}) == {"ok": True}
     assert len(conn.calls) == 1
     with pytest.raises(ValueError, match="invalid arguments"):
         await gate.invoke("alice", "local", "read_item", {"id": "1"})
-    denied, denied_conn = setup(tmp_path / "denied", grant=False)
+    denied, denied_conn, _ = setup(tmp_path / "denied", grant=False)
     with pytest.raises(PermissionError, match="no grant"):
         await denied.invoke("alice", "local", "read_item", {"id": 1})
     assert denied_conn.calls == []
@@ -46,7 +45,7 @@ async def test_read_call_requires_exact_grant_and_valid_schema(tmp_path):
 
 @pytest.mark.asyncio
 async def test_write_requires_argument_bound_single_use_approval(tmp_path):
-    gate, conn = setup(tmp_path)
+    gate, conn, _ = setup(tmp_path)
     ticket = gate.prepare("alice", "local", "write_item", {"value": "safe"})
     assert ticket
     assert gate.approvals.approve(ticket)
@@ -63,6 +62,27 @@ async def test_write_requires_argument_bound_single_use_approval(tmp_path):
 
 @pytest.mark.asyncio
 async def test_no_connection_resolution_before_authorization(tmp_path):
-    gate, _ = setup(tmp_path, grant=False)
+    gate, _, _ = setup(tmp_path, grant=False)
     with pytest.raises(PermissionError):
         await gate.invoke("alice", "local", "write_item", {"value": "x"})
+
+
+def test_catalog_reads_cannot_mutate_cached_schema_or_risk(tmp_path):
+    _, _, catalog = setup(tmp_path)
+    exposed = catalog.get("local")
+    exposed[0]["inputSchema"]["properties"]["id"]["type"] = "string"
+    exposed[0]["_risk"] = "read"
+    found = catalog.find("local", "read_item")
+    assert found is not None
+    assert found["_risk"] == "read"
+    with pytest.raises(ValueError, match="invalid arguments"):
+        catalog.validate_arguments("local", "read_item", {"id": "1"})
+
+
+def test_catalog_normalizes_caller_owned_data_without_aliasing():
+    source = [{"name": "nested", "inputSchema": {"type": "object", "properties": {"meta": {"type": "object"}}}}]
+    catalog = CatalogCache()
+    catalog.update("local", source)
+    source[0]["inputSchema"]["properties"]["meta"]["type"] = "string"
+    with pytest.raises(ValueError, match="invalid arguments"):
+        catalog.validate_arguments("local", "nested", {"meta": {}})
