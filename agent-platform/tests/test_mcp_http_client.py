@@ -3,7 +3,8 @@ from __future__ import annotations
 from dataclasses import FrozenInstanceError
 import pytest
 
-from agent_platform.mcp.http_client import MCPHTTPServerConfig, validate_http_endpoint
+from agent_platform.mcp.connection_protocol import MCPConnectionProtocol
+from agent_platform.mcp.http_client import MCPHTTPConnection, MCPHTTPServerConfig, validate_http_endpoint
 
 
 def config(**overrides):
@@ -65,3 +66,8 @@ def test_bounds_timeouts_and_rejects_header_injection():
 def test_secret_headers_are_not_exposed_in_config_repr():
     cfg = config(headers={"Authorization": "Bearer never-print-this"})
     assert "never-print-this" not in repr(cfg)
+
+
+def test_http_adapter_satisfies_transport_neutral_contract():
+    connection = MCPHTTPConnection(config())
+    assert isinstance(connection, MCPConnectionProtocol)
