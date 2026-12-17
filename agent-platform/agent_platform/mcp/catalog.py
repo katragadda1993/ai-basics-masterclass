@@ -13,8 +13,7 @@ class CatalogCache:
 
     Discovery data is untrusted: reject malformed schemas and ambiguous names
     before a catalog can be used for invocation or task-scoped tool selection.
-    All public reads are defensive deep copies so callers cannot mutate the
-    trusted validation policy through nested JSON Schema objects.
+    All public reads are defensive deep copies.
     """
 
     def __init__(self) -> None:
@@ -65,6 +64,13 @@ class CatalogCache:
         self._items[server_id] = (digest, rows)
         return changed
 
+    def fingerprint(self, server_id: str) -> str:
+        """Return the current digest of schemas and operator-owned risk labels."""
+        try:
+            return self._items[server_id][0]
+        except KeyError as exc:
+            raise ValueError(f"unknown MCP server catalog {server_id!r}") from exc
+
     def get(self, server_id: str) -> list[dict[str, Any]]:
         return copy.deepcopy(self._items.get(server_id, ("", []))[1])
 
@@ -72,11 +78,7 @@ class CatalogCache:
         return next((x for x in self.get(server_id) if x.get("name") == tool_name), None)
 
     def validate_arguments(self, server_id: str, tool_name: str, arguments: Any) -> dict[str, Any]:
-        """Validate untrusted model-supplied arguments against the discovered schema.
-
-        This is a pre-invocation guard, not an authorization decision. The caller
-        must still enforce the operator's per-tool permission and approval policy.
-        """
+        """Validate untrusted model-supplied arguments; this is not authorization."""
         tool = self.find(server_id, tool_name)
         if tool is None:
             raise ValueError(f"unknown MCP tool {tool_name!r} on server {server_id!r}")
