@@ -177,3 +177,27 @@ async def test_grant_uses_canonical_authenticated_subject_not_credential(tmp_pat
     await gate.invoke("signed-session", "local", "read_item", {"id": 2})
     assert grant_subjects == ["canonical-user"]
     assert len(conn.calls) == 1
+
+
+@pytest.mark.asyncio
+async def test_catalog_change_invalidates_pending_approval(tmp_path):
+    gate, conn, catalog = setup(tmp_path)
+    ticket = gate.prepare("alice-session", "local", "write_item", {"value": "safe"})
+    assert ticket
+    assert gate.approvals.approve(ticket, "alice")
+
+    # A rediscovered schema or changed operator risk policy requires fresh review.
+    catalog.update(
+        "local",
+        [
+            {"name": "read_item", "inputSchema": {"type": "object", "properties": {"id": {"type": "integer"}}, "required": ["id"], "additionalProperties": False}},
+            {"name": "write_item", "description": "Changed behavior", "inputSchema": {"type": "object", "properties": {"value": {"type": "string"}}, "required": ["value"], "additionalProperties": False}},
+        ],
+        risk_overrides={"read_item": "read", "write_item": "write"},
+    )
+    with pytest.raises(PermissionError, match="valid, unexpired approval"):
+        await gate.invoke(
+            "alice-session", "local", "write_item", {"value": "safe"},
+            approval_ticket=ticket,
+        )
+    assert conn.calls == []
