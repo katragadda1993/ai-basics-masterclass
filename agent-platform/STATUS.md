@@ -50,3 +50,17 @@
 - Benchmark impact: benchmark not executed; no accuracy, token, latency or model-comparison claim. This supplies the common data contract needed for provider contract tests and honest model comparisons.
 - Remaining risks: these are evidence records, not active probes; no Chat Completions/Responses API adapters, streaming/tool-call protocol harness, provider failure classification integration or local-only egress test added in this slice. Existing MCP approval audit remains best-effort under audit-store failure. MCP v2 Streamable HTTP/OAuth and browser approval UI remain outstanding.
 - No hosted CI added; curriculum and `workflow-platform/` prototype untouched. No production-readiness claim.
+
+
+## Quality-gate record — 2026-12-17 (provider tool-call normalization)
+
+- Re-inspected current status, capability profile, diagnostics, MCP registry, catalog, SDK adapter and package metadata. The capability profile existed but no strict response normalizer protected the future dispatcher from malformed or mis-associated model tool calls.
+- Added `agent_platform/provider_contracts.py`: strict Chat Completions single-choice assistant-turn normalization; validates role, IDs, function names, JSON-object arguments and finish-reason consistency. Added result association by exact tool-call ID, rejecting missing, foreign and duplicate results and malformed error flags. Added negative and multi-call tests plus a contract note.
+- Alternatives: pass provider SDK objects directly to the agent loop (rejected: provider-specific shapes leak into orchestration); permissively coerce malformed JSON (rejected: model output could invoke a different operation); normalize into a small typed contract and fail closed (selected).
+- Changed paths: `agent-platform/agent_platform/provider_contracts.py`, `agent-platform/tests/test_provider_contracts.py`, `agent-platform/docs/PROVIDER_CONTRACTS.md`, `agent-platform/IMPLEMENTATION-MATRIX.md`.
+- Commits: implementation `fa5dafda188bec7880c43f1bb74ebec4dbd0d2ed`; tests `13b7291f42d73b6cd6bd51fcd79ea9abb5794f20`; documentation `594a67ee34427b947573c8f01b4650b6c82f7360`; stricter result flag validation `035a3ad3843a4f5a4627343682bec28a1eba3f62`; matrix `1a0981606af8bb8226913ef595be0d2d90c7846a`.
+- Verification: GitHub writes completed. Local pytest, Ruff, mypy, install, security scans and smoke tests were not available and were NOT run. No automated pass count is claimed.
+- Public-spec check: on 2026-12-17, the official MCP 2026-07-28 revision remains the current published revision found. It removes protocol-level sessions and the standalone GET stream; Streamable HTTP uses per-request POST with JSON or request-scoped SSE, required `MCP-Protocol-Version`, `Mcp-Method` and applicable `Mcp-Name` headers. Source: https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/docs/specification/2026-07-28/basic/transports/streamable-http.mdx. This product still has no Streamable HTTP adapter; SDK v1.26 is pinned.
+- Benchmark impact: no benchmark run and no model success, token, cost or latency claims. This establishes a fail-closed seam before tool dispatch and future provider-specific adapters.
+- Remaining risks: no Responses API normalization, streaming delta assembly, provider live probes, end-to-end agent loop or executable local quality gate. MCP approval identity/CSRF and durable transactional audit remain priority security work.
+- No hosted CI added; curriculum and `workflow-platform/` prototype untouched; no production-readiness claim.
