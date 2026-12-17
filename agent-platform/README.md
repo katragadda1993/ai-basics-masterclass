@@ -58,3 +58,8 @@ Do not mark a tool read-only unless its behavior has been independently reviewed
 - The connector environment can write and read GitHub files but cannot run this repository's Python test suite. Run the commands above in a local checkout before relying on the package.
 
 No hosted CI configuration is added.
+
+
+## MCP registry lifecycle invariant
+
+Repeated enable/disable settings updates are idempotent. Reapplying `enabled=true` to an already-enabled, connected server preserves its live transport and `CONNECTED` state; it must not silently orphan a session or trigger a second connection. A regression test covers the repeated-enable path. Run `pytest -q tests/test_mcp_registry.py` from this folder to verify locally.
