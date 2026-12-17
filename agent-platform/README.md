@@ -5,7 +5,7 @@ This folder contains the standalone product implementation. The current delivera
 ## Current implementation
 
 - Typed Python package and pinned direct dependencies.
-- MCP stdio subprocess adapter using the official Python SDK.
+- MCP stdio subprocess adapter using the official Python SDK.\n- Transport-neutral connection/lifecycle protocols so alternate transports can be added without moving executable/network policy into the registry.
 - Deterministic tool catalog with operator-owned risk labels.
 - JSON Schema argument validation before invocation.
 - Durable SQLite approval tickets bound to server, tool and canonical arguments; expiry and single-use consumption.
