@@ -71,7 +71,7 @@ def test_catalog_reads_cannot_mutate_cached_schema_or_risk(tmp_path):
     _, _, catalog = setup(tmp_path)
     exposed = catalog.get("local")
     exposed[0]["inputSchema"]["properties"]["id"]["type"] = "string"
-    exposed[0]["_risk"] = "read"
+    exposed[0]["_risk"] = "consequential"
     found = catalog.find("local", "read_item")
     assert found is not None
     assert found["_risk"] == "read"
