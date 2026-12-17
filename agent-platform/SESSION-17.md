@@ -77,3 +77,9 @@ No live HTTP integration test, OAuth lifecycle, egress/DNS-rebinding defense, re
 ## Next smallest milestone
 
 Add a local Streamable HTTP MCP fixture and test the complete lifecycle through MCPServerRegistry, including timeout, disconnect/reconnect and same-origin redirect behavior. Then implement resources/prompts and pagination. Do not claim 2026-07-28 stateless support until SDK v2 migration is complete.
+
+## Follow-up hardening before close
+
+- Code review found that a valid endpoint with no explicit path was being rejected. Removed that unnecessary restriction and added a regression test for a root endpoint.
+- Commits: implementation 9ee98ecd68bd650487a3e05a6d5a2de5115e90c9; test c2bf4cf89fd907dbc75dbeedda376c90dacde6c3; status update 5ff99ecf10d07def0cec1de02d7e778b1d5d1ef0.
+- Re-read the HTTP adapter and test file after the changes; both returned blob SHAs match the write results. Runtime tests remain NOT run.
