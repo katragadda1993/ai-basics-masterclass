@@ -1,3 +1,5 @@
+import asyncio
+
 import pytest
 
 from agent_platform.mcp.authenticated_approval import AuthenticatedApprovalStore
@@ -131,3 +133,29 @@ async def test_grant_is_scoped_to_exact_tool_name(tmp_path):
         )
 
     assert checked == [("alice", "records", "delete_records", ToolRisk.READ_ONLY)]
+
+ 
+@pytest.mark.asyncio
+async def test_cancellation_is_audited_and_propagated(tmp_path):
+    store = AuthenticatedApprovalStore(tmp_path / "approvals.sqlite")
+    events = []
+    started = asyncio.Event()
+
+    async def blocked_invoke(_):
+        started.set()
+        await asyncio.Event().wait()
+
+    task = asyncio.create_task(secure_dispatch(
+        approvals=store, operator_id="alice", server_id="worker",
+        tool_name="read_status", arguments={}, risk=ToolRisk.READ_ONLY,
+        approval_ticket=None, has_grant=lambda *_: True,
+        invoke=blocked_invoke, audit=events.append,
+    ))
+    await started.wait()
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+
+    assert len(events) == 1
+    assert events[0]["outcome"] == "cancelled"
+    assert "arguments" not in events[0]
