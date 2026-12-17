@@ -132,3 +132,32 @@ async def test_discovery_failure_passes_exception_to_context_cleanup():
     assert connection.exit_exception[0] is RuntimeError
     assert str(connection.exit_exception[1]) == "discovery failed"
     assert (await registry.status("local")) is ServerState.FAILED
+
+
+
+@pytest.mark.asyncio
+async def test_reenabling_connected_server_is_idempotent_and_does_not_leak_transport():
+    connections = []
+
+    def factory(_):
+        connection = FakeConnection()
+        connections.append(connection)
+        return connection
+
+    registry = MCPServerRegistry(CatalogCache(), connection_factory=factory)
+    await registry.register(config())
+    await registry.connect("local")
+
+    await registry.set_enabled("local", True)
+
+    assert (await registry.status("local")) is ServerState.CONNECTED
+    assert len(connections) == 1
+    assert connections[0].closed is False
+
+    # A subsequent connect must reuse the live session, not replace it.
+    await registry.connect("local")
+    assert len(connections) == 1
+    assert connections[0].closed is False
+
+    await registry.disconnect("local")
+    assert connections[0].closed is True
