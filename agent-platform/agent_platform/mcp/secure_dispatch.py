@@ -6,6 +6,7 @@ here, outside model orchestration.
 """
 from __future__ import annotations
 
+import asyncio
 import inspect
 from enum import Enum
 from typing import Any, Awaitable, Callable, Mapping
@@ -83,6 +84,10 @@ async def secure_dispatch(
     except (DispatchDenied, ApprovalDenied):
         record("denied")
         raise DispatchDenied("dispatch denied") from None
+    except asyncio.CancelledError:
+        # Preserve cancellation semantics while recording a minimal audit event.
+        record("cancelled")
+        raise
     except Exception:
         record("failed")
         raise
