@@ -100,3 +100,17 @@
 
 
 - Follow-up hardening in this session: accepted valid HTTPS endpoints with an omitted path (the root path is valid) and added a regression test. Commits: implementation 9ee98ecd68bd650487a3e05a6d5a2de5115e90c9; test c2bf4cf89fd907dbc75dbeedda376c90dacde6c3. This was source-level review only; tests remain unexecuted.
+
+
+## Quality-gate record — 2026-12-17 (shared MCP invocation boundary)
+
+- Re-inspected the latest catalog, approval store, registry, README and implementation matrix. The previous catalog validator was not yet connected to a common tool invocation boundary.
+- Added `agent_platform/mcp/invocation.py`. The gate revalidates arguments at invocation, checks an operator-owned exact server/tool/risk grant independently of model output, requires an argument-bound single-use approval for non-read tools, and resolves the connection only after local checks. It records bounded outcome metadata through an injected audit sink; audit sink failures warn without rewriting an already-completed tool result.
+- Added focused tests for read grant enforcement, invalid schema rejection, no connection resolution on denial, argument substitution rejection, approval requirement and ticket replay prevention.
+- Alternatives: embed checks separately in each transport (rejected: inconsistent policy); rely on model tool annotations (rejected: untrusted); central transport-neutral invocation gate with injected grants and connection lookup (selected).
+- Changed paths: `agent-platform/agent_platform/mcp/invocation.py`, `agent-platform/tests/test_mcp_invocation.py`, `agent-platform/README.md`, `agent-platform/IMPLEMENTATION-MATRIX.md`.
+- Commits: implementation `dd84eed74b05df4dc398ddba4e24628d1a610dd6`; tests `1b7d39de69d060366500281ad57a4cbbb9b36783`. Documentation and matrix updated separately.
+- Verification: GitHub writes/read-back are the available validation path. Python execution, pytest, Ruff, mypy, package installation, dependency/secret scans and live MCP tests were NOT run. No automated pass count is claimed.
+- Remaining risk: this gate is not yet wired to an authenticated web/API approval inbox or durable grant-management UI. Audit remains callback-based rather than transactionally coupled to the approval database. OAuth, modern MCP HTTP transport, full local mock-server acceptance suite and runtime checks remain outstanding.
+- Benchmark impact: no coding benchmark run; no success-rate, token, cost or latency claims. This closes a critical policy seam needed before end-to-end MCP integration.
+- No hosted CI added; curriculum and `workflow-platform/` prototype untouched; no production-readiness claim.
