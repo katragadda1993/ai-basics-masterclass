@@ -91,3 +91,44 @@ async def test_disable_closes_connected_server():
     await registry.set_enabled("local", False)
     assert connection.closed
     assert (await registry.status("local")) is ServerState.DISABLED
+
+
+
+@pytest.mark.asyncio
+async def test_factory_failure_does_not_leave_registry_connecting():
+    def broken_factory(_):
+        raise RuntimeError("policy factory unavailable")
+
+    registry = MCPServerRegistry(CatalogCache(), connection_factory=broken_factory)
+    await registry.register(config())
+
+    with pytest.raises(RuntimeError, match="policy factory unavailable"):
+        await registry.connect("local")
+
+    assert (await registry.status("local")) is ServerState.FAILED
+
+
+@pytest.mark.asyncio
+async def test_discovery_failure_passes_exception_to_context_cleanup():
+    class ObservingConnection(FakeConnection):
+        def __init__(self):
+            super().__init__(fail=True)
+            self.exit_exception = None
+
+        async def __aexit__(self, exc_type, exc, tb):
+            self.exit_exception = (exc_type, exc)
+            await super().__aexit__(exc_type, exc, tb)
+
+    connection = ObservingConnection()
+    registry = MCPServerRegistry(
+        CatalogCache(), connection_factory=lambda _: connection
+    )
+    await registry.register(config())
+
+    with pytest.raises(RuntimeError, match="discovery failed"):
+        await registry.connect("local")
+
+    assert connection.closed
+    assert connection.exit_exception[0] is RuntimeError
+    assert str(connection.exit_exception[1]) == "discovery failed"
+    assert (await registry.status("local")) is ServerState.FAILED
