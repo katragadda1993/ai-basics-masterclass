@@ -17,7 +17,10 @@ Status meanings: **implemented** means source exists; **tested** means tests hav
 | Transport-neutral MCP connection contracts | implemented | Runtime-checkable structural interfaces; registry typed against injected factory/manager/connection; in-memory contract test authored, not executed |\n| MCP Streamable HTTP / OAuth | planned | Not implemented; protocol seam only, SDK v1 remains pinned |
 | Resource/prompt listing, pagination, progress and reconnect supervisor | planned | Not implemented |
 | Authenticated approval inbox / CSRF | planned | Not implemented; no browser-facing consequential invocation |
-| Model gateway / capability probes | planned | Not implemented |
+| Provider capability profile | implemented | Tri-state feature evidence and deterministic fingerprints; no active network probes yet |
+| Chat Completions tool-call normalization | implemented | Strict single-choice assistant normalization; validates IDs, JSON-object args and finish reason; tests authored, not executed |
+| Tool-result association | implemented | Exact call-ID association; rejects missing, duplicate, foreign IDs and non-Boolean error flags; tests authored, not executed |
+| Responses API / streaming event adapter | planned | No Responses API parser or streaming-delta assembler yet |
 | Repository-aware coding workflow / sandbox | planned | Not implemented |
 | Web UI / Docker Compose / VS Code extension | planned | Not implemented |
 | Quality gate / clean-install smoke test | planned | No local execution environment in this session |
