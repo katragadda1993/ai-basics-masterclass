@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import copy
 import hashlib
 import json
 from typing import Any
@@ -12,6 +13,8 @@ class CatalogCache:
 
     Discovery data is untrusted: reject malformed schemas and ambiguous names
     before a catalog can be used for invocation or task-scoped tool selection.
+    All public reads are defensive deep copies so callers cannot mutate the
+    trusted validation policy through nested JSON Schema objects.
     """
 
     def __init__(self) -> None:
@@ -25,7 +28,7 @@ class CatalogCache:
         seen: set[str] = set()
         overrides = risk_overrides or {}
         for item in tools:
-            row = item.model_dump(mode="json", by_alias=True, exclude_none=True) if hasattr(item, "model_dump") else dict(item)
+            row = item.model_dump(mode="json", by_alias=True, exclude_none=True) if hasattr(item, "model_dump") else copy.deepcopy(dict(item))
             if "inputSchema" not in row and "input_schema" in row:
                 row["inputSchema"] = row.pop("input_schema")
             name = row.get("name")
@@ -63,11 +66,10 @@ class CatalogCache:
         return changed
 
     def get(self, server_id: str) -> list[dict[str, Any]]:
-        return [dict(x) for x in self._items.get(server_id, ("", []))[1]]
+        return copy.deepcopy(self._items.get(server_id, ("", []))[1])
 
     def find(self, server_id: str, tool_name: str) -> dict[str, Any] | None:
-        return next((dict(x) for x in self.get(server_id) if x.get("name") == tool_name), None)
-
+        return next((x for x in self.get(server_id) if x.get("name") == tool_name), None)
 
     def validate_arguments(self, server_id: str, tool_name: str, arguments: Any) -> dict[str, Any]:
         """Validate untrusted model-supplied arguments against the discovered schema.
@@ -88,4 +90,4 @@ class CatalogCache:
             raise ValueError(
                 f"invalid arguments for MCP tool {tool_name!r} at {location}: {first.message}"
             )
-        return dict(arguments)
+        return copy.deepcopy(arguments)
