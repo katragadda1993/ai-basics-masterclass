@@ -108,3 +108,30 @@ async def test_untrusted_operator_id_is_not_accepted_as_credential(tmp_path):
     with pytest.raises(PermissionError, match="authentication failed"):
         await gate.invoke("alice", "local", "read_item", {"id": 1})
     assert conn.calls == []
+
+
+@pytest.mark.asyncio
+async def test_tool_timeout_cancels_call_and_records_timeout(tmp_path):
+    import asyncio
+
+    events = []
+    gate, conn, _ = setup(tmp_path, audit=lambda event: _append_event(events, event))
+    gate.tool_timeout_seconds = 0.01
+    cancelled = asyncio.Event()
+
+    async def slow_call(name, arguments):
+        try:
+            await asyncio.sleep(10)
+        except asyncio.CancelledError:
+            cancelled.set()
+            raise
+
+    conn.call_tool = slow_call
+    with pytest.raises(TimeoutError):
+        await gate.invoke("alice-session", "local", "read_item", {"id": 1})
+    assert cancelled.is_set()
+    assert events[-1]["outcome"] == "timed_out"
+
+
+async def _append_event(events, event):
+    events.append(event)
