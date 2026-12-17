@@ -144,3 +144,16 @@
 - Benchmark impact: no model/task benchmark run; no accuracy, latency or token-cost claim. This adds a bounded failure mode to the shared invocation path and makes timeout/cancellation behavior testable.
 - Remaining risks: remote completion after timeout remains ambiguous; no idempotency key contract exists for arbitrary MCP servers. Durable audit, authenticated approval UI/CSRF, MCP 2026-07-28 transport, OAuth and the full acceptance suite remain outstanding.
 - No hosted CI added; curriculum and workflow-platform prototype untouched; no production-readiness claim.
+
+
+## Quality-gate record — 2026-12-18 (authenticated MCP operator identity regression)
+
+- Inspected the current invocation gate, its tests, README and implementation matrix. The gate now accepts an opaque operator credential and resolves it through an injected trusted authenticator; grant checks and approval tickets use only the canonical authenticated subject. This prevents callers from choosing an arbitrary operator ID in request data.
+- Added two regressions: rejected authentication must stop before grant lookup or connection resolution; a successful signed-session credential must pass only the canonical subject to the grant checker.
+- Alternatives: accept operator IDs from API payloads (rejected: confused-deputy/identity spoofing); embed one web framework's session code in MCP dispatch (rejected: coupling); require an injected trusted identity resolver and keep the gate framework-neutral (selected).
+- Changed path: `agent-platform/tests/test_mcp_invocation.py`. Commit: `0a2c1b9b47749ca80b23cec6f5d1dc4dde60a0a9`.
+- Verification: GitHub update succeeded. Runtime unavailable in this connector; pytest, Ruff, mypy, install, security scans and smoke tests were NOT run. No test pass count is claimed. Read-back verification is pending.
+- Security review: authentication failure precedes grants and connection lookup. The application must still supply a resolver that validates signed, unexpired sessions/tokens and protects its approval endpoints with CSRF/origin controls. This is not itself an authenticated web API.
+- Benchmark impact: no benchmark run; no task success, token, latency or model-parity claims. The regression protects a core authorization invariant.
+- Next milestone: execute the MCP security suite locally and build the authenticated approval inbox/API before enabling browser-facing consequential tools. Continue provider protocol contracts after the approval boundary.
+- No hosted CI added; curriculum and `workflow-platform/` prototype untouched; no production-readiness claim.
