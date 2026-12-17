@@ -1,3 +1,18 @@
+
+## Quality-gate record — 2026-12-17 (MCP invocation argument validation)
+
+- Re-inspected the current registry, catalog, focused regression tests, product README and status ledger. The catalog checked schemas on discovery, but did not expose a single reusable pre-invocation validation method for untrusted model-generated arguments.
+- Added `CatalogCache.validate_arguments(server_id, tool_name, arguments)`. It rejects unknown tools, non-object arguments and schema-invalid objects; returns a shallow copy of valid arguments; and reports a bounded first validation error with its JSON path. It does not grant permission: the dispatcher must still enforce operator grants and approval separately.
+- Added tests for valid arguments, required/minLength/additionalProperties failures, non-object inputs, unknown tool names and input non-mutation.
+- Alternatives: trust provider/model JSON (rejected: model output is untrusted); duplicate schema validation in each transport (rejected: inconsistent enforcement); central reusable catalog validator before the shared dispatch/authorization gate (selected). Next integration step is to call this method from the common invocation path, not from individual transports.
+- Changed paths: `agent-platform/agent_platform/mcp/catalog.py`, `agent-platform/tests/test_mcp_registry.py`.
+- Commits: catalog `f474b27efb6208a4bc9b6ffb9a40c1001884cb01`; tests `cc799198c87645cb1be899fc47103cfb9684eb46`. Both files were fetched after commit; returned blob SHAs verified.
+- Verification: GitHub writes and read-back succeeded. No local Python runtime was available through this repository connector. Pytest, Ruff, mypy, package installation, dependency/secret scans and smoke tests were NOT run. No automated pass count is claimed.
+- Adversarial cases addressed: unexpected argument type, extra properties, required fields, invalid scalar constraints and tool-name substitution. Schema validation alone does not prevent confused-deputy behavior, prompt injection, or a malicious server changing semantics after discovery; authorization remains independent.
+- Benchmark impact: no benchmark run and no accuracy/token/latency claims. This creates a reusable safety primitive for upcoming MCP invocation contract tests.
+- Remaining risk: the common invocation path still needs explicit integration verification; no v2 transport or live GitHub server is configured. Runtime verification remains outstanding.
+- No hosted CI added; curriculum and `workflow-platform/` prototype untouched; no production-readiness claim.
+
 ## Quality-gate record — 2026-12-17 (audit outage / duplicate-side-effect semantics)
 
 - Re-inspected current dispatcher, focused tests, package metadata and implementation matrix before editing. Existing dispatch reported a completed external action as a failure if the post-call audit sink threw; an orchestrator could then retry and duplicate the side effect.
