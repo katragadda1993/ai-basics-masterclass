@@ -1,0 +1,46 @@
+from dataclasses import FrozenInstanceError
+
+import pytest
+
+from agent_platform.provider_capabilities import (
+    CapabilityProfile, Support, profile_from_probe,
+)
+
+
+def test_probe_is_explicit_and_missing_features_remain_unknown():
+    profile = profile_from_probe(
+        provider_id="local", model_id="model-x", api_protocol="chat-completions",
+        evidence={"tool_calling": True, "parallel_tool_calls": False},
+    )
+    assert profile.features["tool_calling"] is Support.SUPPORTED
+    assert profile.features["parallel_tool_calls"] is Support.UNSUPPORTED
+    assert profile.features["streaming"] is Support.UNKNOWN
+
+
+def test_profile_fingerprint_is_stable_and_feature_sensitive():
+    args = dict(provider_id="p", model_id="m", api_protocol="chat",
+                evidence={"tool_calling": True})
+    first = profile_from_probe(**args)
+    assert first.fingerprint() == profile_from_probe(**args).fingerprint()
+    assert first.fingerprint() != profile_from_probe(
+        **{**args, "evidence": {"tool_calling": False}}
+    ).fingerprint()
+
+
+@pytest.mark.parametrize("limit", [0, -1])
+def test_invalid_limits_rejected(limit):
+    with pytest.raises(ValueError):
+        CapabilityProfile("p", "m", "chat", {}, context_limit=limit)
+
+
+def test_unknown_feature_rejected():
+    with pytest.raises(ValueError, match="unknown capability"):
+        CapabilityProfile("p", "m", "chat", {"invented": Support.SUPPORTED})
+
+
+def test_profile_is_immutable():
+    profile = profile_from_probe(
+        provider_id="p", model_id="m", api_protocol="chat", evidence={}
+    )
+    with pytest.raises((FrozenInstanceError, AttributeError, TypeError)):
+        profile.provider_id = "other"
