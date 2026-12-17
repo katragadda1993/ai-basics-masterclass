@@ -5,10 +5,11 @@ Adapters must supply explicit probe evidence; unknown remains unknown.
 """
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 from enum import StrEnum
 from hashlib import sha256
 import json
+from types import MappingProxyType
 from typing import Mapping
 
 
@@ -45,13 +46,21 @@ class CapabilityProfile:
         unknown = set(self.features) - set(_FEATURES)
         if unknown:
             raise ValueError(f"unknown capability keys: {', '.join(sorted(unknown))}")
+        normalized = {key: Support(value) for key, value in self.features.items()}
+        object.__setattr__(self, "features", MappingProxyType(normalized))
 
     def canonical(self) -> dict[str, object]:
-        row = asdict(self)
-        row["features"] = {
-            key: Support(value).value for key, value in sorted(self.features.items())
+        return {
+            "provider_id": self.provider_id,
+            "model_id": self.model_id,
+            "api_protocol": self.api_protocol,
+            "features": {
+                key: value.value for key, value in sorted(self.features.items())
+            },
+            "context_limit": self.context_limit,
+            "output_limit": self.output_limit,
+            "evidence_id": self.evidence_id,
         }
-        return row
 
     def fingerprint(self) -> str:
         payload = json.dumps(self.canonical(), sort_keys=True, separators=(",", ":"))
