@@ -20,7 +20,7 @@ Status meanings: **implemented** means source exists; **tested** means tests hav
 | MCP OAuth flow | planned | Secret-backed static headers can be injected; OAuth lifecycle not implemented |
 | MCP 2026-07-28 stateless HTTP protocol | planned | SDK v1 uses legacy initialize/session protocol; no v2 claim |
 | Authenticated approval inbox / CSRF | planned | No browser-facing consequential invocation |
-| Provider capability profile | implemented | Tri-state evidence and deterministic fingerprints; no active network probes |
+| Provider capability profile | implemented | Tri-state evidence and deterministic fingerprints; immutable mapping enforced; active network probes not implemented |
 | Chat Completions tool-call normalization | implemented | Strict single-choice assistant normalization |
 | Tool-result association | implemented | Exact call-ID association and fail-closed validation |
 | Responses API / streaming event adapter | planned | No Responses parser or streaming assembler |
