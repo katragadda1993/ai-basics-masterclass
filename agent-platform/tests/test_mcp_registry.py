@@ -161,3 +161,30 @@ async def test_reenabling_connected_server_is_idempotent_and_does_not_leak_trans
 
     await registry.disconnect("local")
     assert connections[0].closed is True
+
+@pytest.mark.asyncio
+async def test_close_attempts_all_transports_when_one_cleanup_fails():
+    class FailingExitConnection(FakeConnection):
+        async def __aexit__(self, *exc):
+            self.closed = True
+            raise RuntimeError("first transport cleanup failed")
+
+    first = FailingExitConnection()
+    second = FakeConnection()
+    connections = {"first": first, "second": second}
+
+    registry = MCPServerRegistry(
+        CatalogCache(), connection_factory=lambda cfg: connections[cfg.server_id]
+    )
+    await registry.register(config("first"))
+    await registry.register(config("second"))
+    await registry.connect("first")
+    await registry.connect("second")
+
+    with pytest.raises(ExceptionGroup, match="one or more MCP transports failed to close"):
+        await registry.close()
+
+    assert first.closed
+    assert second.closed
+    assert (await registry.status("first")) is ServerState.DISCONNECTED
+    assert (await registry.status("second")) is ServerState.DISCONNECTED
