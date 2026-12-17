@@ -159,3 +159,28 @@ async def test_cancellation_is_audited_and_propagated(tmp_path):
     assert len(events) == 1
     assert events[0]["outcome"] == "cancelled"
     assert "arguments" not in events[0]
+
+@pytest.mark.asyncio
+async def test_audit_failure_does_not_replace_cancellation(tmp_path):
+    store = AuthenticatedApprovalStore(tmp_path / "approvals.sqlite")
+    started = asyncio.Event()
+
+    async def blocked_invoke(_):
+        started.set()
+        await asyncio.Event().wait()
+
+    def broken_audit(_):
+        raise OSError("audit database unavailable")
+
+    task = asyncio.create_task(secure_dispatch(
+        approvals=store, operator_id="alice", server_id="worker",
+        tool_name="read_status", arguments={}, risk=ToolRisk.READ_ONLY,
+        approval_ticket=None, has_grant=lambda *_: True,
+        invoke=blocked_invoke, audit=broken_audit,
+    ))
+    await started.wait()
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError) as captured:
+        await task
+
+    assert any("audit sink failed" in note for note in captured.value.__notes__)
