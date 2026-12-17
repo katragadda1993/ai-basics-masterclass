@@ -63,3 +63,12 @@ No hosted CI configuration is added.
 ## MCP registry lifecycle invariant
 
 Repeated enable/disable settings updates are idempotent. Reapplying `enabled=true` to an already-enabled, connected server preserves its live transport and `CONNECTED` state; it must not silently orphan a session or trigger a second connection. A regression test covers the repeated-enable path. Run `pytest -q tests/test_mcp_registry.py` from this folder to verify locally.
+
+## MCP shutdown behavior
+
+Registry shutdown attempts to close every registered transport even if an individual
+server's cleanup raises an exception. After all servers have been attempted, failures
+are reported together as an `ExceptionGroup` (Python 3.11+). This prevents one
+misbehaving server from preventing unrelated local or remote MCP transports from
+receiving cleanup. Cancellation of the shutdown coroutine is not converted into a
+successful shutdown; callers should treat cancellation as an incomplete shutdown.
