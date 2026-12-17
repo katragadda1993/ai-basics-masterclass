@@ -36,6 +36,7 @@ class MCPInvocationGate:
         grant_check: GrantCheck,
         authenticate: IdentityResolver,
         audit: AuditSink | None = None,
+        tool_timeout_seconds: float = 60.0,
     ) -> None:
         self.catalog = catalog
         self.approvals = approvals
@@ -43,6 +44,9 @@ class MCPInvocationGate:
         self.grant_check = grant_check
         self.authenticate = authenticate
         self.audit = audit
+        if tool_timeout_seconds <= 0:
+            raise ValueError("tool_timeout_seconds must be positive")
+        self.tool_timeout_seconds = tool_timeout_seconds
 
     def _operator(self, credential: str) -> str:
         if not isinstance(credential, str) or not credential:
@@ -94,7 +98,13 @@ class MCPInvocationGate:
 
         connection = self.connection_for(server_id)
         try:
-            result = await connection.call_tool(tool_name, validated)
+            result = await asyncio.wait_for(
+                connection.call_tool(tool_name, validated),
+                timeout=self.tool_timeout_seconds,
+            )
+        except TimeoutError:
+            await self._record("timed_out", server_id, tool_name, risk)
+            raise
         except asyncio.CancelledError:
             await self._record("cancelled", server_id, tool_name, risk)
             raise
