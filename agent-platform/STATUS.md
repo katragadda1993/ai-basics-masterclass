@@ -64,3 +64,21 @@
 - Benchmark impact: no benchmark run and no model success, token, cost or latency claims. This establishes a fail-closed seam before tool dispatch and future provider-specific adapters.
 - Remaining risks: no Responses API normalization, streaming delta assembly, provider live probes, end-to-end agent loop or executable local quality gate. MCP approval identity/CSRF and durable transactional audit remain priority security work.
 - No hosted CI added; curriculum and `workflow-platform/` prototype untouched; no production-readiness claim.
+
+
+## Quality-gate record — 2026-12-17 (Streamable HTTP MCP adapter)
+
+- Re-inspected the latest status ledger, session 16 report, package metadata, SDK stdio adapter, transport protocols, registry and tests before editing. The prior session identified a transport adapter as the next smallest milestone.
+- Added agent_platform/mcp/http_client.py: official MCP Python SDK v1 Streamable HTTP adapter, exact hostname allowlist, HTTPS for remote hosts, literal loopback-only cleartext HTTP, no URL user-info/query/fragment, header validation, bounded timeouts, context-managed cleanup and shared connection protocol.
+- Updated registry configuration typing to accept either stdio or HTTP config while retaining the mandatory application-owned policy factory.
+- Added negative endpoint-policy tests and a runtime structural-protocol test. Updated package pin from mcp 1.26.0 to 1.30.0; SDK v1 is retained because the current stdio adapter uses v1 APIs. The v1.30.0 maintenance release includes same-origin redirect handling, important because cross-origin redirects can leak custom authorization headers.
+- Alternatives: migrate all adapters to SDK v2 immediately (deferred: broad breaking API migration); implement raw HTTP JSON-RPC (rejected: duplicate protocol logic); add official v1 HTTP transport behind the existing structural seam and raise the v1 pin to the redirect-safe maintenance release (selected).
+- Security limits: exact hostname allowlisting is not complete SSRF or DNS-rebinding defense; deployment must enforce outbound network policy and validate resolved addresses at egress. Headers are excluded from config repr, but secret resolution and log redaction remain mandatory. OAuth, resource/prompt listing, pagination, progress subscriptions and reconnect supervision are not implemented.
+- Changed paths: agent_platform/mcp/http_client.py, agent_platform/mcp/registry.py, tests/test_mcp_http_client.py, docs/MCP_STREAMABLE_HTTP.md, pyproject.toml, IMPLEMENTATION-MATRIX.md, README.md.
+- Commits: adapter 1ce51ce5153e278c84772f4b306fa27f1ab70f43; endpoint tests 4ec00438194171b6331731cce96cb7085a524749; documentation ddb951a8f20b13a39743985154b1fc410f5e58e8; SDK pin fa0914a8b65af82d9e96941ae8de0c806ef0e744; registry union 0371757fe56522d0861933278f2d582ee0b8ddff; protocol test c558cdaed32dbd94f8b77bdb1619f704af6700cc; matrix fd6539d4007e6384e38ac7acea826701115bf06c; README c8ba6130db8582bc273c6c14a819f9c8e7106a6f.
+- Verification: GitHub writes succeeded. Local pytest, Ruff, mypy, package install, live local HTTP server, redirect regression, secret scan and dependency scan were NOT run. No automated pass count is claimed.
+- Public sources checked 2026-12-17: https://github.com/modelcontextprotocol/python-sdk/releases (v1.30.0 maintenance line and v2.2.0 current major); https://github.com/modelcontextprotocol/python-sdk/blob/main/docs/migration.md; https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/docs/specification/2026-07-28/basic/transports/streamable-http.mdx; CVE-2026-116685 advisory https://osv.dev/vulnerability/GHSA-5h93-6whr-6q8j.
+- Compatibility: adapter speaks legacy SDK v1 initialize/session protocol. It does not claim MCP 2026-07-28 stateless request support.
+- Benchmark impact: no coding benchmark run; no success-rate, token-cost, latency or provider-parity claims.
+- Remaining risks: no end-to-end HTTP server integration, OAuth, DNS-rebinding/egress enforcement, catalog notification invalidation, progress/cancellation forwarding, resources/prompts/pagination, UI or local runtime quality gate. Full application remains incomplete.
+- No hosted CI added; curriculum and workflow-platform prototype untouched; no production-readiness claim.
