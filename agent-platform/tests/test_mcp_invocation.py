@@ -201,3 +201,28 @@ async def test_catalog_change_invalidates_pending_approval(tmp_path):
             approval_ticket=ticket,
         )
     assert conn.calls == []
+
+
+def test_approval_ticket_is_consumed_at_most_once_under_concurrency(tmp_path):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    store = SQLiteApprovalStore(str(tmp_path / "concurrent.db"))
+    ticket = store.issue(
+        "alice", "local", "write_item", {"value": "once"}, policy_hash="policy-v1"
+    )
+    assert store.approve(ticket, "alice")
+    barrier = Barrier(8)
+
+    def consume():
+        barrier.wait(timeout=5)
+        return store.consume(
+            ticket, "alice", "local", "write_item",
+            {"value": "once"}, policy_hash="policy-v1",
+        )
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        outcomes = list(pool.map(lambda _index: consume(), range(8)))
+
+    assert outcomes.count(True) == 1
+    assert outcomes.count(False) == 7
