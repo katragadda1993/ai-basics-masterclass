@@ -14,7 +14,7 @@ Status meanings: **implemented** means source exists; **tested** means tests hav
 | MCP read/write grants | experimental | Exact server/tool/risk grants; default risk is write; operator configuration required |
 | Durable approvals | experimental | SQLite WAL, argument-bound, expiring, single-use tickets |
 | Credential-free GitHub-shaped MCP fixture | implemented | Local fixture only; not official GitHub integration |
-| MCP Streamable HTTP / OAuth | planned | Not implemented |
+| Transport-neutral MCP connection contracts | implemented | Runtime-checkable structural interfaces; registry typed against injected factory/manager/connection; in-memory contract test authored, not executed |\n| MCP Streamable HTTP / OAuth | planned | Not implemented; protocol seam only, SDK v1 remains pinned |
 | Resource/prompt listing, pagination, progress and reconnect supervisor | planned | Not implemented |
 | Authenticated approval inbox / CSRF | planned | Not implemented; no browser-facing consequential invocation |
 | Model gateway / capability probes | planned | Not implemented |
