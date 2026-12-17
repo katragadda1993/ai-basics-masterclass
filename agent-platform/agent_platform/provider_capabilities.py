@@ -1,0 +1,87 @@
+"""Deterministic, provider-neutral capability records and probe normalization.
+
+A successful HTTP response is not evidence that a model supports a feature.
+Adapters must supply explicit probe evidence; unknown remains unknown.
+"""
+from __future__ import annotations
+
+from dataclasses import asdict, dataclass
+from enum import StrEnum
+from hashlib import sha256
+import json
+from typing import Mapping
+
+
+class Support(StrEnum):
+    SUPPORTED = "supported"
+    UNSUPPORTED = "unsupported"
+    UNKNOWN = "unknown"
+
+
+_FEATURES = (
+    "chat_completions", "responses_api", "tool_calling", "parallel_tool_calls",
+    "structured_outputs", "streaming", "cancellation", "token_accounting",
+    "reasoning_controls",
+)
+
+
+@dataclass(frozen=True, slots=True)
+class CapabilityProfile:
+    provider_id: str
+    model_id: str
+    api_protocol: str
+    features: Mapping[str, Support]
+    context_limit: int | None = None
+    output_limit: int | None = None
+    evidence_id: str = "unprobed"
+
+    def __post_init__(self) -> None:
+        if not self.provider_id.strip() or not self.model_id.strip():
+            raise ValueError("provider_id and model_id are required")
+        if self.context_limit is not None and self.context_limit <= 0:
+            raise ValueError("context_limit must be positive")
+        if self.output_limit is not None and self.output_limit <= 0:
+            raise ValueError("output_limit must be positive")
+        unknown = set(self.features) - set(_FEATURES)
+        if unknown:
+            raise ValueError(f"unknown capability keys: {', '.join(sorted(unknown))}")
+
+    def canonical(self) -> dict[str, object]:
+        row = asdict(self)
+        row["features"] = {
+            key: Support(value).value for key, value in sorted(self.features.items())
+        }
+        return row
+
+    def fingerprint(self) -> str:
+        payload = json.dumps(self.canonical(), sort_keys=True, separators=(",", ":"))
+        return sha256(payload.encode()).hexdigest()
+
+
+def profile_from_probe(
+    *, provider_id: str, model_id: str, api_protocol: str,
+    evidence: Mapping[str, object], context_limit: int | None = None,
+    output_limit: int | None = None,
+) -> CapabilityProfile:
+    """Normalize adapter evidence. Missing, malformed or ambiguous values stay unknown."""
+    features: dict[str, Support] = {}
+    for name in _FEATURES:
+        value = evidence.get(name)
+        if value is True:
+            features[name] = Support.SUPPORTED
+        elif value is False:
+            features[name] = Support.UNSUPPORTED
+        else:
+            features[name] = Support.UNKNOWN
+    safe_evidence = {
+        "protocol": api_protocol,
+        "features": {k: v.value for k, v in sorted(features.items())},
+    }
+    evidence_id = sha256(
+        json.dumps(safe_evidence, sort_keys=True, separators=(",", ":")).encode()
+    ).hexdigest()
+    return CapabilityProfile(
+        provider_id=provider_id, model_id=model_id, api_protocol=api_protocol,
+        features=features, context_limit=context_limit, output_limit=output_limit,
+        evidence_id=evidence_id,
+    )
