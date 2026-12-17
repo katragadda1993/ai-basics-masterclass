@@ -52,7 +52,7 @@ class MCPInvocationGate:
             raise PermissionError("operator has no grant for this tool and risk")
         if risk == "read":
             return None
-        return self.approvals.issue(server_id, tool_name, validated)
+        return self.approvals.issue(operator_id, server_id, tool_name, validated)
 
     async def invoke(
         self,
@@ -73,7 +73,7 @@ class MCPInvocationGate:
             raise PermissionError("operator has no grant for this tool and risk")
         if risk != "read":
             if approval_ticket is None or not self.approvals.consume(
-                approval_ticket, server_id, tool_name, validated
+                approval_ticket, operator_id, server_id, tool_name, validated
             ):
                 await self._record("approval_denied", server_id, tool_name, risk)
                 raise PermissionError("a valid, unexpired approval is required")
