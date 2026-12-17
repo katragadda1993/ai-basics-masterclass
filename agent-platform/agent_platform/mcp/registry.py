@@ -6,7 +6,7 @@ from enum import StrEnum
 from typing import Any, Callable
 
 from .catalog import CatalogCache
-from .sdk_client import MCPConnection, MCPServerConfig
+from .sdk_client import MCPServerConfig
 
 
 class ServerState(StrEnum):
@@ -30,20 +30,20 @@ class _Entry:
 class MCPServerRegistry:
     """In-process lifecycle manager; configuration persistence belongs to the application layer.
 
-    The factory is injectable so tests and alternative transports can use the same
-    lifecycle contract. A registry never infers permissions from server annotations.
+    The connection factory is mandatory: the application must supply its explicit
+    executable allowlist and transport policy. Server annotations never grant access.
     """
 
     def __init__(
         self,
         catalog: CatalogCache,
         *,
-        connection_factory: Callable[[MCPServerConfig], Any] | None = None,
+        connection_factory: Callable[[MCPServerConfig], Any],
     ) -> None:
+        if connection_factory is None:
+            raise ValueError("an explicit policy-enforcing connection_factory is required")
         self.catalog = catalog
-        self._factory = connection_factory or (
-            lambda config: MCPConnection(config, allowed_commands=frozenset({config.command}))
-        )
+        self._factory = connection_factory
         self._entries: dict[str, _Entry] = {}
         self._registry_lock = asyncio.Lock()
 
@@ -79,9 +79,7 @@ class MCPServerRegistry:
             try:
                 connection = await manager.__aenter__()
                 tools = await connection.list_tools()
-                self.catalog.update(
-                    server_id, tools, risk_overrides=entry.risk_overrides
-                )
+                self.catalog.update(server_id, tools, risk_overrides=entry.risk_overrides)
             except BaseException:
                 try:
                     await manager.__aexit__(None, None, None)
