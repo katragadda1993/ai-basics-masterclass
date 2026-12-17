@@ -69,7 +69,7 @@ class MCPInvocationGate:
             raise PermissionError("operator has no grant for this tool and risk")
         if risk == "read":
             return None
-        return self.approvals.issue(operator_id, server_id, tool_name, validated)
+        return self.approvals.issue(\n            operator_id, server_id, tool_name, validated,\n            policy_hash=self.catalog.fingerprint(server_id),\n        )
 
     async def invoke(
         self,
