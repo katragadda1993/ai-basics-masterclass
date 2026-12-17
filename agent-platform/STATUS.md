@@ -172,3 +172,17 @@
 - Benchmark impact: no benchmark executed and no task-success/token/latency claims. This closes a stale-consent class in the MCP authorization boundary.
 - Remaining risks: SQLite migration and regression test require local execution; the approval UI/API is still not authenticated or browser-integrated, audit is not transactional, and MCP 2026-07-28 transport/OAuth and end-to-end acceptance tests remain incomplete. GitHub MCP access is not configured.
 - No hosted CI added; curriculum and `workflow-platform/` prototype untouched; no production-readiness claim.
+
+
+## Quality-gate record — 2026-12-18 (concurrent approval replay regression)
+
+- Re-inspected the current MCP invocation gate, SQLite approval store, existing approval tests and implementation matrix. The store uses BEGIN IMMEDIATE and conditional state transitions, but its single-use guarantee had only sequential test coverage.
+- Added a concurrency regression test that races eight independent SQLite connections against one approved write ticket. The required invariant is exactly one successful consume and seven denials.
+- Alternatives: rely on code inspection alone (rejected: does not exercise SQLite transaction contention); serialize calls in the test (rejected: masks races); use concurrent threads with independent store connections and a barrier (selected: exercises the actual durable-store boundary).
+- Adversarial cases: concurrent replay, process-level connection independence, one-time authorization. The test does not establish remote-side-effect exactly-once semantics: timeout after a remote server commits remains ambiguous, and the gate intentionally does not retry.
+- Changed path: agent-platform/tests/test_mcp_invocation.py.
+- Commit: fad5169e2f468ff89e013949f82fa7b622878294. GitHub write succeeded; verification read-back is pending.
+- Verification: repository connector can write/read GitHub content but does not provide a local Python runtime. Pytest, Ruff, mypy, package install, dependency/secret scans and smoke tests were NOT run. No pass count is claimed.
+- Benchmark impact: no model/task benchmark run; no accuracy, token, cost or latency claims. This adds a deterministic security regression for the approval replay invariant.
+- Remaining risks: no authenticated approval UI/API or CSRF protection, transactional audit/outbox, MCP 2026-07-28 transport/OAuth, local mock-server acceptance suite, or runtime quality gate. GitHub MCP credentials/server are not configured.
+- No hosted CI added; curriculum and workflow-platform prototype untouched; no production-readiness claim.
