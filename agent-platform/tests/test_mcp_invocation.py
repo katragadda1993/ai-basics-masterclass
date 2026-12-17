@@ -135,3 +135,45 @@ async def test_tool_timeout_cancels_call_and_records_timeout(tmp_path):
 
 async def _append_event(events, event):
     events.append(event)
+
+
+@pytest.mark.asyncio
+async def test_authentication_failure_precedes_grant_and_connection(tmp_path):
+    catalog = CatalogCache()
+    catalog.update("local", [{
+        "name": "read_item",
+        "inputSchema": {"type": "object", "properties": {"id": {"type": "integer"}}, "required": ["id"]},
+    }], risk_overrides={"read_item": "read"})
+    calls = []
+    def reject(_credential):
+        calls.append("authenticate")
+        return None
+    gate = MCPInvocationGate(
+        catalog, SQLiteApprovalStore(str(tmp_path / "auth.db")),
+        lambda _server: calls.append("connection"),
+        lambda *_args: calls.append("grant") or True,
+        reject,
+    )
+    with pytest.raises(PermissionError, match="authentication failed"):
+        await gate.invoke("untrusted", "local", "read_item", {"id": 1})
+    assert calls == ["authenticate"]
+
+
+@pytest.mark.asyncio
+async def test_grant_uses_canonical_authenticated_subject_not_credential(tmp_path):
+    catalog = CatalogCache()
+    catalog.update("local", [{
+        "name": "read_item",
+        "inputSchema": {"type": "object", "properties": {"id": {"type": "integer"}}, "required": ["id"]},
+    }], risk_overrides={"read_item": "read"})
+    conn = Connection()
+    grant_subjects = []
+    gate = MCPInvocationGate(
+        catalog, SQLiteApprovalStore(str(tmp_path / "subject.db")),
+        lambda _server: conn,
+        lambda subject, *_args: grant_subjects.append(subject) or subject == "canonical-user",
+        lambda credential: "canonical-user" if credential == "signed-session" else None,
+    )
+    await gate.invoke("signed-session", "local", "read_item", {"id": 2})
+    assert grant_subjects == ["canonical-user"]
+    assert len(conn.calls) == 1
