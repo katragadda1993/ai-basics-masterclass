@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 from dataclasses import dataclass, field
 from enum import StrEnum
+from types import TracebackType
 from typing import Any, Callable
 
 from .catalog import CatalogCache
@@ -74,19 +75,32 @@ class MCPServerRegistry:
                 raise RuntimeError("MCP server is disabled")
             if entry.state is ServerState.CONNECTED:
                 return self.catalog.get(server_id)
+
             entry.state = ServerState.CONNECTING
-            manager = self._factory(entry.config)
+            manager: Any = None
+            entered = False
             try:
+                # Factory construction is part of the guarded lifecycle: a policy
+                # factory failure must not strand the entry in CONNECTING.
+                manager = self._factory(entry.config)
                 connection = await manager.__aenter__()
+                entered = True
                 tools = await connection.list_tools()
                 self.catalog.update(server_id, tools, risk_overrides=entry.risk_overrides)
-            except BaseException:
-                try:
-                    await manager.__aexit__(None, None, None)
-                finally:
-                    entry.connection = None
-                    entry.state = ServerState.FAILED
+            except BaseException as original:
+                if entered and manager is not None:
+                    try:
+                        await manager.__aexit__(
+                            type(original), original, original.__traceback__
+                        )
+                    except BaseException as cleanup_error:
+                        original.add_note(
+                            f"MCP transport cleanup also failed: {cleanup_error!r}"
+                        )
+                entry.connection = None
+                entry.state = ServerState.FAILED
                 raise
+
             entry.connection = manager
             entry.state = ServerState.CONNECTED
             return tools
