@@ -188,3 +188,39 @@ async def test_close_attempts_all_transports_when_one_cleanup_fails():
     assert second.closed
     assert (await registry.status("first")) is ServerState.DISCONNECTED
     assert (await registry.status("second")) is ServerState.DISCONNECTED
+
+
+def test_catalog_validates_arguments_before_invocation():
+    catalog = CatalogCache()
+    catalog.update("local", [{
+        "name": "write_note",
+        "description": "Write a note",
+        "inputSchema": {
+            "type": "object",
+            "properties": {"text": {"type": "string", "minLength": 1}},
+            "required": ["text"],
+            "additionalProperties": False,
+        },
+    }], risk_overrides={"write_note": "consequential"})
+
+    assert catalog.validate_arguments("local", "write_note", {"text": "hello"}) == {
+        "text": "hello"
+    }
+    with pytest.raises(ValueError, match="invalid arguments"):
+        catalog.validate_arguments("local", "write_note", {"text": "", "admin": True})
+    with pytest.raises(ValueError, match="JSON object"):
+        catalog.validate_arguments("local", "write_note", ["hello"])
+    with pytest.raises(ValueError, match="unknown MCP tool"):
+        catalog.validate_arguments("local", "missing", {})
+
+
+def test_catalog_argument_validation_does_not_mutate_model_arguments():
+    catalog = CatalogCache()
+    catalog.update("local", [{
+        "name": "read_item",
+        "inputSchema": {"type": "object", "properties": {"id": {"type": "integer"}}, "required": ["id"]},
+    }])
+    arguments = {"id": 7}
+    validated = catalog.validate_arguments("local", "read_item", arguments)
+    assert validated == arguments
+    assert validated is not arguments
