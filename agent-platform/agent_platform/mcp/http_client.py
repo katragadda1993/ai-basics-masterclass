@@ -54,8 +54,6 @@ def validate_http_endpoint(config: MCPHTTPServerConfig) -> str:
             raise ValueError("cleartext HTTP is allowed only for loopback")
     if parsed.port is not None and not 1 <= parsed.port <= 65535:
         raise ValueError("invalid endpoint port")
-    if not parsed.path.startswith("/"):
-        raise ValueError("endpoint path must be absolute")
     for key, value in config.headers.items():
         if not isinstance(key, str) or not isinstance(value, str):
             raise ValueError("HTTP headers must be string pairs")
