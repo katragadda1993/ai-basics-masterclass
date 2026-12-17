@@ -8,6 +8,9 @@ from typing import Any
 from .catalog import CatalogCache
 from .connection_protocol import MCPConnectionFactoryProtocol, MCPConnectionManagerProtocol, MCPConnectionProtocol
 from .sdk_client import MCPServerConfig
+from .http_client import MCPHTTPServerConfig
+
+MCPServerConfigLike = MCPServerConfig | MCPHTTPServerConfig
 
 
 class ServerState(StrEnum):
@@ -20,7 +23,7 @@ class ServerState(StrEnum):
 
 @dataclass(slots=True)
 class _Entry:
-    config: MCPServerConfig
+    config: MCPServerConfigLike
     enabled: bool
     risk_overrides: dict[str, str]
     state: ServerState = ServerState.DISCONNECTED
@@ -50,7 +53,7 @@ class MCPServerRegistry:
 
     async def register(
         self,
-        config: MCPServerConfig,
+        config: MCPServerConfigLike,
         *,
         enabled: bool = True,
         risk_overrides: dict[str, str] | None = None,
