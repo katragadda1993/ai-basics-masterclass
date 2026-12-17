@@ -44,3 +44,23 @@ def test_profile_is_immutable():
     )
     with pytest.raises((FrozenInstanceError, AttributeError, TypeError)):
         profile.provider_id = "other"
+
+
+def test_nested_feature_mapping_is_immutable_and_fingerprint_stable():
+    features = {"tool_calling": Support.SUPPORTED}
+    profile = CapabilityProfile("p", "m", "chat", features)
+    before = profile.fingerprint()
+    features["tool_calling"] = Support.UNSUPPORTED
+    assert profile.features["tool_calling"] is Support.SUPPORTED
+    with pytest.raises(TypeError):
+        profile.features["tool_calling"] = Support.UNSUPPORTED
+    assert profile.fingerprint() == before
+
+
+@pytest.mark.parametrize("ambiguous", [1, 0, "true", "false", None, [], {}])
+def test_probe_does_not_coerce_ambiguous_evidence(ambiguous):
+    profile = profile_from_probe(
+        provider_id="p", model_id="m", api_protocol="chat",
+        evidence={"tool_calling": ambiguous},
+    )
+    assert profile.features["tool_calling"] is Support.UNKNOWN
