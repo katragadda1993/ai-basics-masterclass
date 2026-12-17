@@ -9,9 +9,9 @@ Status meanings: **implemented** means source exists; **tested** means tests hav
 | MCP Streamable HTTP client | experimental | Official SDK v1 transport; exact host allowlist, HTTPS except literal loopback, URL credential/query/fragment rejection, bounded timeouts; endpoint-policy tests authored, no live HTTP integration run |
 | MCP server lifecycle registry | experimental | Injectable policy-enforcing factory; stdio and HTTP config union; register/connect/disconnect/enable/disable, per-server locks and cleanup; no durable config or reconnect supervisor |
 | Privacy-safe diagnostic trace schema | implemented | Bounded metadata and credential redaction; tests authored, not executed |
-| MCP catalog cache | implemented | Deterministic digest; schema normalization and operator risk labels included in cache identity |
+| MCP catalog cache | implemented | Deterministic digest; schema normalization, operator risk labels and defensive deep-copy isolation |
 | MCP dispatch audit outage semantics | implemented | Preserves already-determined result/error if post-outcome audit callback fails; warning only, not durable transactional audit |
-| MCP JSON Schema validation | implemented | Validation before dispatch |
+| MCP JSON Schema validation | implemented | Validation before dispatch; schema reads and returned arguments are deep-copy isolated |
 | MCP read/write grants | experimental | Exact server/tool/risk grants; tools default to write |
 | Durable approvals | experimental | SQLite WAL, argument-bound, expiring, single-use tickets |
 | Credential-free GitHub-shaped MCP fixture | implemented | Local fixture only; not official GitHub integration |
