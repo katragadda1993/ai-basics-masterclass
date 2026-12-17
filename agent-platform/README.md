@@ -1,4 +1,76 @@
+# Local Agent Platform — security core
 
+This folder contains the standalone product implementation. The current deliverable is an **early MCP security-core slice**, not a complete installable application.
+
+## Current implementation
+
+- Typed Python package and pinned direct dependencies.
+- MCP stdio subprocess adapter using the official Python SDK.
+- MCP Streamable HTTP adapter using the maintained SDK v1 client transport.
+- Exact endpoint host allowlisting; HTTPS for remote hosts; literal loopback-only cleartext HTTP for local fixtures.
+- Transport-neutral connection/lifecycle protocols; the registry accepts stdio and HTTP config types.
+- Deterministic tool catalog with operator-owned risk labels.
+- Central `CatalogCache.validate_arguments(...)` helper for validating untrusted model-supplied JSON against discovered tool schemas; authorization and approval remain separate mandatory checks.
+- Durable SQLite approval tickets bound to server, tool and canonical arguments; expiry and single-use consumption.
+- Credential-free local GitHub-shaped MCP fixture.
+
+## Install and run focused tests
+
+Requires Python 3.11+ and pip.
+
+```bash
+cd agent-platform
+python -m venv .venv
+. .venv/bin/activate
+python -m pip install --upgrade pip
+python -m pip install -e '.[dev]'
+pytest -q
+```
+
+Windows activation: `.venv\\Scripts\\activate`.
+
+The GitHub-shaped fixture is local-only; it is **not** the official GitHub MCP server and does not configure GitHub access.
+
+## Security boundary
+
+MCP tool annotations and descriptions are untrusted metadata. The host never grants access from those fields. An operator must classify each tool using `CatalogCache.update(..., risk_overrides=...)`; tools default to `write`. Grants are exact to operator, server ID, tool name and risk; a grant for one tool cannot authorize another tool on the same server. Write calls create an approval ticket; the ticket is consumed atomically before the external call and cannot be replayed.
+
+The HTTP adapter requires an explicit exact-host grant. It rejects URL user-info, query strings and fragments; credentials must be resolved from secret references into headers by the application. It requires HTTPS for remote endpoints and allows HTTP only for literal loopback IP addresses. Headers are excluded from config repr, but secret resolution and log redaction remain mandatory. Keep the MCP SDK at the pinned v1 release: same-origin redirect handling is a security dependency. Do not downgrade it without a redirect credential-leak regression test.
+
+```python
+catalog.update(
+    "my-server",
+    discovered_tools,
+    risk_overrides={"list_records": "read", "update_record": "write"},
+)
+```
+
+Do not mark a tool read-only unless its behavior has been independently reviewed. An MCP server can lie about annotations, return malicious content, or change behavior after discovery.
+
+## Known limitations
+
+- No web UI, task engine, model gateway, Docker deployment, VS Code extension or native execution sandbox yet.
+- HTTP adapter currently uses the SDK v1 initialize/session protocol. It does not claim support for the MCP 2026-07-28 stateless protocol.
+- OAuth authorization lifecycle, resource/prompt APIs, pagination, progress subscriptions and reconnect supervisor are not implemented.
+- No secure OS keychain integration or authenticated approval operator UI.
+- Direct dependency versions are pinned, but a generated transitive lockfile has not yet been produced.
+- Tests for the HTTP adapter are authored but not executed; no live local HTTP MCP server smoke test has run.
+- The connector environment can write and read GitHub files but cannot run this repository's Python test suite. Run the commands above in a local checkout before relying on the package.
+
+No hosted CI configuration is added.
+
+## MCP registry lifecycle invariant
+
+Repeated enable/disable settings updates are idempotent. Reapplying `enabled=true` to an already-enabled, connected server preserves its live transport and `CONNECTED` state; it must not silently orphan a session or trigger a second connection. A regression test covers the repeated-enable path. Run `pytest -q tests/test_mcp_registry.py` from this folder to verify locally.
+
+## MCP shutdown behavior
+
+Registry shutdown attempts to close every registered transport even if an individual
+server's cleanup raises an exception. After all servers have been attempted, failures
+are reported together as an `ExceptionGroup` (Python 3.11+). This prevents one
+misbehaving server from preventing unrelated local or remote MCP transports from
+receiving cleanup. Cancellation of the shutdown coroutine is not converted into a
+successful shutdown; callers should treat cancellation as an incomplete shutdown.
 
 ## Shared MCP invocation boundary
 
