@@ -67,3 +67,25 @@ class CatalogCache:
 
     def find(self, server_id: str, tool_name: str) -> dict[str, Any] | None:
         return next((dict(x) for x in self.get(server_id) if x.get("name") == tool_name), None)
+
+
+    def validate_arguments(self, server_id: str, tool_name: str, arguments: Any) -> dict[str, Any]:
+        """Validate untrusted model-supplied arguments against the discovered schema.
+
+        This is a pre-invocation guard, not an authorization decision. The caller
+        must still enforce the operator's per-tool permission and approval policy.
+        """
+        tool = self.find(server_id, tool_name)
+        if tool is None:
+            raise ValueError(f"unknown MCP tool {tool_name!r} on server {server_id!r}")
+        if not isinstance(arguments, dict):
+            raise ValueError("MCP tool arguments must be a JSON object")
+        validator = Draft202012Validator(tool["inputSchema"])
+        errors = sorted(validator.iter_errors(arguments), key=lambda error: list(error.path))
+        if errors:
+            first = errors[0]
+            location = ".".join(str(part) for part in first.absolute_path) or "<root>"
+            raise ValueError(
+                f"invalid arguments for MCP tool {tool_name!r} at {location}: {first.message}"
+            )
+        return dict(arguments)
