@@ -48,12 +48,12 @@ async def test_write_requires_argument_bound_single_use_approval(tmp_path):
     gate, conn, _ = setup(tmp_path)
     ticket = gate.prepare("alice", "local", "write_item", {"value": "safe"})
     assert ticket
-    assert gate.approvals.approve(ticket)
+    assert gate.approvals.approve(ticket, "alice")
     with pytest.raises(PermissionError, match="valid, unexpired approval"):
         await gate.invoke("alice", "local", "write_item", {"value": "changed"}, approval_ticket=ticket)
     assert conn.calls == []
     ticket2 = gate.prepare("alice", "local", "write_item", {"value": "safe"})
-    assert ticket2 and gate.approvals.approve(ticket2)
+    assert ticket2 and gate.approvals.approve(ticket2, "alice")
     assert await gate.invoke("alice", "local", "write_item", {"value": "safe"}, approval_ticket=ticket2) == {"ok": True}
     with pytest.raises(PermissionError, match="valid, unexpired approval"):
         await gate.invoke("alice", "local", "write_item", {"value": "safe"}, approval_ticket=ticket2)
@@ -87,3 +87,14 @@ def test_catalog_normalizes_caller_owned_data_without_aliasing():
     assert catalog.validate_arguments("local", "nested", {"meta": {}}) == {"meta": {}}
     with pytest.raises(ValueError, match="invalid arguments"):
         catalog.validate_arguments("local", "nested", {"meta": "changed"})
+
+
+def test_approval_ticket_cannot_be_approved_or_consumed_by_another_operator(tmp_path):
+    gate, conn, _ = setup(tmp_path)
+    ticket = gate.prepare("alice", "local", "write_item", {"value": "safe"})
+    assert ticket
+    assert not gate.approvals.approve(ticket, "mallory")
+    assert gate.approvals.approve(ticket, "alice")
+    assert not gate.approvals.consume(ticket, "mallory", "local", "write_item", {"value": "safe"})
+    assert gate.approvals.consume(ticket, "alice", "local", "write_item", {"value": "safe"})
+    assert conn.calls == []
