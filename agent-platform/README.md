@@ -10,7 +10,7 @@ This folder contains the standalone product implementation. The current delivera
 - Exact endpoint host allowlisting; HTTPS for remote hosts; literal loopback-only cleartext HTTP for local fixtures.
 - Transport-neutral connection/lifecycle protocols; the registry accepts stdio and HTTP config types.
 - Deterministic tool catalog with operator-owned risk labels.
-- JSON Schema argument validation before invocation.
+- Central `CatalogCache.validate_arguments(...)` helper for validating untrusted model-supplied JSON against discovered tool schemas; authorization and approval remain separate mandatory checks.
 - Durable SQLite approval tickets bound to server, tool and canonical arguments; expiry and single-use consumption.
 - Credential-free local GitHub-shaped MCP fixture.
 
