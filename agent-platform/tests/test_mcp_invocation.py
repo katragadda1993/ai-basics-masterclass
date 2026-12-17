@@ -23,9 +23,11 @@ def setup(tmp_path, *, grant=True, audit=None):
         {"name": "write_item", "inputSchema": {"type": "object", "properties": {"value": {"type": "string"}}, "required": ["value"], "additionalProperties": False}},
     ], risk_overrides={"read_item": "read", "write_item": "write"})
     conn = Connection()
+    subjects = {"alice-session": "alice", "mallory-session": "mallory"}
     gate = MCPInvocationGate(
         catalog, SQLiteApprovalStore(str(tmp_path / "approvals.db")),
-        lambda _: conn, lambda operator, server, tool, risk: grant, audit,
+        lambda _: conn, lambda operator, server, tool, risk: grant,
+        lambda credential: subjects.get(credential), audit,
     )
     return gate, conn, catalog
 
@@ -33,30 +35,30 @@ def setup(tmp_path, *, grant=True, audit=None):
 @pytest.mark.asyncio
 async def test_read_call_requires_exact_grant_and_valid_schema(tmp_path):
     gate, conn, _ = setup(tmp_path)
-    assert await gate.invoke("alice", "local", "read_item", {"id": 1}) == {"ok": True}
+    assert await gate.invoke("alice-session", "local", "read_item", {"id": 1}) == {"ok": True}
     assert len(conn.calls) == 1
     with pytest.raises(ValueError, match="invalid arguments"):
-        await gate.invoke("alice", "local", "read_item", {"id": "1"})
+        await gate.invoke("alice-session", "local", "read_item", {"id": "1"})
     denied, denied_conn, _ = setup(tmp_path / "denied", grant=False)
     with pytest.raises(PermissionError, match="no grant"):
-        await denied.invoke("alice", "local", "read_item", {"id": 1})
+        await denied.invoke("alice-session", "local", "read_item", {"id": 1})
     assert denied_conn.calls == []
 
 
 @pytest.mark.asyncio
 async def test_write_requires_argument_bound_single_use_approval(tmp_path):
     gate, conn, _ = setup(tmp_path)
-    ticket = gate.prepare("alice", "local", "write_item", {"value": "safe"})
+    ticket = gate.prepare("alice-session", "local", "write_item", {"value": "safe"})
     assert ticket
     assert gate.approvals.approve(ticket, "alice")
     with pytest.raises(PermissionError, match="valid, unexpired approval"):
-        await gate.invoke("alice", "local", "write_item", {"value": "changed"}, approval_ticket=ticket)
+        await gate.invoke("alice-session", "local", "write_item", {"value": "changed"}, approval_ticket=ticket)
     assert conn.calls == []
-    ticket2 = gate.prepare("alice", "local", "write_item", {"value": "safe"})
+    ticket2 = gate.prepare("alice-session", "local", "write_item", {"value": "safe"})
     assert ticket2 and gate.approvals.approve(ticket2, "alice")
-    assert await gate.invoke("alice", "local", "write_item", {"value": "safe"}, approval_ticket=ticket2) == {"ok": True}
+    assert await gate.invoke("alice-session", "local", "write_item", {"value": "safe"}, approval_ticket=ticket2) == {"ok": True}
     with pytest.raises(PermissionError, match="valid, unexpired approval"):
-        await gate.invoke("alice", "local", "write_item", {"value": "safe"}, approval_ticket=ticket2)
+        await gate.invoke("alice-session", "local", "write_item", {"value": "safe"}, approval_ticket=ticket2)
     assert len(conn.calls) == 1
 
 
@@ -64,7 +66,7 @@ async def test_write_requires_argument_bound_single_use_approval(tmp_path):
 async def test_no_connection_resolution_before_authorization(tmp_path):
     gate, _, _ = setup(tmp_path, grant=False)
     with pytest.raises(PermissionError):
-        await gate.invoke("alice", "local", "write_item", {"value": "x"})
+        await gate.invoke("alice-session", "local", "write_item", {"value": "x"})
 
 
 def test_catalog_reads_cannot_mutate_cached_schema_or_risk(tmp_path):
@@ -91,10 +93,18 @@ def test_catalog_normalizes_caller_owned_data_without_aliasing():
 
 def test_approval_ticket_cannot_be_approved_or_consumed_by_another_operator(tmp_path):
     gate, conn, _ = setup(tmp_path)
-    ticket = gate.prepare("alice", "local", "write_item", {"value": "safe"})
+    ticket = gate.prepare("alice-session", "local", "write_item", {"value": "safe"})
     assert ticket
     assert not gate.approvals.approve(ticket, "mallory")
     assert gate.approvals.approve(ticket, "alice")
     assert not gate.approvals.consume(ticket, "mallory", "local", "write_item", {"value": "safe"})
     assert gate.approvals.consume(ticket, "alice", "local", "write_item", {"value": "safe"})
+    assert conn.calls == []
+
+
+@pytest.mark.asyncio
+async def test_untrusted_operator_id_is_not_accepted_as_credential(tmp_path):
+    gate, conn, _ = setup(tmp_path)
+    with pytest.raises(PermissionError, match="authentication failed"):
+        await gate.invoke("alice", "local", "read_item", {"id": 1})
     assert conn.calls == []
