@@ -5,7 +5,10 @@ This folder contains the standalone product implementation. The current delivera
 ## Current implementation
 
 - Typed Python package and pinned direct dependencies.
-- MCP stdio subprocess adapter using the official Python SDK.\n- Transport-neutral connection/lifecycle protocols so alternate transports can be added without moving executable/network policy into the registry.
+- MCP stdio subprocess adapter using the official Python SDK.
+- MCP Streamable HTTP adapter using the maintained SDK v1 client transport.
+- Exact endpoint host allowlisting; HTTPS for remote hosts; literal loopback-only cleartext HTTP for local fixtures.
+- Transport-neutral connection/lifecycle protocols; the registry accepts stdio and HTTP config types.
 - Deterministic tool catalog with operator-owned risk labels.
 - JSON Schema argument validation before invocation.
 - Durable SQLite approval tickets bound to server, tool and canonical arguments; expiry and single-use consumption.
@@ -32,6 +35,8 @@ The GitHub-shaped fixture is local-only; it is **not** the official GitHub MCP s
 
 MCP tool annotations and descriptions are untrusted metadata. The host never grants access from those fields. An operator must classify each tool using `CatalogCache.update(..., risk_overrides=...)`; tools default to `write`. Grants are exact to operator, server ID, tool name and risk; a grant for one tool cannot authorize another tool on the same server. Write calls create an approval ticket; the ticket is consumed atomically before the external call and cannot be replayed.
 
+The HTTP adapter requires an explicit exact-host grant. It rejects URL user-info, query strings and fragments; credentials must be resolved from secret references into headers by the application. It requires HTTPS for remote endpoints and allows HTTP only for literal loopback IP addresses. Keep the MCP SDK at the pinned v1 release: same-origin redirect handling is a security dependency. Do not downgrade it without a redirect credential-leak regression test.
+
 ```python
 catalog.update(
     "my-server",
@@ -45,9 +50,11 @@ Do not mark a tool read-only unless its behavior has been independently reviewed
 ## Known limitations
 
 - No web UI, task engine, model gateway, Docker deployment, VS Code extension or native execution sandbox yet.
-- Stdio adapter only; Streamable HTTP, OAuth, server lifecycle manager, resource/prompt APIs and pagination are not implemented in this slice.
+- HTTP adapter currently uses the SDK v1 initialize/session protocol. It does not claim support for the MCP 2026-07-28 stateless protocol.
+- OAuth authorization lifecycle, resource/prompt APIs, pagination, progress subscriptions and reconnect supervisor are not implemented.
 - No secure OS keychain integration or authenticated approval operator UI.
 - Direct dependency versions are pinned, but a generated transitive lockfile has not yet been produced.
+- Tests for the HTTP adapter are authored but not executed; no live local HTTP MCP server smoke test has run.
 - The connector environment can write and read GitHub files but cannot run this repository's Python test suite. Run the commands above in a local checkout before relying on the package.
 
 No hosted CI configuration is added.
