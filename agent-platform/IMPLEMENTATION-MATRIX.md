@@ -4,23 +4,26 @@ Status meanings: **implemented** means source exists; **tested** means tests hav
 
 | Capability | Status | Evidence / limitation |
 |---|---|---|
-| Python package metadata | implemented | `pyproject.toml`; direct versions pinned; no transitive lockfile yet |
-| MCP stdio subprocess client | experimental | Official Python SDK adapter; allowlisted command, bounded argv, timeout and workspace cwd containment; not runtime-tested |
-| MCP server lifecycle registry | experimental | Injectable policy-enforcing connection factory; register/connect/disconnect/enable/disable, per-server locking, catalog discovery, factory-failure state recovery and exception-aware transport cleanup; no durable config store or reconnect supervisor; tests authored, not executed |
-| Privacy-safe diagnostic trace schema | implemented | `diagnostics.py`: stable failure taxonomy, bounded metadata and credential redaction; tests authored, not executed |
-| MCP catalog cache | implemented | Deterministic digest; schema alias normalization; operator risk labels included in cache identity |
-| MCP dispatch audit outage semantics | implemented | Preserves already-determined result/error when post-outcome audit callback fails; emits RuntimeWarning; not durable transactional audit |
-| MCP JSON Schema validation | implemented | Validation before dispatch; requires `jsonschema` |
-| MCP read/write grants | experimental | Exact server/tool/risk grants; default risk is write; operator configuration required |
+| Python package metadata | implemented | Direct dependencies pinned; no transitive lockfile yet |
+| MCP stdio subprocess client | experimental | Official SDK adapter; allowlisted command, bounded argv, timeout and workspace cwd containment; runtime tests not run |
+| MCP Streamable HTTP client | experimental | Official SDK v1 transport; exact host allowlist, HTTPS except literal loopback, URL credential/query/fragment rejection, bounded timeouts; endpoint-policy tests authored, no live HTTP integration run |
+| MCP server lifecycle registry | experimental | Injectable policy-enforcing factory; stdio and HTTP config union; register/connect/disconnect/enable/disable, per-server locks and cleanup; no durable config or reconnect supervisor |
+| Privacy-safe diagnostic trace schema | implemented | Bounded metadata and credential redaction; tests authored, not executed |
+| MCP catalog cache | implemented | Deterministic digest; schema normalization and operator risk labels included in cache identity |
+| MCP dispatch audit outage semantics | implemented | Preserves already-determined result/error if post-outcome audit callback fails; warning only, not durable transactional audit |
+| MCP JSON Schema validation | implemented | Validation before dispatch |
+| MCP read/write grants | experimental | Exact server/tool/risk grants; tools default to write |
 | Durable approvals | experimental | SQLite WAL, argument-bound, expiring, single-use tickets |
 | Credential-free GitHub-shaped MCP fixture | implemented | Local fixture only; not official GitHub integration |
-| Transport-neutral MCP connection contracts | implemented | Runtime-checkable structural interfaces; registry typed against injected factory/manager/connection; in-memory contract test authored, not executed |\n| MCP Streamable HTTP / OAuth | planned | Not implemented; protocol seam only, SDK v1 remains pinned |
-| Resource/prompt listing, pagination, progress and reconnect supervisor | planned | Not implemented |
-| Authenticated approval inbox / CSRF | planned | Not implemented; no browser-facing consequential invocation |
-| Provider capability profile | implemented | Tri-state feature evidence and deterministic fingerprints; no active network probes yet |
-| Chat Completions tool-call normalization | implemented | Strict single-choice assistant normalization; validates IDs, JSON-object args and finish reason; tests authored, not executed |
-| Tool-result association | implemented | Exact call-ID association; rejects missing, duplicate, foreign IDs and non-Boolean error flags; tests authored, not executed |
-| Responses API / streaming event adapter | planned | No Responses API parser or streaming-delta assembler yet |
+| Transport-neutral MCP connection contracts | implemented | Structural interfaces for connection, manager and factory |
+| MCP resource/prompt listing, pagination, progress and reconnect supervisor | planned | Not implemented |
+| MCP OAuth flow | planned | Secret-backed static headers can be injected; OAuth lifecycle not implemented |
+| MCP 2026-07-28 stateless HTTP protocol | planned | SDK v1 uses legacy initialize/session protocol; no v2 claim |
+| Authenticated approval inbox / CSRF | planned | No browser-facing consequential invocation |
+| Provider capability profile | implemented | Tri-state evidence and deterministic fingerprints; no active network probes |
+| Chat Completions tool-call normalization | implemented | Strict single-choice assistant normalization |
+| Tool-result association | implemented | Exact call-ID association and fail-closed validation |
+| Responses API / streaming event adapter | planned | No Responses parser or streaming assembler |
 | Repository-aware coding workflow / sandbox | planned | Not implemented |
 | Web UI / Docker Compose / VS Code extension | planned | Not implemented |
 | Quality gate / clean-install smoke test | planned | No local execution environment in this session |
