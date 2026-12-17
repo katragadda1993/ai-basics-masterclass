@@ -129,3 +129,18 @@
 - Benchmark impact: no model/task benchmark run; no accuracy, latency or token savings claimed. This closes a schema-policy mutation path in the pre-invocation security boundary.
 - Remaining risks: invocation gate is not wired to authenticated UI/API, audit is not transactional, and modern 2026-07-28 HTTP compatibility, OAuth and end-to-end MCP fixture execution remain incomplete.
 - No hosted CI added; curriculum and workflow-platform prototype untouched; no production-readiness claim.
+
+
+## Quality-gate record — 2026-12-18 (bounded MCP tool invocation)
+
+- Re-inspected the latest registry, catalog, invocation gate, regression tests, README and implementation matrix. The common gate enforced authorization and approval but had no call deadline; a hung remote server could occupy a task indefinitely.
+- Added a configurable positive tool_timeout_seconds (default 60 seconds) to MCPInvocationGate. Calls run under asyncio.wait_for; timeout cancels the in-flight awaitable, records a bounded timed_out outcome, and propagates TimeoutError. Caller cancellation remains distinct and propagates as cancellation.
+- Added a regression test with a deliberately stalled tool that asserts timeout, cancellation delivery to the tool coroutine and audit outcome.
+- Alternatives: no deadline (rejected: unbounded task occupancy); timeout only at HTTP transport (rejected: misses stdio and local/custom servers); shared dispatch-level deadline (selected: transport-neutral and applies uniformly).
+- Adversarial review: approval is consumed before external invocation, so a timeout is an ambiguous external outcome. The gate deliberately does not retry; an operator must inspect server state before preparing a fresh approval. Cancellation cannot guarantee a remote server did not complete a side effect. This remains a key limitation for non-idempotent writes.
+- Changed paths: agent-platform/agent_platform/mcp/invocation.py, agent-platform/tests/test_mcp_invocation.py.
+- Commits: implementation 64baa01c0c4bc6e9dec07c583922f262ac1b6b7e; regression test ac5ea42fef14aad03b88150987c4c2e2a9a674fa.
+- Verification: GitHub writes succeeded. Read-back verification and local execution are pending; this connector exposes no Python runtime. Pytest, Ruff, mypy, package install, dependency/secret scans and live MCP smoke tests were NOT run. No test pass count is claimed.
+- Benchmark impact: no model/task benchmark run; no accuracy, latency or token-cost claim. This adds a bounded failure mode to the shared invocation path and makes timeout/cancellation behavior testable.
+- Remaining risks: remote completion after timeout remains ambiguous; no idempotency key contract exists for arbitrary MCP servers. Durable audit, authenticated approval UI/CSRF, MCP 2026-07-28 transport, OAuth and the full acceptance suite remain outstanding.
+- No hosted CI added; curriculum and workflow-platform prototype untouched; no production-readiness claim.
