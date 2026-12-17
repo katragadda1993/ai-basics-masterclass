@@ -149,8 +149,20 @@ class MCPServerRegistry:
             return entry.state
 
     async def close(self) -> None:
+        """Close every registered transport, even when one cleanup fails.
+
+        Shutdown is best-effort across independent servers. Failures are
+        aggregated after all entries have been attempted so one broken MCP
+        process cannot leave unrelated transports running.
+        """
+        errors: list[Exception] = []
         for server_id in tuple(self._entries):
-            await self.disconnect(server_id)
+            try:
+                await self.disconnect(server_id)
+            except Exception as exc:
+                errors.append(exc)
+        if errors:
+            raise ExceptionGroup("one or more MCP transports failed to close", errors)
 
     def _entry(self, server_id: str) -> _Entry:
         try:
