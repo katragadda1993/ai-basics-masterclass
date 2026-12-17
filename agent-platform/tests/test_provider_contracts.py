@@ -1,0 +1,64 @@
+import pytest
+
+from agent_platform.provider_contracts import (
+    ProviderProtocolError, associate_tool_results, normalize_chat_completion,
+)
+
+
+def response(calls, finish="tool_calls"):
+    return {"choices": [{"message": {"role": "assistant", "content": None,
+             "tool_calls": calls}, "finish_reason": finish}]}
+
+
+def call(call_id="call-1", name="lookup", arguments='{"key":"value"}'):
+    return {"id": call_id, "type": "function",
+            "function": {"name": name, "arguments": arguments}}
+
+
+def test_normalizes_multiple_calls_and_preserves_ids():
+    turn = normalize_chat_completion(response([call(), call("call-2", "read", "{}")]))
+    assert [item.call_id for item in turn.tool_calls] == ["call-1", "call-2"]
+    assert turn.tool_calls[0].arguments == {"key": "value"}
+
+
+@pytest.mark.parametrize("arguments", ["{", "[]", "null", "42", '"text"'])
+def test_rejects_malformed_or_non_object_arguments(arguments):
+    with pytest.raises(ProviderProtocolError):
+        normalize_chat_completion(response([call(arguments=arguments)]))
+
+
+def test_rejects_duplicate_ids_and_wrong_finish_reason():
+    with pytest.raises(ProviderProtocolError):
+        normalize_chat_completion(response([call(), call()]))
+    with pytest.raises(ProviderProtocolError):
+        normalize_chat_completion(response([call()], finish="stop"))
+
+
+def test_requires_single_choice_and_assistant_message():
+    with pytest.raises(ProviderProtocolError):
+        normalize_chat_completion({"choices": []})
+    with pytest.raises(ProviderProtocolError):
+        normalize_chat_completion({"choices": [{"message": {"role": "user"}}]})
+
+
+def test_tool_results_are_associated_by_id_not_position():
+    turn = normalize_chat_completion(response([call(), call("call-2", "read", "{}")]))
+    results = associate_tool_results(turn.tool_calls, [
+        {"tool_call_id": "call-2", "content": "second"},
+        {"tool_call_id": "call-1", "content": "first"},
+    ])
+    assert [(r.call_id, r.content) for r in results] == [
+        ("call-1", "first"), ("call-2", "second")
+    ]
+
+
+@pytest.mark.parametrize("results", [
+    [{"tool_call_id": "unknown", "content": "x"}],
+    [{"tool_call_id": "call-1", "content": "x"}],
+    [{"tool_call_id": "call-1", "content": "x"},
+     {"tool_call_id": "call-1", "content": "y"}],
+])
+def test_rejects_missing_foreign_or_duplicate_tool_results(results):
+    turn = normalize_chat_completion(response([call(), call("call-2", "read", "{}")]))
+    with pytest.raises(ProviderProtocolError):
+        associate_tool_results(turn.tool_calls, results)
