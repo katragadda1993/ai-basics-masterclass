@@ -23,3 +23,17 @@
 - Next: execute focused diagnostics tests in a clean local checkout, then connect trace creation to provider request/response normalization using explicit allowlisted fields. Continue MCP approval identity/CSRF and end-to-end acceptance work; browser-facing consequential invocation remains disabled until authenticated review is complete.
 - No hosted CI added. Curriculum and `workflow-platform/` prototype untouched. No production-readiness claim.
 
+
+## Quality-gate record — 2026-12-17 (transport-neutral MCP contract)
+
+- Inspected the current registry, stdio adapter, package metadata, tests, and latest session report before editing. The registry depended on a concrete manager shape and untyped `Any`, making a second transport adapter easy to wire incorrectly.
+- Added `agent_platform/mcp/connection_protocol.py`: runtime-checkable structural protocols for connection operations, async lifecycle managers, and policy-enforcing factories. Updated the registry to type its factory, manager and active connection against these contracts. Added an in-memory structural contract test.
+- Alternatives: keep registry coupled to SDK v1 concrete classes (rejected: blocks transport substitution); make registry construct transports (rejected: would move executable/network policy into lifecycle code); define narrow structural contracts and retain injected factory (selected).
+- Security/recovery review: protocol types confer no permission; tool schemas and annotations remain untrusted; operator risk overrides and approval dispatch remain authoritative. The mandatory factory still owns command/endpoint allowlisting. No retry loop was added, avoiding duplicate startup side effects. Existing per-server lock still serializes lifecycle calls.
+- Commits: contract `03be8f9c05c8dd4aaabd67f85bbc9d2fb05d7123`; registry typing `9a188b80b817637cc74efa17fc85eec0a66f397b`; contract test `9fb0e9fdd58c99ba81e6454f7fb5ce2073e9d70c`.
+- Verification: GitHub writes succeeded. Source/test read-back and commit verification are pending in this run; no local Python runtime is exposed by the repository connector. Pytest, Ruff, mypy, dependency/security scans and smoke tests were NOT run. No pass count is claimed.
+- MCP public-spec note: the official 2026-07-28 revision defines stateless request/response Streamable HTTP with POST and request-scoped SSE, and changes cancellation behavior; this code intentionally defines only a transport-neutral seam, not that transport. SDK v1.26 remains pinned, so v2 protocol compatibility is not claimed.
+- Benchmark impact: no benchmark executed; no accuracy, latency or token savings claimed. The seam enables isolated transport contract tests before adding HTTP.
+- Remaining risks: no Streamable HTTP/OAuth adapter, durable registry config, catalog notification invalidation, resource/prompt/pagination support, authenticated approval UI, or executable end-to-end acceptance suite. No GitHub MCP server or credentials are configured.
+- No hosted CI added; curriculum and `workflow-platform/` prototype untouched; no production-readiness claim.
+
