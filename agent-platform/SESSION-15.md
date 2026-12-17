@@ -48,9 +48,10 @@ No Python runtime is exposed by the repository connector. Pytest, Ruff, mypy, de
 - `d321f459b1d03116109b6a33dcff9fda617b89c7` add registry
 - `b53e12ec3b3c64f00fe635b3dd12c6ea91a88646` add registry tests
 - `a2fd512270a580641ebcad4f73278d71243674b8` require explicit connection factory
-- matrix update pending
+- `d5d5965e6832dbc67644da2485589bde7d2bc69b` update implementation matrix
+- `84d95605f35276d73169b84b54c6e2085f5fccd9` add session report
 
-Changed source and test files were read back from GitHub after creation. No local execution or branch merge/push operation was performed beyond commits to the repository default branch.
+The source and matrix were read back from GitHub; the test file was listed from the repository contents API. The session report itself was written successfully. No local execution or branch merge/push operation was performed beyond commits to the repository default branch.
 
 ## Current public SDK finding
 
@@ -65,7 +66,7 @@ Sources:
 
 - GitHub commit history inspected: completed.
 - Current MCP source and tests inspected: completed.
-- New source/test paths fetched from GitHub: completed.
+- New source/test paths fetched or listed from GitHub: completed.
 - pytest/Ruff/mypy/security scans: not run.
 - Runtime MCP server connection: not run.
 - No production-readiness claim.
