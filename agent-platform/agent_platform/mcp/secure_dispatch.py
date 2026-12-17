@@ -84,9 +84,13 @@ async def secure_dispatch(
     except (DispatchDenied, ApprovalDenied):
         record("denied")
         raise DispatchDenied("dispatch denied") from None
-    except asyncio.CancelledError:
-        # Preserve cancellation semantics while recording a minimal audit event.
-        record("cancelled")
+    except asyncio.CancelledError as cancellation:
+        # An audit sink failure must not replace the caller's cancellation.
+        # Keep the original cancellation observable and attach only a safe note.
+        try:
+            record("cancelled")
+        except Exception:
+            cancellation.add_note("Cancellation audit sink failed; inspect audit storage health.")
         raise
     except Exception:
         record("failed")
