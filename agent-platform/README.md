@@ -11,7 +11,7 @@ This folder contains the standalone product implementation. The current delivera
 - Transport-neutral connection/lifecycle protocols; the registry accepts stdio and HTTP config types.
 - Deterministic tool catalog with operator-owned risk labels.
 - Central `CatalogCache.validate_arguments(...)` helper for validating untrusted model-supplied JSON against discovered tool schemas; authorization and approval remain separate mandatory checks.
-- Durable SQLite approval tickets bound to server, tool and canonical arguments; expiry and single-use consumption.
+- Durable SQLite approval tickets bound to operator identity, server, tool and canonical arguments; expiry and single-use consumption. Tickets created before the operator-binding migration have a NULL operator and cannot be approved or consumed.
 - Credential-free local GitHub-shaped MCP fixture.
 
 ## Install and run focused tests
@@ -33,7 +33,7 @@ The GitHub-shaped fixture is local-only; it is **not** the official GitHub MCP s
 
 ## Security boundary
 
-MCP tool annotations and descriptions are untrusted metadata. The host never grants access from those fields. An operator must classify each tool using `CatalogCache.update(..., risk_overrides=...)`; tools default to `write`. Grants are exact to operator, server ID, tool name and risk; a grant for one tool cannot authorize another tool on the same server. Write calls create an approval ticket; the ticket is consumed atomically before the external call and cannot be replayed.
+MCP tool annotations and descriptions are untrusted metadata. The host never grants access from those fields. An operator must classify each tool using `CatalogCache.update(..., risk_overrides=...)`; tools default to `write`. Grants are exact to operator, server ID, tool name and risk; a grant for one tool cannot authorize another tool on the same server. Write calls create an approval ticket bound to the initiating operator, server, tool and canonical arguments. The approval operation must receive that same operator identity, and invocation consumes the ticket atomically before the external call. A ticket cannot be transferred or replayed. The caller must authenticate the operator before calling `approve(ticket, operator_id)`; this module does not itself provide an authenticated approval UI.
 
 The HTTP adapter requires an explicit exact-host grant. It rejects URL user-info, query strings and fragments; credentials must be resolved from secret references into headers by the application. It requires HTTPS for remote endpoints and allows HTTP only for literal loopback IP addresses. Headers are excluded from config repr, but secret resolution and log redaction remain mandatory. Keep the MCP SDK at the pinned v1 release: same-origin redirect handling is a security dependency. Do not downgrade it without a redirect credential-leak regression test.
 
