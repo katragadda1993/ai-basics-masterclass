@@ -16,14 +16,16 @@ class ToolConnection(Protocol):
 GrantCheck = Callable[[str, str, str, str], bool]
 AuditSink = Callable[[dict[str, Any]], Awaitable[None]]
 ConnectionLookup = Callable[[str], ToolConnection]
+IdentityResolver = Callable[[str], str | None]
 
 
 class MCPInvocationGate:
-    """Shared fail-closed invocation boundary for native and MCP-discovered tools.
+    """Fail-closed invocation boundary.
 
-    Grants are operator-owned and exact to server/tool/risk. Non-read operations
-    require a prior approval ticket bound to canonical arguments. The ticket is
-    consumed before the external call, so retries cannot replay it.
+    Callers supply an opaque authenticated credential, never an operator ID.
+    The trusted identity resolver validates it and returns the canonical subject.
+    A resolver must be wired to the application's verified session/JWT layer;
+    do not use an identity copied from request JSON or model arguments.
     """
 
     def __init__(
@@ -32,17 +34,28 @@ class MCPInvocationGate:
         approvals: SQLiteApprovalStore,
         connection_for: ConnectionLookup,
         grant_check: GrantCheck,
+        authenticate: IdentityResolver,
         audit: AuditSink | None = None,
     ) -> None:
         self.catalog = catalog
         self.approvals = approvals
         self.connection_for = connection_for
         self.grant_check = grant_check
+        self.authenticate = authenticate
         self.audit = audit
 
+    def _operator(self, credential: str) -> str:
+        if not isinstance(credential, str) or not credential:
+            raise PermissionError("authenticated operator credential required")
+        subject = self.authenticate(credential)
+        if not isinstance(subject, str) or not subject.strip():
+            raise PermissionError("operator authentication failed")
+        return subject
+
     def prepare(
-        self, operator_id: str, server_id: str, tool_name: str, arguments: Any
+        self, operator_credential: str, server_id: str, tool_name: str, arguments: Any
     ) -> str | None:
+        operator_id = self._operator(operator_credential)
         tool = self.catalog.find(server_id, tool_name)
         if tool is None:
             raise PermissionError("unknown tool")
@@ -56,13 +69,14 @@ class MCPInvocationGate:
 
     async def invoke(
         self,
-        operator_id: str,
+        operator_credential: str,
         server_id: str,
         tool_name: str,
         arguments: Any,
         *,
         approval_ticket: str | None = None,
     ) -> Any:
+        operator_id = self._operator(operator_credential)
         tool = self.catalog.find(server_id, tool_name)
         if tool is None:
             raise PermissionError("unknown tool")
@@ -78,7 +92,6 @@ class MCPInvocationGate:
                 await self._record("approval_denied", server_id, tool_name, risk)
                 raise PermissionError("a valid, unexpired approval is required")
 
-        # Resolve only after all local validation and authorization checks.
         connection = self.connection_for(server_id)
         try:
             result = await connection.call_tool(tool_name, validated)
