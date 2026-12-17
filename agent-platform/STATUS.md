@@ -82,3 +82,6 @@
 - Benchmark impact: no coding benchmark run; no success-rate, token-cost, latency or provider-parity claims.
 - Remaining risks: no end-to-end HTTP server integration, OAuth, DNS-rebinding/egress enforcement, catalog notification invalidation, progress/cancellation forwarding, resources/prompts/pagination, UI or local runtime quality gate. Full application remains incomplete.
 - No hosted CI added; curriculum and workflow-platform prototype untouched; no production-readiness claim.
+
+
+- Follow-up hardening in this session: accepted valid HTTPS endpoints with an omitted path (the root path is valid) and added a regression test. Commits: implementation 9ee98ecd68bd650487a3e05a6d5a2de5115e90c9; test c2bf4cf89fd907dbc75dbeedda376c90dacde6c3. This was source-level review only; tests remain unexecuted.
