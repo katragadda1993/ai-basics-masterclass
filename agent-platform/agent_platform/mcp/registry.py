@@ -3,9 +3,10 @@ from __future__ import annotations
 import asyncio
 from dataclasses import dataclass, field
 from enum import StrEnum
-from typing import Any, Callable
+from typing import Any
 
 from .catalog import CatalogCache
+from .connection_protocol import MCPConnectionFactoryProtocol, MCPConnectionManagerProtocol, MCPConnectionProtocol
 from .sdk_client import MCPServerConfig
 
 
@@ -23,7 +24,7 @@ class _Entry:
     enabled: bool
     risk_overrides: dict[str, str]
     state: ServerState = ServerState.DISCONNECTED
-    connection: Any = None
+    connection: MCPConnectionManagerProtocol | None = None
     lock: asyncio.Lock = field(default_factory=asyncio.Lock)
 
 
@@ -38,7 +39,7 @@ class MCPServerRegistry:
         self,
         catalog: CatalogCache,
         *,
-        connection_factory: Callable[[MCPServerConfig], Any],
+        connection_factory: MCPConnectionFactoryProtocol,
     ) -> None:
         if connection_factory is None:
             raise ValueError("an explicit policy-enforcing connection_factory is required")
@@ -76,13 +77,13 @@ class MCPServerRegistry:
                 return self.catalog.get(server_id)
 
             entry.state = ServerState.CONNECTING
-            manager: Any = None
+            manager: MCPConnectionManagerProtocol | None = None
             entered = False
             try:
                 # Factory construction is part of the guarded lifecycle: a policy
                 # factory failure must not strand the entry in CONNECTING.
                 manager = self._factory(entry.config)
-                connection = await manager.__aenter__()
+                connection: MCPConnectionProtocol = await manager.__aenter__()
                 entered = True
                 tools = await connection.list_tools()
                 self.catalog.update(server_id, tools, risk_overrides=entry.risk_overrides)
