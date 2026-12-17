@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import inspect
+import warnings
 from enum import Enum
 from typing import Any, Awaitable, Callable, Mapping
 
@@ -62,6 +63,21 @@ async def secure_dispatch(
                 "outcome": outcome,
             })
 
+    def record_best_effort(outcome: str) -> None:
+        """Preserve the tool outcome while making audit loss observable.
+
+        Turning a completed side effect into a dispatch failure invites unsafe
+        retries. Operators should alert on this warning and repair audit storage.
+        """
+        try:
+            record(outcome)
+        except Exception:
+            warnings.warn(
+                f"Audit sink failed while recording dispatch outcome: {outcome}",
+                RuntimeWarning,
+                stacklevel=2,
+            )
+
     try:
         # Grants are tool-scoped, not merely server-scoped.
         if not has_grant(operator_id, server_id, tool_name, risk):
@@ -79,10 +95,10 @@ async def secure_dispatch(
         result = invoke(arguments)
         if inspect.isawaitable(result):
             result = await result
-        record("succeeded")
+        record_best_effort("succeeded")
         return result
     except (DispatchDenied, ApprovalDenied):
-        record("denied")
+        record_best_effort("denied")
         raise DispatchDenied("dispatch denied") from None
     except asyncio.CancelledError as cancellation:
         # An audit sink failure must not replace the caller's cancellation.
@@ -93,5 +109,5 @@ async def secure_dispatch(
             cancellation.add_note("Cancellation audit sink failed; inspect audit storage health.")
         raise
     except Exception:
-        record("failed")
+        record_best_effort("failed")
         raise
