@@ -13,7 +13,7 @@ Status meanings: **implemented** means source exists; **tested** means tests hav
 | MCP dispatch audit outage semantics | implemented | Preserves already-determined result/error if post-outcome audit callback fails; warning only, not durable transactional audit |
 | MCP JSON Schema validation | implemented | Validation before dispatch; schema reads and returned arguments are deep-copy isolated |
 | MCP read/write grants | experimental | Exact server/tool/risk grants; tools default to write |
-| Durable approvals | experimental | SQLite WAL, argument-bound, expiring, single-use tickets |
+| Durable approvals | experimental | SQLite WAL, operator/server/tool/argument/catalog-fingerprint-bound, expiring, single-use tickets; legacy rows without fingerprints cannot authorize new gated calls |
 | Credential-free GitHub-shaped MCP fixture | implemented | Local fixture only; not official GitHub integration |
 | Transport-neutral MCP connection contracts | implemented | Structural interfaces for connection, manager and factory |
 | MCP resource/prompt listing, pagination, progress and reconnect supervisor | planned | Not implemented |
