@@ -105,9 +105,10 @@ def associate_tool_results(
             raise ProviderProtocolError("tool result has unknown or duplicate call ID")
         if not isinstance(content, str):
             raise ProviderProtocolError("tool result content must be text")
-        associated[call_id] = NormalizedToolResult(
-            call_id, content, bool(result.get("is_error", False))
-        )
+        is_error = result.get("is_error", False)
+        if not isinstance(is_error, bool):
+            raise ProviderProtocolError("tool result is_error must be Boolean")
+        associated[call_id] = NormalizedToolResult(call_id, content, is_error)
     if set(associated) != expected:
         raise ProviderProtocolError("one result is required for every tool call")
     return tuple(associated[call.call_id] for call in calls)
