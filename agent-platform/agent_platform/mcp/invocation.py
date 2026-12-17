@@ -20,13 +20,7 @@ IdentityResolver = Callable[[str], str | None]
 
 
 class MCPInvocationGate:
-    """Fail-closed invocation boundary.
-
-    Callers supply an opaque authenticated credential, never an operator ID.
-    The trusted identity resolver validates it and returns the canonical subject.
-    A resolver must be wired to the application's verified session/JWT layer;
-    do not use an identity copied from request JSON or model arguments.
-    """
+    """Fail-closed invocation boundary for authenticated, explicitly granted tools."""
 
     def __init__(
         self,
@@ -38,14 +32,14 @@ class MCPInvocationGate:
         audit: AuditSink | None = None,
         tool_timeout_seconds: float = 60.0,
     ) -> None:
+        if tool_timeout_seconds <= 0:
+            raise ValueError("tool_timeout_seconds must be positive")
         self.catalog = catalog
         self.approvals = approvals
         self.connection_for = connection_for
         self.grant_check = grant_check
         self.authenticate = authenticate
         self.audit = audit
-        if tool_timeout_seconds <= 0:
-            raise ValueError("tool_timeout_seconds must be positive")
         self.tool_timeout_seconds = tool_timeout_seconds
 
     def _operator(self, credential: str) -> str:
@@ -69,7 +63,13 @@ class MCPInvocationGate:
             raise PermissionError("operator has no grant for this tool and risk")
         if risk == "read":
             return None
-        return self.approvals.issue(\n            operator_id, server_id, tool_name, validated,\n            policy_hash=self.catalog.fingerprint(server_id),\n        )
+        return self.approvals.issue(
+            operator_id,
+            server_id,
+            tool_name,
+            validated,
+            policy_hash=self.catalog.fingerprint(server_id),
+        )
 
     async def invoke(
         self,
@@ -91,7 +91,12 @@ class MCPInvocationGate:
             raise PermissionError("operator has no grant for this tool and risk")
         if risk != "read":
             if approval_ticket is None or not self.approvals.consume(
-                approval_ticket, operator_id, server_id, tool_name, validated
+                approval_ticket,
+                operator_id,
+                server_id,
+                tool_name,
+                validated,
+                policy_hash=self.catalog.fingerprint(server_id),
             ):
                 await self._record("approval_denied", server_id, tool_name, risk)
                 raise PermissionError("a valid, unexpired approval is required")
@@ -117,10 +122,18 @@ class MCPInvocationGate:
     async def _record(self, outcome: str, server_id: str, tool_name: str, risk: str) -> None:
         if self.audit is None:
             return
-        event = {"outcome": outcome, "server_id": server_id, "tool_name": tool_name, "risk": risk}
+        event = {
+            "outcome": outcome,
+            "server_id": server_id,
+            "tool_name": tool_name,
+            "risk": risk,
+        }
         try:
             await self.audit(event)
         except asyncio.CancelledError:
             raise
         except Exception as exc:
-            warnings.warn(f"MCP audit sink unavailable ({type(exc).__name__})", RuntimeWarning)
+            warnings.warn(
+                f"MCP audit sink unavailable ({type(exc).__name__})",
+                RuntimeWarning,
+            )
