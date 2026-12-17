@@ -84,5 +84,6 @@ def test_catalog_normalizes_caller_owned_data_without_aliasing():
     catalog = CatalogCache()
     catalog.update("local", source)
     source[0]["inputSchema"]["properties"]["meta"]["type"] = "string"
+    assert catalog.validate_arguments("local", "nested", {"meta": {}}) == {"meta": {}}
     with pytest.raises(ValueError, match="invalid arguments"):
-        catalog.validate_arguments("local", "nested", {"meta": {}})
+        catalog.validate_arguments("local", "nested", {"meta": "changed"})
