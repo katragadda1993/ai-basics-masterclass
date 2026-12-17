@@ -184,3 +184,43 @@ async def test_audit_failure_does_not_replace_cancellation(tmp_path):
         await task
 
     assert any("audit sink failed" in note for note in captured.value.__notes__)
+
+
+@pytest.mark.asyncio
+async def test_success_is_not_reported_as_failure_when_audit_sink_fails(tmp_path):
+    store = AuthenticatedApprovalStore(tmp_path / "approvals.sqlite")
+    calls = []
+
+    def broken_audit(_):
+        raise OSError("audit database unavailable")
+
+    with pytest.warns(RuntimeWarning, match="Audit sink failed.*succeeded"):
+        result = await secure_dispatch(
+            approvals=store, operator_id="alice", server_id="files",
+            tool_name="write", arguments={"path": "result.txt"},
+            risk=ToolRisk.READ_ONLY, approval_ticket=None,
+            has_grant=lambda *_: True,
+            invoke=lambda value: calls.append(value) or "completed",
+            audit=broken_audit,
+        )
+
+    assert result == "completed"
+    assert calls == [{"path": "result.txt"}]
+
+
+@pytest.mark.asyncio
+async def test_denial_is_not_replaced_when_audit_sink_fails(tmp_path):
+    store = AuthenticatedApprovalStore(tmp_path / "approvals.sqlite")
+
+    def broken_audit(_):
+        raise OSError("audit database unavailable")
+
+    with pytest.warns(RuntimeWarning, match="Audit sink failed.*denied"):
+        with pytest.raises(DispatchDenied):
+            await secure_dispatch(
+                approvals=store, operator_id="alice", server_id="remote",
+                tool_name="publish", arguments={}, risk=ToolRisk.READ_ONLY,
+                approval_ticket=None, has_grant=lambda *_: False,
+                invoke=lambda _: pytest.fail("denied call must not execute"),
+                audit=broken_audit,
+            )
