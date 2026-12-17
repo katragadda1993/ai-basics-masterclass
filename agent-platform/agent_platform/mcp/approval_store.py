@@ -10,7 +10,11 @@ class SQLiteApprovalStore:
         Path(self.path).parent.mkdir(parents=True, exist_ok=True)
         with self._connect() as db:
             db.execute("PRAGMA journal_mode=WAL")
-            db.execute("CREATE TABLE IF NOT EXISTS approvals (id TEXT PRIMARY KEY, server_id TEXT NOT NULL, tool_name TEXT NOT NULL, args_hash TEXT NOT NULL, expires REAL NOT NULL, state TEXT NOT NULL CHECK(state IN ('pending','approved','rejected','consumed'))) ")
+            db.execute("CREATE TABLE IF NOT EXISTS approvals (id TEXT PRIMARY KEY, operator_id TEXT, server_id TEXT NOT NULL, tool_name TEXT NOT NULL, args_hash TEXT NOT NULL, expires REAL NOT NULL, state TEXT NOT NULL CHECK(state IN ('pending','approved','rejected','consumed'))) ")
+            columns = {row['name'] for row in db.execute('PRAGMA table_info(approvals)')}
+            if 'operator_id' not in columns:
+                db.execute('ALTER TABLE approvals ADD COLUMN operator_id TEXT')
+
 
     def _connect(self) -> sqlite3.Connection:
         db = sqlite3.connect(self.path, timeout=10, isolation_level=None)
@@ -22,40 +26,40 @@ class SQLiteApprovalStore:
         raw = json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False)
         return hashlib.sha256(raw.encode()).hexdigest()
 
-    def issue(self, server_id: str, tool_name: str, arguments: dict[str, Any], *, now: float | None = None) -> str:
+    def issue(self, operator_id: str, server_id: str, tool_name: str, arguments: dict[str, Any], *, now: float | None = None) -> str:
         stamp = time.time() if now is None else now
         ticket = secrets.token_urlsafe(24)
         with self._connect() as db:
-            db.execute("INSERT INTO approvals VALUES(?,?,?,?,?,'pending')", (ticket, server_id, tool_name, self._hash(arguments), stamp + self.ttl_seconds))
+            db.execute("INSERT INTO approvals (id,operator_id,server_id,tool_name,args_hash,expires,state) VALUES(?,?,?,?,?,?,'pending')", (ticket, operator_id, server_id, tool_name, self._hash(arguments), stamp + self.ttl_seconds))
         return ticket
 
-    def approve(self, ticket: str, *, now: float | None = None) -> bool:
+    def approve(self, ticket: str, operator_id: str, *, now: float | None = None) -> bool:
         stamp = time.time() if now is None else now
         with self._connect() as db:
             db.execute("BEGIN IMMEDIATE")
-            row = db.execute("SELECT state, expires FROM approvals WHERE id=?", (ticket,)).fetchone()
-            ok = bool(row and row['state'] == 'pending' and row['expires'] > stamp)
+            row = db.execute("SELECT state, expires, operator_id FROM approvals WHERE id=?", (ticket,)).fetchone()
+            ok = bool(row and row['state'] == 'pending' and row['expires'] > stamp and row['operator_id'] == operator_id)
             if ok: db.execute("UPDATE approvals SET state='approved' WHERE id=? AND state='pending'", (ticket,))
             db.execute("COMMIT")
         return ok
 
-    def reject(self, ticket: str, *, now: float | None = None) -> bool:
+    def reject(self, ticket: str, operator_id: str, *, now: float | None = None) -> bool:
         stamp = time.time() if now is None else now
         with self._connect() as db:
             db.execute("BEGIN IMMEDIATE")
-            row = db.execute("SELECT state, expires FROM approvals WHERE id=?", (ticket,)).fetchone()
-            ok = bool(row and row['state'] == 'pending' and row['expires'] > stamp)
+            row = db.execute("SELECT state, expires, operator_id FROM approvals WHERE id=?", (ticket,)).fetchone()
+            ok = bool(row and row['state'] == 'pending' and row['expires'] > stamp and row['operator_id'] == operator_id)
             if ok: db.execute("UPDATE approvals SET state='rejected' WHERE id=?", (ticket,))
             db.execute("COMMIT")
         return ok
 
-    def consume(self, ticket: str, server_id: str, tool_name: str, arguments: dict[str, Any], *, now: float | None = None) -> bool:
+    def consume(self, ticket: str, operator_id: str, server_id: str, tool_name: str, arguments: dict[str, Any], *, now: float | None = None) -> bool:
         stamp = time.time() if now is None else now
         digest = self._hash(arguments)
         with self._connect() as db:
             db.execute("BEGIN IMMEDIATE")
             row = db.execute("SELECT * FROM approvals WHERE id=?", (ticket,)).fetchone()
-            ok = bool(row and row['state'] == 'approved' and row['expires'] > stamp and row['server_id'] == server_id and row['tool_name'] == tool_name and secrets.compare_digest(row['args_hash'], digest))
+            ok = bool(row and row['state'] == 'approved' and row['expires'] > stamp and row['operator_id'] == operator_id and row['server_id'] == server_id and row['tool_name'] == tool_name and secrets.compare_digest(row['args_hash'], digest))
             if ok: db.execute("UPDATE approvals SET state='consumed' WHERE id=? AND state='approved'", (ticket,))
             db.execute("COMMIT")
         return ok
