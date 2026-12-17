@@ -71,3 +71,7 @@ def test_secret_headers_are_not_exposed_in_config_repr():
 def test_http_adapter_satisfies_transport_neutral_contract():
     connection = MCPHTTPConnection(config())
     assert isinstance(connection, MCPConnectionProtocol)
+
+
+def test_accepts_endpoint_without_explicit_path():
+    assert validate_http_endpoint(config(endpoint="https://mcp.example.test")) == "https://mcp.example.test"
