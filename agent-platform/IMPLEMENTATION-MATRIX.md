@@ -30,4 +30,4 @@ Status meanings: **implemented** means source exists; **tested** means tests hav
 
 Do not infer deployment readiness from the presence of the package core.
 
-| Shared MCP invocation gate | experimental | Central schema validation, exact operator grant callback, argument-bound single-use approval, pre-transport checks and audit callback; runtime tests authored but not executed |
+| Shared MCP invocation gate | experimental | Central schema validation, exact operator grant callback, argument-bound single-use approval, pre-transport checks, audit callback and configurable dispatch timeout/cancellation; regression tests authored but not executed |
