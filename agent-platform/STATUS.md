@@ -37,3 +37,16 @@
 - Remaining risks: no Streamable HTTP/OAuth adapter, durable registry config, catalog notification invalidation, resource/prompt/pagination support, authenticated approval UI, or executable end-to-end acceptance suite. No GitHub MCP server or credentials are configured.
 - No hosted CI added; curriculum and `workflow-platform/` prototype untouched; no production-readiness claim.
 
+
+## Quality-gate record — 2026-12-17 (provider capability profile contract)
+
+- Inspected the current product README, status ledger, package metadata, diagnostic schema and MCP catalog implementation. The provider capability milestone had no shared typed representation; absent probe evidence could otherwise be mistaken for support.
+- Added an immutable provider/model profile contract with explicit supported/unsupported/unknown states for Chat Completions, Responses API, tool calling, parallel calls, structured outputs, streaming, cancellation, token accounting and reasoning controls. Added deterministic canonical serialization and SHA-256 fingerprinting; unknown/malformed evidence is not promoted to support.
+- Added focused tests for evidence normalization, unknown defaults, deterministic fingerprints, changed-evidence invalidation, invalid limits, invalid feature names and frozen profile fields.
+- Alternatives: infer capability from provider/model naming (rejected: false positives); use a Boolean matrix (rejected: cannot represent unprobed state); use tri-state evidence with stable fingerprints (selected). Live probe adapters remain separate so this contract does not silently send prompts to configured endpoints.
+- Changed paths: `agent-platform/agent_platform/provider_capabilities.py`, `agent-platform/tests/test_provider_capabilities.py`, `agent-platform/docs/PROVIDER_CAPABILITIES.md`.
+- Commits: implementation `164472b1fc6e7bb4a5fa05548f9b492906f4a367`; tests `8752bde25c0e96f454028fae3cc809502840dc5e`; documentation `cce1862ed5ad0d58df06ab82527608de3abb11a0`. All three files were fetched after commit; returned blob SHAs verified.
+- Verification: GitHub write/read-back only. No local checkout or Python runtime is exposed in this connector session; pytest, Ruff, mypy, package install, dependency/secret scans and smoke tests were NOT run. No automated pass count is claimed.
+- Benchmark impact: benchmark not executed; no accuracy, token, latency or model-comparison claim. This supplies the common data contract needed for provider contract tests and honest model comparisons.
+- Remaining risks: these are evidence records, not active probes; no Chat Completions/Responses API adapters, streaming/tool-call protocol harness, provider failure classification integration or local-only egress test added in this slice. Existing MCP approval audit remains best-effort under audit-store failure. MCP v2 Streamable HTTP/OAuth and browser approval UI remain outstanding.
+- No hosted CI added; curriculum and `workflow-platform/` prototype untouched. No production-readiness claim.
