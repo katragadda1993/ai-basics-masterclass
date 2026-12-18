@@ -271,9 +271,9 @@ async def test_server_discover_validates_protocol_and_cache_metadata():
         observed["body"] = body
         return httpx.Response(200, json={
             "jsonrpc": "2.0", "id": body["id"], "result": {
-                "supportedProtocolVersions": ["2026-07-28", "2025-11-25"],
+                "supportedVersions": ["2026-07-28", "2025-11-25"],
                 "capabilities": {"tools": {"listChanged": True}},
-                "serverInfo": {"name": "fixture", "version": "1.0"},
+                "_meta": {"io.modelcontextprotocol/serverInfo": {"name": "fixture", "version": "1.0"}},
                 "ttlMs": 30000, "cacheScope": "private",
                 "resultType": "complete",
             },
@@ -281,7 +281,7 @@ async def test_server_discover_validates_protocol_and_cache_metadata():
 
     async with StatelessMCPHTTPConnection(cfg(), transport=httpx.MockTransport(handler)) as conn:
         result = await conn.discover()
-    assert result["supportedProtocolVersions"][0] == PROTOCOL_VERSION
+    assert result["supportedVersions"][0] == PROTOCOL_VERSION
     assert observed["method"] == "server/discover"
     assert observed["body"]["params"]["_meta"]["io.modelcontextprotocol/protocolVersion"] == PROTOCOL_VERSION
 
@@ -292,8 +292,8 @@ async def test_server_discover_rejects_missing_cache_metadata():
         body = json.loads(request.content)
         return httpx.Response(200, json={
             "jsonrpc": "2.0", "id": body["id"], "result": {
-                "supportedProtocolVersions": ["2026-07-28"],
-                "capabilities": {}, "serverInfo": {"name": "fixture"},
+                "supportedVersions": ["2026-07-28"],
+                "capabilities": {}, "_meta": {"io.modelcontextprotocol/serverInfo": {"name": "fixture"}},
                 "cacheScope": "private",
             },
         })
@@ -309,12 +309,12 @@ async def test_server_discover_rejects_duplicate_or_invalid_versions():
         body = json.loads(request.content)
         return httpx.Response(200, json={
             "jsonrpc": "2.0", "id": body["id"], "result": {
-                "supportedProtocolVersions": ["2026-07-28", "2026-07-28"],
-                "capabilities": {}, "serverInfo": {"name": "fixture"},
+                "supportedVersions": ["2026-07-28", "2026-07-28"],
+                "capabilities": {}, "_meta": {"io.modelcontextprotocol/serverInfo": {"name": "fixture"}},
                 "ttlMs": 0, "cacheScope": "public",
             },
         })
 
     async with StatelessMCPHTTPConnection(cfg(), transport=httpx.MockTransport(handler)) as conn:
-        with pytest.raises(ValueError, match="supportedProtocolVersions"):
+        with pytest.raises(ValueError, match="supportedVersions"):
             await conn.discover()
