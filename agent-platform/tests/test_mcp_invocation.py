@@ -226,3 +226,48 @@ def test_approval_ticket_is_consumed_at_most_once_under_concurrency(tmp_path):
 
     assert outcomes.count(True) == 1
     assert outcomes.count(False) == 7
+
+
+@pytest.mark.asyncio
+async def test_invocation_passes_exact_cached_schema_to_schema_aware_transport(tmp_path):
+    class SchemaAwareConnection(Connection):
+        def __init__(self):
+            super().__init__()
+            self.schemas = []
+
+        async def call_tool_with_schema(self, name, arguments, *, input_schema):
+            self.schemas.append(input_schema)
+            return await self.call_tool(name, arguments)
+
+    catalog = CatalogCache()
+    discovered_schema = {
+        "type": "object",
+        "properties": {"value": {"type": "string", "x-mcp-header": "Tenant"}},
+        "required": ["value"],
+        "additionalProperties": False,
+    }
+    catalog.update("stateless", [
+        {"name": "write_item", "inputSchema": discovered_schema}
+    ], risk_overrides={"write_item": "write"})
+    connection = SchemaAwareConnection()
+    gate = MCPInvocationGate(
+        catalog,
+        SQLiteApprovalStore(str(tmp_path / "schema-aware.db")),
+        lambda _server: connection,
+        lambda *_args: True,
+        lambda credential: "alice" if credential == "alice-session" else None,
+    )
+    ticket = gate.prepare("alice-session", "stateless", "write_item", {"value": "acme"})
+    assert ticket and gate.approvals.approve(ticket, "alice")
+    await gate.invoke(
+        "alice-session", "stateless", "write_item", {"value": "acme"},
+        approval_ticket=ticket,
+    )
+    assert connection.schemas == [discovered_schema]
+
+
+@pytest.mark.asyncio
+async def test_legacy_connection_keeps_two_argument_call_contract(tmp_path):
+    gate, connection, _ = setup(tmp_path)
+    await gate.invoke("alice-session", "local", "read_item", {"id": 9})
+    assert connection.calls == [("read_item", {"id": 9})]
