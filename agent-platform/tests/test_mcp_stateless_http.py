@@ -131,3 +131,13 @@ async def test_tool_call_sends_encoded_non_ascii_name_in_mcp_name_header():
     async with StatelessMCPHTTPConnection(cfg(), transport=httpx.MockTransport(handler)) as conn:
         await conn.call_tool("lookup 世界", {})
     assert observed["name"] == "=?base64?bG9va3VwIOS4lueVjA==?="
+
+
+
+def test_header_encoder_preserves_safe_interior_ascii_whitespace():
+    # Interior spaces and tabs are valid field values; only leading/trailing
+    # whitespace requires the sentinel encoding defined by MCP 2026-07-28.
+    assert _encode_header_value("two words") == "two words"
+    assert _encode_header_value("left\tright") == "left\tright"
+    assert _encode_header_value(" left") != " left"
+    assert _encode_header_value("right ") != "right "
