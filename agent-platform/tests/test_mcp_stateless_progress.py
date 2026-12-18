@@ -219,7 +219,7 @@ async def test_invalid_progress_is_rejected_without_progress_subscriber():
             "method": "notifications/progress",
             "params": {
                 "progressToken": body["params"]["_meta"]["progressToken"],
-                "progress": 1,
+                "progress": True,
             },
         }
         return httpx.Response(
@@ -236,6 +236,6 @@ async def test_invalid_progress_is_rejected_without_progress_subscriber():
     async with StatelessMCPHTTPConnection(
         config, transport=httpx.MockTransport(handler)
     ) as connection:
-        with pytest.raises(ValueError, match="no final JSON-RPC response"):
+        with pytest.raises(ValueError, match="progress value must be a finite number"):
             await connection.request("tools/call", {"name": "index", "arguments": {}})
 
