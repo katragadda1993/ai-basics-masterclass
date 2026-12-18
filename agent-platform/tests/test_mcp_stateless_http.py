@@ -54,9 +54,9 @@ async def test_accepts_request_scoped_sse_final_response():
     async def handler(request: httpx.Request):
         body = json.loads(request.content)
         payload = (
-            'event: message\\n'
-            'data: {"jsonrpc":"2.0","method":"notifications/progress","params":{"progress":1}}\\n\\n'
-            f'data: {json.dumps({"jsonrpc":"2.0","id":body["id"],"result":{"tools":[]}})}\\n\\n'
+            'event: message\n'
+            'data: {"jsonrpc":"2.0","method":"notifications/progress","params":{"progress":1}}\n\n'
+            f'data: {json.dumps({"jsonrpc":"2.0","id":body["id"],"result":{"tools":[]}})}\n\n'
         )
         return httpx.Response(200, headers={"content-type": "text/event-stream"}, text=payload)
 
@@ -93,7 +93,7 @@ async def test_rejects_mismatched_response_id_and_non_json_result():
 @pytest.mark.asyncio
 async def test_rejects_invalid_sse_and_malformed_tool_arguments():
     async def handler(request: httpx.Request):
-        return httpx.Response(200, headers={"content-type": "text/event-stream"}, text=": keepalive\\n\\n")
+        return httpx.Response(200, headers={"content-type": "text/event-stream"}, text=": keepalive\n\n")
 
     async with StatelessMCPHTTPConnection(cfg(), transport=httpx.MockTransport(handler)) as conn:
         with pytest.raises(ValueError, match="no final"):
