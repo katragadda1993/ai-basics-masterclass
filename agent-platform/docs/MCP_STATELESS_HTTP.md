@@ -25,8 +25,9 @@ separate from `MCPHTTPConnection`, which remains the SDK-v1 session adapter.
 
 ## Deliberate limitations
 
-This is not yet a complete MCP 2026-07-28 client. It does not yet implement
-`server/discover`, protocol-version negotiation, Multi Round-Trip Requests,
+This is not yet a complete MCP 2026-07-28 client. It now implements a validated `server/discover` request and exposes the advertised
+protocol versions, capabilities, server identity and cache metadata to the caller.
+It does not yet implement protocol-version negotiation, Multi Round-Trip Requests,
 resources/prompts, subscriptions, OAuth, or registry lifecycle integration. Matching progress notifications are validated even without an async
 `progress_handler`; when supplied, the callback receives notification parameters
 without the opaque progress token. Matching progress values must be finite and
@@ -82,3 +83,17 @@ swallowed; callers should classify and report them as application failures.
 ## Request-scoped progress-token isolation
 
 Each request now supplies a unique `progressToken` in `params._meta`. The SSE reader dispatches only `notifications/progress` carrying that exact token; notifications for other active requests are ignored even if a server accidentally multiplexes them onto the response. Matching progress values must be numeric (booleans are rejected); when a total is present it must be positive and cannot be lower than the reported progress. Applications should still validate and bound message text before persisting it. This is correlation, not authentication: the server remains untrusted.
+
+
+## Server discovery contract
+
+Call `await connection.discover()` before selecting a protocol version when the
+server supports the 2026-07-28 stateless transport. The method validates that
+the response advertises a non-empty, duplicate-free
+`supportedProtocolVersions` list, object-valued `capabilities` and
+`serverInfo`, a non-negative integer `ttlMs`, and a `cacheScope` of
+`public` or `private`. It returns the validated discovery document; it does
+not silently downgrade, persist cache entries, or claim that the registry has
+negotiated and activated a protocol. Callers must compare the advertised
+versions with their own supported versions and fail closed if there is no
+intersection.
