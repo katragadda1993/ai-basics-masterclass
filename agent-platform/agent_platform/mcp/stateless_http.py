@@ -209,6 +209,13 @@ class StatelessMCPHTTPConnection:
                 raise ValueError("MCP pagination exceeded the 1000-page safety limit")
             cursor = next_cursor
 
+    async def call_tool_with_schema(
+        self, name: str, arguments: dict[str, Any],
+        *, input_schema: Mapping[str, Any],
+    ) -> dict[str, Any]:
+        """Invoke with the exact schema returned by registry discovery."""
+        return await self.call_tool(name, arguments, input_schema=input_schema)
+
     async def call_tool(
         self, name: str, arguments: dict[str, Any],
         *, input_schema: Mapping[str, Any] | None = None,
