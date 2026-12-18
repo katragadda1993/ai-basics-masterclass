@@ -216,3 +216,17 @@
 - Benchmark impact: no general or Linux kernel benchmark run; no model accuracy, cost, latency or token reduction claims. This slice establishes an isolated modern transport contract for future integration.
 - Next: fix the remaining protocol gaps (including x-mcp-header validation/encoding and negotiation), wire the adapter into the registry via an explicit config discriminator, then add an executable local mock server integration and cancellation/timeout/disconnect acceptance tests. Do not enable UI-facing writes before authenticated approvals/CSRF and durable audit are complete.
 - No hosted CI added; curriculum and `workflow-platform/` prototype untouched; no production-readiness claim.
+
+## Quality-gate record — 2026-12-19 (HTTP credential header redaction)
+
+- Re-inspected the current diagnostic sanitizer, its regression tests, provider capability contract, MCP invocation gate, and latest status ledger before editing.
+- Added bounded pattern redaction for HTTP Basic and Proxy-Authorization credentials, Cookie/Set-Cookie values, and common X-API-Key / X-Goog-API-Key headers. Corrected regex escaping and fetched the committed source again to verify the patterns contain actual regex boundaries rather than literal backslashes.
+- Added six parameterized regression cases covering Authorization, Proxy-Authorization, Cookie, Set-Cookie, X-API-Key and x-goog-api-key.
+- Alternatives: strip every HTTP header-looking substring (rejected: destroys useful error context); rely on JSON key-name filtering alone (rejected: raw error text often embeds header lines); add narrowly targeted header-pattern redaction (selected). This is defense-in-depth; callers must not pass raw request/response headers into diagnostic metadata.
+- Changed paths: agent-platform/agent_platform/diagnostics/traces.py, agent-platform/tests/test_diagnostic_traces.py.
+- Commits: sanitizer 5ee83070d5c0b02d61bd783f355ba027a002d049; regex escaping correction 8d745a221afe422b190dfa12f9df738834104b20; tests 4940d4fd8e1fa5edf59ac0f94836e1fe445b0e1f. Source and tests were fetched after commit; blob SHAs verified.
+- Verification: GitHub writes and read-back succeeded. Python tests, Ruff, mypy, package install, dependency/secret scans and smoke tests were NOT run because this connector session has no repository execution runtime. No test pass count is claimed.
+- Adversarial limits: arbitrary proprietary credentials, encoded/split secrets, multi-line headers, and secrets in unbounded structured payloads cannot be reliably detected by these patterns. Keep traces metadata-only and redact before persistence.
+- Benchmark impact: no coding benchmark executed; no accuracy, latency or token-cost claim. This closes additional known diagnostic leakage cases only.
+- Next milestone: add mocked provider protocol contract tests (tool-call IDs, multiple calls, malformed/truncated arguments, result association, streaming assembly and continuation) and connect them to deterministic failure classification. Keep MCP approval remediation ahead of UI-facing consequential actions.
+- No hosted CI added; curriculum and workflow-platform prototype untouched; no production-readiness claim.
