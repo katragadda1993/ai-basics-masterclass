@@ -1,0 +1,39 @@
+import pytest
+
+from agent_platform.diagnostics.traces import DiagnosticTrace, FailureCategory, sanitize_error
+
+
+def test_trace_serializes_failure_class_and_redacts_credentials():
+    trace = DiagnosticTrace(
+        trace_id="trace-1", task_id="task-1", stage="model_call", outcome="failed",
+        provider_id="local-openai-compatible", model_id="model-x",
+        api_protocol="chat_completions",
+        failure_category=FailureCategory.PROVIDER_PROTOCOL,
+        error_summary="HTTP 401 Bearer abc.def.ghi api_key=sk_test_1234567890",
+        latency_ms=42, input_tokens=100, output_tokens=0,
+    )
+    record = trace.to_record()
+    assert record["failure_category"] == "provider_protocol"
+    assert "abc.def.ghi" not in record["error_summary"]
+    assert "sk_test_1234567890" not in record["error_summary"]
+
+
+def test_trace_does_not_accept_negative_metrics():
+    with pytest.raises(ValueError, match="latency_ms"):
+        DiagnosticTrace("t", "task", "execution", "failed", latency_ms=-1)
+
+
+def test_trace_rejects_boolean_metrics():
+    with pytest.raises(ValueError, match="input_tokens"):
+        DiagnosticTrace("t", "task", "model", "failed", input_tokens=True)
+
+
+def test_error_summary_is_bounded_and_url_userinfo_is_redacted():
+    result = sanitize_error("failed https://user:password@example.test/path " + "x" * 900)
+    assert "user:password" not in result
+    assert len(result) == 500
+
+
+def test_sanitizer_requires_positive_limit():
+    with pytest.raises(ValueError):
+        sanitize_error("error", limit=0)
