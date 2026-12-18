@@ -293,6 +293,37 @@ class StatelessMCPHTTPConnection:
             raise ValueError("MCP SSE response contained no final JSON-RPC response")
         return messages[-1]
 
+    async def discover(self) -> dict[str, Any]:
+        """Discover a stateless server's protocol versions and capabilities.
+
+        Discovery is explicit and validated before a caller chooses which
+        protocol adapter to use. It does not silently downgrade or initialize
+        a stateful session.
+        """
+        result = await self.request("server/discover")
+        versions = result.get("supportedProtocolVersions")
+        capabilities = result.get("capabilities")
+        server_info = result.get("serverInfo")
+        ttl_ms = result.get("ttlMs")
+        cache_scope = result.get("cacheScope")
+        if (
+            not isinstance(versions, list)
+            or not versions
+            or any(not isinstance(item, str) or not item for item in versions)
+            or len(set(versions)) != len(versions)
+        ):
+            raise ValueError("malformed server/discover supportedProtocolVersions")
+        if not isinstance(capabilities, dict) or not isinstance(server_info, dict):
+            raise ValueError("malformed server/discover capabilities or serverInfo")
+        if (
+            isinstance(ttl_ms, bool)
+            or not isinstance(ttl_ms, int)
+            or ttl_ms < 0
+            or cache_scope not in {"public", "private"}
+        ):
+            raise ValueError("malformed server/discover cache metadata")
+        return result
+
     async def list_tools(self, *, page_size: int = 100) -> list[dict[str, Any]]:
         if not 1 <= page_size <= 1000:
             raise ValueError("page_size must be in [1, 1000]")
