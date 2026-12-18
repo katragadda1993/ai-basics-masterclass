@@ -38,6 +38,7 @@ Reviewed the prior session report, current stateless Streamable HTTP transport, 
 - Deadline implementation: `17581971ab597d73f480dd30d9045a6589e524f8`
 - Timeout/cancellation tests: `a3ac948ed59138c31a40fe571a3184694326b40e`
 - Source literal integrity correction: `668b039cd44299ee34ea37bf48bdd7ce24a40e20`
+- Final tab/CRLF literal correction: `fe2885b4e225db1fe09c91b8659f9f74392210e9`
 
 ## Verification
 
