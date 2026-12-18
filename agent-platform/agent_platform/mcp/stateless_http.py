@@ -317,8 +317,12 @@ class StatelessMCPHTTPConnection:
             or len(set(versions)) != len(versions)
         ):
             raise ValueError("malformed server/discover supportedVersions")
-        if not isinstance(capabilities, dict) or not isinstance(server_info, dict):
-            raise ValueError("malformed server/discover capabilities or serverInfo")
+        if not isinstance(capabilities, dict):
+            raise ValueError("malformed server/discover capabilities")
+        if metadata is not None and not isinstance(metadata, dict):
+            raise ValueError("malformed server/discover metadata")
+        if server_info is not None and not isinstance(server_info, dict):
+            raise ValueError("malformed server/discover serverInfo")
         if (
             isinstance(ttl_ms, bool)
             or not isinstance(ttl_ms, int)
