@@ -258,3 +258,18 @@
 - Benchmark impact: no general coding or Linux kernel benchmark executed; no task success, model accuracy, token, cost or latency claims. This adds protocol discovery coverage, not an end-to-end coding capability.
 - Remaining risks: version intersection/negotiation is not wired into the registry; the transport remains experimental and isolated. MRTR, subscriptions, resources/prompts, OAuth, cache persistence/invalidation, registry lifecycle, authenticated approval UI and local mock-server acceptance suite remain incomplete. `resultType: input_required` is not handled yet.
 - No hosted CI added; curriculum and `workflow-platform/` prototype untouched; no production-readiness claim.
+
+
+## Quality-gate record — 2026-12-19 (MCP discovery wire compatibility)
+
+- Re-inspected the current stateless HTTP adapter, focused tests, discovery documentation, implementation matrix, and prior status before editing.
+- Cross-checked the official MCP 2026-07-28 discovery schema. The implementation used the wrong wire name `supportedProtocolVersions` instead of `supportedVersions`, and incorrectly expected `serverInfo` at the top level instead of `_meta.io.modelcontextprotocol/serverInfo`. Corrected both the parser and fixtures. Also corrected a second conformance issue: serverInfo is SHOULD-level metadata and therefore optional; malformed metadata is rejected, but omission is accepted.
+- Added a regression test for discovery responses that omit optional serverInfo. Existing tests cover correct metadata, duplicate/invalid versions, and missing cache metadata.
+- Alternatives: retain the private field aliases (rejected: incompatible with the published wire format); accept both forms (rejected: perpetuates ambiguity and can hide broken servers); parse the normative wire names and respect optionality (selected).
+- Changed paths: `agent-platform/agent_platform/mcp/stateless_http.py`, `agent-platform/tests/test_mcp_stateless_http.py`, `agent-platform/docs/MCP_STATELESS_HTTP.md`, `agent-platform/IMPLEMENTATION-MATRIX.md`, `agent-platform/STATUS.md`.
+- Commits: source `ccce57577fee98058ac555db36087f397db36171`, tests `f6e3bf71c68ce99190ffd322fdce93c4079ede09`, docs `9a5e6429ac7928e8b847d3ea38d9154d9d2fac2a`, matrix `06cdb0822b12c188b13b5fed1bd7a94d0ba09946`, terminology correction `149e87b32e3d4e913960b49072d26414b14af97b` and docs correction `dc608230b38e3ceacf9cb17e31ce9ba3efc6215d`. Additional optional-metadata refinement commits follow in this record.
+- Verification: GitHub updates and read-back succeeded. Runtime pytest, Ruff, mypy, package installation, security scans and live-server interoperability were not run; no automated pass count is claimed.
+- Benchmark impact: no coding benchmark run; no model accuracy, latency, token or cost claims. This repairs an interoperability blocker in the experimental MCP 2026-07-28 discovery path.
+- Remaining risks: discovery is still not wired into registry negotiation; mutual-version selection/retry, Multi Round-Trip Requests, resource/prompt support, subscriptions, OAuth, authenticated approval UI, durable auditing and end-to-end MCP acceptance tests remain outstanding. No GitHub MCP server credentials are configured.
+- Public sources checked 2026-12-19: official discovery schema https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/docs/specification/2026-07-28/server/discover.mdx and version negotiation https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/docs/specification/2026-07-28/basic/versioning.mdx. The published DiscoverResult uses `supportedVersions`; server identity is under `_meta` and is SHOULD-level metadata.
+- No hosted CI added; curriculum and `workflow-platform/` prototype untouched; no production-readiness claim.
