@@ -16,11 +16,17 @@ from urllib.parse import urlsplit
 from .connection_protocol import MCPConnectionProtocol
 
 
+# The pinned Python SDK v1 client uses the stateful initialize/session protocol.
+# Do not silently label it compatible with the stateless 2026-07-28 revision.
+SDK_V1_PROTOCOL_VERSION = "2025-11-25"
+
+
 @dataclass(frozen=True, slots=True)
 class MCPHTTPServerConfig:
     server_id: str
     endpoint: str
     allowed_hosts: frozenset[str]
+    protocol_version: str = SDK_V1_PROTOCOL_VERSION
     headers: Mapping[str, str] = field(default_factory=dict, repr=False)
     timeout_seconds: float = 15.0
     sse_read_timeout_seconds: float = 300.0
@@ -30,6 +36,11 @@ def validate_http_endpoint(config: MCPHTTPServerConfig) -> str:
     """Require an exact host grant; permit cleartext only for literal loopback."""
     if not config.server_id or len(config.server_id) > 128:
         raise ValueError("invalid server ID")
+    if config.protocol_version != SDK_V1_PROTOCOL_VERSION:
+        raise ValueError(
+            "unsupported MCP protocol version for SDK v1 transport; "
+            f"supported version is {SDK_V1_PROTOCOL_VERSION}"
+        )
     if not 0 < config.timeout_seconds <= 300:
         raise ValueError("timeout must be in (0, 300]")
     if not 0 < config.sse_read_timeout_seconds <= 900:
