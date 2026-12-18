@@ -9,6 +9,7 @@ from __future__ import annotations
 import asyncio
 import json
 import math
+import re
 from dataclasses import dataclass, field
 from typing import Any, Awaitable, Callable, Mapping
 from urllib.parse import urlsplit
@@ -138,9 +139,19 @@ class StatelessMCPHTTPConnection:
             if not isinstance(header_name, str) or not header_name:
                 raise ValueError("Mcp-Name must be a non-empty string")
             headers["Mcp-Name"] = _encode_header_value(header_name)
+        # Only schema-derived MCP parameter headers may be added. Validate both
+        # field-name and field-value because request() is also a public seam.
+        existing = {key.casefold() for key in headers}
         for key, value in (extra_headers or {}).items():
-            if not key.lower().startswith("mcp-param-") or any(c in key for c in "\r\n"):
-                raise ValueError("invalid MCP parameter header name")
+            if (
+                not isinstance(key, str)
+                or not re.fullmatch(r"(?i)mcp-param-[!#$%&'*+.^_`|~0-9a-z-]+", key)
+                or not isinstance(value, str)
+                or any(not (char == "\\t" or 0x20 <= ord(char) <= 0x7E) for char in value)
+                or key.casefold() in existing
+            ):
+                raise ValueError("invalid or duplicate MCP parameter header")
+            existing.add(key.casefold())
             headers[key] = value
         try:
             async with asyncio.timeout(self.config.timeout_seconds):
