@@ -75,3 +75,8 @@ result = await connection.request(
 If the callback raises `asyncio.CancelledError`, cancellation propagates and
 the active HTTP response stream is closed. Callback failures are not silently
 swallowed; callers should classify and report them as application failures.
+
+
+## Request-scoped progress-token isolation
+
+Each request now supplies a unique `progressToken` in `params._meta`. The SSE reader dispatches only `notifications/progress` carrying that exact token; notifications for other active requests are ignored even if a server accidentally multiplexes them onto the response. Matching progress values must be numeric (booleans are rejected); when a total is present it must be positive and cannot be lower than the reported progress. Applications should still validate and bound message text before persisting it. This is correlation, not authentication: the server remains untrusted.
