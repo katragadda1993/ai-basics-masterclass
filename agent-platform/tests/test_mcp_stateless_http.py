@@ -1,0 +1,102 @@
+from __future__ import annotations
+
+import json
+
+import httpx
+import pytest
+
+from agent_platform.mcp.stateless_http import (
+    PROTOCOL_VERSION, StatelessHTTPConfig, StatelessMCPHTTPConnection, validate_endpoint,
+)
+
+
+def cfg(**overrides):
+    values = {
+        "server_id": "fixture",
+        "endpoint": "http://127.0.0.1:8765/mcp",
+        "allowed_hosts": frozenset({"127.0.0.1"}),
+    }
+    values.update(overrides)
+    return StatelessHTTPConfig(**values)
+
+
+def test_endpoint_policy_rejects_remote_cleartext_and_ungranted_hosts():
+    with pytest.raises(ValueError, match="loopback"):
+        validate_endpoint(cfg(endpoint="http://192.0.2.10/mcp", allowed_hosts=frozenset({"192.0.2.10"})))
+    with pytest.raises(ValueError, match="allowlisted"):
+        validate_endpoint(cfg(endpoint="https://evil.example/mcp"))
+
+
+@pytest.mark.asyncio
+async def test_stateless_json_envelope_and_tool_call_headers():
+    observed = {}
+
+    async def handler(request: httpx.Request):
+        observed["headers"] = request.headers
+        observed["body"] = json.loads(request.content)
+        return httpx.Response(200, json={
+            "jsonrpc": "2.0", "id": observed["body"]["id"],
+            "result": {"content": [{"type": "text", "text": "ok"}]},
+        })
+
+    async with StatelessMCPHTTPConnection(cfg(), transport=httpx.MockTransport(handler)) as conn:
+        result = await conn.call_tool("lookup", {"query": "example"})
+    assert result["content"][0]["text"] == "ok"
+    assert observed["headers"]["mcp-protocol-version"] == PROTOCOL_VERSION
+    assert observed["headers"]["mcp-method"] == "tools/call"
+    assert observed["headers"]["mcp-name"] == "lookup"
+    assert observed["body"]["_meta"]["io.modelcontextprotocol/protocolVersion"] == PROTOCOL_VERSION
+    assert "Mcp-Session-Id" not in observed["headers"]
+
+
+@pytest.mark.asyncio
+async def test_accepts_request_scoped_sse_final_response():
+    async def handler(request: httpx.Request):
+        body = json.loads(request.content)
+        payload = (
+            'event: message\\n'
+            'data: {"jsonrpc":"2.0","method":"notifications/progress","params":{"progress":1}}\\n\\n'
+            f'data: {json.dumps({"jsonrpc":"2.0","id":body["id"],"result":{"tools":[]}})}\\n\\n'
+        )
+        return httpx.Response(200, headers={"content-type": "text/event-stream"}, text=payload)
+
+    async with StatelessMCPHTTPConnection(cfg(), transport=httpx.MockTransport(handler)) as conn:
+        assert await conn.request("tools/list") == {"tools": []}
+
+
+@pytest.mark.asyncio
+async def test_tools_list_follows_cursor_and_rejects_repeated_cursor():
+    calls = []
+
+    async def handler(request: httpx.Request):
+        body = json.loads(request.content)
+        calls.append(body["params"])
+        result = {"tools": [{"name": "one"}], "nextCursor": "next"} if len(calls) == 1 else {"tools": [{"name": "two"}]}
+        return httpx.Response(200, json={"jsonrpc": "2.0", "id": body["id"], "result": result})
+
+    async with StatelessMCPHTTPConnection(cfg(), transport=httpx.MockTransport(handler)) as conn:
+        tools = await conn.list_tools(page_size=10)
+    assert [item["name"] for item in tools] == ["one", "two"]
+    assert calls[1]["cursor"] == "next"
+
+
+@pytest.mark.asyncio
+async def test_rejects_mismatched_response_id_and_non_json_result():
+    async def handler(request: httpx.Request):
+        return httpx.Response(200, json={"jsonrpc": "2.0", "id": 999, "result": {}})
+
+    async with StatelessMCPHTTPConnection(cfg(), transport=httpx.MockTransport(handler)) as conn:
+        with pytest.raises(ValueError, match="ID"):
+            await conn.request("tools/list")
+
+
+@pytest.mark.asyncio
+async def test_rejects_invalid_sse_and_malformed_tool_arguments():
+    async def handler(request: httpx.Request):
+        return httpx.Response(200, headers={"content-type": "text/event-stream"}, text=": keepalive\\n\\n")
+
+    async with StatelessMCPHTTPConnection(cfg(), transport=httpx.MockTransport(handler)) as conn:
+        with pytest.raises(ValueError, match="no final"):
+            await conn.request("tools/list")
+        with pytest.raises(ValueError, match="object"):
+            await conn.call_tool("lookup", ["not", "an", "object"])
