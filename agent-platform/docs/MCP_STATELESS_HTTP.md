@@ -27,18 +27,22 @@ separate from `MCPHTTPConnection`, which remains the SDK-v1 session adapter.
 
 This is not yet a complete MCP 2026-07-28 client. It does not yet implement
 `server/discover`, protocol-version negotiation, Multi Round-Trip Requests,
-resources/prompts, subscriptions, streaming progress callbacks, custom
-`x-mcp-header` extraction, Base64 sentinel encoding for non-ASCII header
-values, OAuth, or registry lifecycle integration. SSE is currently buffered
-before parsing; it is not a live progress stream. HTTP errors are classified
-only by status, not yet by structured MCP error payload. These limitations
-must remain visible in the product UI and compatibility matrix.
+resources/prompts, subscriptions, application progress callbacks, OAuth, or
+registry lifecycle integration. Progress/log notifications are validated as
+request-scoped JSON-RPC notifications and currently discarded rather than
+surfaced to the application UI. HTTP errors are classified by status rather
+than decoded into structured MCP error payloads.
 
-The transport only mirrors parameters when the caller supplies the discovered schema to the invocation method; registry-level propagation is not wired yet. Schema validation and extraction are covered by authored tests, but have not been executed in this environment.
+The SSE parser follows the event-stream rule that multiple `data:` fields in
+one event are joined with a newline. It consumes events incrementally, bounds
+each event to 1 MiB by default, validates the final response ID, and rejects
+malformed JSON. The caller's request deadline bounds total stream lifetime;
+cancellation closes the active response stream. These transport-level
+behaviors do not yet provide durable task cancellation or UI progress.
 
-The HTTPX dependency is pinned directly. The adapter's endpoint allowlist is
-not a substitute for DNS pinning or outbound firewall policy. Never expose
-arbitrary user-controlled endpoint URLs without operator-owned host grants.
+The adapter's endpoint allowlist is not a substitute for DNS pinning or
+outbound firewall policy. Never expose arbitrary user-controlled endpoint
+URLs without operator-owned host grants.
 
 ## Focused contract tests
 
