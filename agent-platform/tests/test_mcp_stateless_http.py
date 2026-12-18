@@ -45,7 +45,7 @@ async def test_stateless_json_envelope_and_tool_call_headers():
     assert observed["headers"]["mcp-protocol-version"] == PROTOCOL_VERSION
     assert observed["headers"]["mcp-method"] == "tools/call"
     assert observed["headers"]["mcp-name"] == "lookup"
-    assert observed["body"]["_meta"]["io.modelcontextprotocol/protocolVersion"] == PROTOCOL_VERSION
+    assert observed["body"]["params"]["_meta"]["io.modelcontextprotocol/protocolVersion"] == PROTOCOL_VERSION
     assert "Mcp-Session-Id" not in observed["headers"]
 
 
