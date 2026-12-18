@@ -13,7 +13,7 @@ from urllib.parse import urlsplit
 
 import httpx
 
-from agent_platform.mcp.header_params import extract_parameter_headers
+from agent_platform.mcp.header_params import extract_parameter_headers, header_annotations
 
 PROTOCOL_VERSION = "2026-07-28"
 
@@ -188,7 +188,17 @@ class StatelessMCPHTTPConnection:
             batch = result.get("tools")
             if not isinstance(batch, list) or any(not isinstance(item, dict) for item in batch):
                 raise ValueError("malformed tools/list result")
-            tools.extend(batch)
+            for tool in batch:
+                schema = tool.get("inputSchema", {})
+                if not isinstance(schema, dict):
+                    continue
+                try:
+                    header_annotations(schema)
+                except ValueError:
+                    # Per MCP, an invalid x-mcp-header annotation invalidates
+                    # this tool definition, not the entire tools/list response.
+                    continue
+                tools.append(tool)
             next_cursor = result.get("nextCursor")
             if next_cursor is None:
                 return tools
