@@ -6,7 +6,7 @@ import httpx
 import pytest
 
 from agent_platform.mcp.stateless_http import (
-    PROTOCOL_VERSION, StatelessHTTPConfig, StatelessMCPHTTPConnection, validate_endpoint,
+    PROTOCOL_VERSION, StatelessHTTPConfig, StatelessMCPHTTPConnection, _encode_header_value, validate_endpoint,
 )
 
 
@@ -100,3 +100,34 @@ async def test_rejects_invalid_sse_and_malformed_tool_arguments():
             await conn.request("tools/list")
         with pytest.raises(ValueError, match="object"):
             await conn.call_tool("lookup", ["not", "an", "object"])
+
+
+def test_mcp_name_uses_specified_base64_sentinel_for_non_ascii():
+    assert _encode_header_value("search") == "search"
+    assert _encode_header_value("Hello, 世界") == "=?base64?SGVsbG8sIOS4lueVjA==?="
+
+
+def test_mcp_name_encodes_whitespace_controls_and_sentinel_collision():
+    import base64
+
+    for value in (" padded ", "line1\\nline2", "=?base64?literal?="):
+        encoded = _encode_header_value(value)
+        assert encoded.startswith("=?base64?") and encoded.endswith("?=")
+        payload = encoded[len("=?base64?"):-2]
+        assert base64.b64decode(payload).decode("utf-8") == value
+
+
+@pytest.mark.asyncio
+async def test_tool_call_sends_encoded_non_ascii_name_in_mcp_name_header():
+    observed = {}
+
+    async def handler(request: httpx.Request):
+        observed["name"] = request.headers["mcp-name"]
+        body = json.loads(request.content)
+        return httpx.Response(200, json={
+            "jsonrpc": "2.0", "id": body["id"], "result": {"content": []},
+        })
+
+    async with StatelessMCPHTTPConnection(cfg(), transport=httpx.MockTransport(handler)) as conn:
+        await conn.call_tool("lookup 世界", {})
+    assert observed["name"] == "=?base64?bG9va3VwIOS4lueVjA==?="
