@@ -242,3 +242,20 @@ async def test_sse_multiline_data_fields_are_joined_with_newlines():
 
     async with StatelessMCPHTTPConnection(cfg(), transport=httpx.MockTransport(handler)) as conn:
         assert await conn.request("tools/list") == {"tools": []}
+
+
+@pytest.mark.asyncio
+async def test_extra_parameter_headers_reject_crlf_and_reserved_headers():
+    async def handler(request: httpx.Request):
+        body = json.loads(request.content)
+        return httpx.Response(200, json={
+            "jsonrpc": "2.0", "id": body["id"], "result": {"ok": True},
+        })
+
+    async with StatelessMCPHTTPConnection(cfg(), transport=httpx.MockTransport(handler)) as conn:
+        with pytest.raises(ValueError, match="parameter header"):
+            await conn.request("tools/call", {"name": "x"}, extra_headers={"Mcp-Param-Query": "ok\\r\\nAuthorization: Bearer stolen"})
+        with pytest.raises(ValueError, match="parameter header"):
+            await conn.request("tools/call", {"name": "x"}, extra_headers={"Authorization": "Bearer stolen"})
+        with pytest.raises(ValueError, match="parameter header"):
+            await conn.request("tools/call", {"name": "x"}, extra_headers={"Mcp-Param-Query": "one", "mcp-param-query": "two"})
