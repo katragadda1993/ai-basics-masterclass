@@ -74,3 +74,28 @@ def test_trace_redacts_url_query_secrets_and_private_keys():
     assert "secret-value" not in summary
     assert "sensitive-material" not in summary
     assert "[REDACTED]" in summary
+
+
+@pytest.mark.parametrize(
+    "header",
+    [
+        "Authorization: Basic YWxpY2U6c2VjcmV0",
+        "Proxy-Authorization: Basic YWxpY2U6c2VjcmV0",
+        "Cookie: sessionid=secret-cookie",
+        "Set-Cookie: sessionid=secret-cookie",
+        "X-API-Key: secret-header-value",
+        "x-goog-api-key: secret-google-value",
+    ],
+)
+def test_trace_redacts_http_auth_and_secret_headers(header):
+    trace = DiagnosticTrace(
+        "trace-http-secret", "task-http-secret", "http_call", "failed",
+        error_summary=f"request failed; {header}",
+    )
+    summary = trace.to_record()["error_summary"]
+    for secret in (
+        "YWxpY2U6c2VjcmV0", "secret-cookie",
+        "secret-header-value", "secret-google-value",
+    ):
+        assert secret not in summary
+    assert "[REDACTED]" in summary
