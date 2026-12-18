@@ -21,7 +21,7 @@ class Support(StrEnum):
 
 _FEATURES = (
     "chat_completions", "responses_api", "tool_calling", "parallel_tool_calls",
-    "structured_outputs", "streaming", "cancellation", "token_accounting",
+    "structured_outputs", "streaming", "streaming_tool_deltas", "cancellation", "token_accounting",
     "reasoning_controls",
 )
 
@@ -37,12 +37,16 @@ class CapabilityProfile:
     evidence_id: str = "unprobed"
 
     def __post_init__(self) -> None:
-        if not self.provider_id.strip() or not self.model_id.strip():
-            raise ValueError("provider_id and model_id are required")
-        if self.context_limit is not None and self.context_limit <= 0:
-            raise ValueError("context_limit must be positive")
-        if self.output_limit is not None and self.output_limit <= 0:
-            raise ValueError("output_limit must be positive")
+        for field in ("provider_id", "model_id", "api_protocol"):
+            value = getattr(self, field)
+            if not isinstance(value, str) or not value.strip() or len(value) > 128:
+                raise ValueError(f"{field} must be a non-empty string of at most 128 chars")
+        for field in ("context_limit", "output_limit"):
+            value = getattr(self, field)
+            if value is not None and (
+                isinstance(value, bool) or not isinstance(value, int) or value <= 0
+            ):
+                raise ValueError(f"{field} must be a positive integer or None")
         unknown = set(self.features) - set(_FEATURES)
         if unknown:
             raise ValueError(f"unknown capability keys: {', '.join(sorted(unknown))}")
