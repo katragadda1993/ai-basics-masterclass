@@ -50,7 +50,7 @@ Do not mark a tool read-only unless its behavior has been independently reviewed
 ## Known limitations
 
 - No web UI, task engine, model gateway, Docker deployment, VS Code extension or native execution sandbox yet.
-- HTTP adapter currently uses the SDK v1 initialize/session protocol. It does not claim support for the MCP 2026-07-28 stateless protocol.
+- HTTP adapter is explicitly pinned to the SDK v1 stateful initialize/session protocol version `2025-11-25`. Its configuration rejects `2026-07-28` rather than silently claiming compatibility. The current public `2026-07-28` revision is not implemented: it removes protocol-level sessions and initialize, requires per-request protocol metadata and routing headers, and changes cancellation and SSE behavior. See [official Streamable HTTP specification](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/docs/specification/2026-07-28/basic/transports/streamable-http.mdx).
 - OAuth authorization lifecycle, resource/prompt APIs, pagination, progress subscriptions and reconnect supervisor are not implemented.
 - No secure OS keychain integration or authenticated approval operator UI.
 - Direct dependency versions are pinned, but a generated transitive lockfile has not yet been produced.
