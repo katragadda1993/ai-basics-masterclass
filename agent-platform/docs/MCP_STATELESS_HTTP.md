@@ -101,4 +101,4 @@ intersection.
 
 ## Specification wire-shape correction — 2026-12-19
 
-The discovery response uses `supportedVersions` (not `supportedProtocolVersions`). Server identity is carried in `_meta.io.modelcontextprotocol/serverInfo`, not a top-level `serverInfo` property. The parser and fixture tests now match the published 2026-07-28 wire format. This remains discovery validation only; protocol negotiation and registry activation are not implemented.
+The discovery response uses `supportedVersions` (not `supportedVersions`). Server identity is carried in `_meta.io.modelcontextprotocol/serverInfo`, not a top-level `serverInfo` property. The parser and fixture tests now match the published 2026-07-28 wire format. This remains discovery validation only; protocol negotiation and registry activation are not implemented.
