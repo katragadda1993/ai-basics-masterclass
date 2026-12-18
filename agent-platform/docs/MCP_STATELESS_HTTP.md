@@ -9,11 +9,11 @@ separate from `MCPHTTPConnection`, which remains the SDK-v1 session adapter.
 - `MCP-Protocol-Version`, `Mcp-Method`, and `Mcp-Name` request headers.
 - Protocol version, client identity and client capabilities in request
   `params._meta`.
-- JSON responses and request-scoped SSE responses.
+- JSON responses and request-scoped SSE responses consumed incrementally (no whole-response buffering).
 - `tools/list` cursor pagination with repeated-cursor and page-count guards.
-- `tools/call`, bounded HTTP timeout, redirects disabled, endpoint host grant,
+- `tools/call`, bounded HTTP timeout covering the full SSE stream, caller cancellation propagated by closing the response stream, redirects disabled, endpoint host grant,
   HTTPS for remote hosts and literal-loopback-only HTTP.
-- Injected `httpx.AsyncBaseTransport` for deterministic contract tests.
+- Progress/log notification events are skipped while waiting for the matching final JSON-RPC response; each SSE event has a 1 MiB default size bound.\n- Injected `httpx.AsyncBaseTransport` for deterministic contract tests.
 - Base64 sentinel encoding for unsafe Mcp-Name and Mcp-Param-* values.
 - Recursive x-mcp-header validation for properties-only paths, including nested
   objects; invalid annotations are rejected per-tool rather than failing the
