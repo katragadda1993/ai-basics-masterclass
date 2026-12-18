@@ -18,15 +18,21 @@ async def test_request_streams_progress_notifications_to_callback():
         progress = {
             "jsonrpc": "2.0",
             "method": "notifications/progress",
-            "params": {"progress": 2, "total": 5, "message": "indexing"},
+            "params": {"progressToken": "progress-fixture:1", "progress": 2, "total": 5, "message": "indexing"},
         }
         final = {
             "jsonrpc": "2.0",
             "id": body["id"],
             "result": {"content": [{"type": "text", "text": "done"}]},
         }
+        unrelated = {
+            "jsonrpc": "2.0",
+            "method": "notifications/progress",
+            "params": {"progressToken": "another-request", "progress": 99},
+        }
         payload = (
-            "data: " + json.dumps(progress) + "\n\n"
+            "data: " + json.dumps(unrelated) + "\n\n"
+            + "data: " + json.dumps(progress) + "\n\n"
             + "data: " + json.dumps(final) + "\n\n"
         )
         return httpx.Response(
@@ -65,7 +71,7 @@ async def test_progress_callback_cancellation_aborts_request():
         progress = {
             "jsonrpc": "2.0",
             "method": "notifications/progress",
-            "params": {"progress": 1},
+            "params": {"progressToken": "cancel-progress-fixture:1", "progress": 1},
         }
         return httpx.Response(
             200,
