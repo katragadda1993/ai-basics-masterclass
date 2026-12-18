@@ -186,3 +186,17 @@
 - Benchmark impact: no model/task benchmark run; no accuracy, token, cost or latency claims. This adds a deterministic security regression for the approval replay invariant.
 - Remaining risks: no authenticated approval UI/API or CSRF protection, transactional audit/outbox, MCP 2026-07-28 transport/OAuth, local mock-server acceptance suite, or runtime quality gate. GitHub MCP credentials/server are not configured.
 - No hosted CI added; curriculum and workflow-platform prototype untouched; no production-readiness claim.
+
+## Quality-gate record — 2026-12-18 (explicit MCP HTTP protocol-version guard)
+
+- Re-inspected the live HTTP adapter, its endpoint tests, README, and status ledger. The adapter is built on the pinned Python SDK v1 ClientSession + initialize() flow. The current public MCP specification revision 2026-07-28 removes that handshake and protocol-level sessions. Leaving this implicit risked users believing a URL connection meant protocol compatibility.
+- Added an explicit protocol_version field to MCPHTTPServerConfig, defaulting to the SDK v1 protocol version 2025-11-25. Endpoint validation now fails closed for any other version, including 2026-07-28, before transport startup. Exported the supported version constant for callers and tests.
+- Added regression tests asserting the declared legacy version and rejection of the new stateless version. Updated README limitations to distinguish supported legacy behavior from unimplemented current protocol behavior.
+- Alternatives: silently accept any configured version (rejected: false compatibility claim); infer version from endpoint response while retaining SDK v1 semantics (rejected: SDK handshake and request semantics are incompatible); explicit version gate until a separate stateless transport adapter is implemented (selected).
+- Security/recovery: this is a compatibility guard, not protocol negotiation. It prevents accidental misconfiguration but does not add DNS pinning, OAuth, modern header routing, MRTR, subscription streams or stateless cancellation. Existing exact-host/HTTPS/loopback checks remain unchanged.
+- Changed paths: agent-platform/agent_platform/mcp/http_client.py, agent-platform/tests/test_mcp_http_client.py, agent-platform/README.md.
+- Commits: implementation dc8abd1127d8d34da574bcfc276d55bccd38301e; tests 2eb36dd6f11e456b4341e8b41979465e7ae41bf3; README 51d7144c0549eecbeaacd344ac70fb32edc18c17.
+- Verification: GitHub write calls succeeded. Read-back of all three changed files and blob-SHA verification still required. Local pytest, Ruff, mypy, package install, dependency/secret scans and smoke tests were NOT run; no runtime pass count is claimed.
+- Benchmark impact: no benchmark run; no accuracy, token, or latency claim. This prevents false-positive protocol support reporting in the compatibility matrix.
+- Next milestone: implement a separate 2026-07-28 stateless Streamable HTTP adapter and mock contract server, retaining the v1 adapter for older servers; then test POST JSON and request-scoped SSE, required headers, cancellation-by-stream-close, and version mismatch errors.
+- No hosted CI added; curriculum and workflow-platform prototype untouched; no production-readiness claim.
