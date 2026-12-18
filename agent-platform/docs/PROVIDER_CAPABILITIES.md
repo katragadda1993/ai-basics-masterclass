@@ -20,3 +20,12 @@ calling support. Fingerprints are deterministic and suitable for cache invalidat
 This slice defines the shared profile contract only. It does not yet make live
 network probes or claim compatibility with any provider. Local-only routing must
 remain enforced by the gateway, not by this metadata object.
+
+
+## Validation hardening (2026-12-18)
+
+The profile rejects boolean/non-integer context and output limits (Python treats
+`bool` as an `int` subclass), validates provider/model/protocol identifiers,
+and models streaming transport separately from streaming tool-call deltas.
+This distinction matters: a provider may stream text while buffering tool calls
+until the final event. Contract tests must probe those behaviors independently.
