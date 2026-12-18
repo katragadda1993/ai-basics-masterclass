@@ -64,3 +64,23 @@ def test_probe_does_not_coerce_ambiguous_evidence(ambiguous):
         evidence={"tool_calling": ambiguous},
     )
     assert profile.features["tool_calling"] is Support.UNKNOWN
+
+
+@pytest.mark.parametrize("limit", [True, False, "1024"])
+def test_non_integer_or_boolean_limits_rejected(limit):
+    with pytest.raises(ValueError):
+        CapabilityProfile("p", "m", "chat", {}, context_limit=limit)
+
+
+def test_protocol_identifier_is_validated():
+    with pytest.raises(ValueError, match="api_protocol"):
+        CapabilityProfile("p", "m", " ", {})
+
+
+def test_streaming_tool_delta_capability_is_independent():
+    profile = profile_from_probe(
+        provider_id="p", model_id="m", api_protocol="chat",
+        evidence={"streaming": True, "streaming_tool_deltas": False},
+    )
+    assert profile.features["streaming"] is Support.SUPPORTED
+    assert profile.features["streaming_tool_deltas"] is Support.UNSUPPORTED
