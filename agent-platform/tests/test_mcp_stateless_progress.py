@@ -224,7 +224,7 @@ async def test_invalid_progress_is_rejected_without_progress_subscriber():
         }
         return httpx.Response(
             200, headers={"content-type": "text/event-stream"},
-            text="data: " + json.dumps(event) + "\\n\\n",
+            text="data: " + json.dumps(event) + "\n\n",
         )
 
     config = StatelessHTTPConfig(
