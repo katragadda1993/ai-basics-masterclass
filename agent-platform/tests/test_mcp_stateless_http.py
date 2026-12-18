@@ -110,7 +110,7 @@ def test_mcp_name_uses_specified_base64_sentinel_for_non_ascii():
 def test_mcp_name_encodes_whitespace_controls_and_sentinel_collision():
     import base64
 
-    for value in (" padded ", "line1\\nline2", "=?base64?literal?="):
+    for value in (" padded ", "line1\nline2", "=?base64?literal?="):
         encoded = _encode_header_value(value)
         assert encoded.startswith("=?base64?") and encoded.endswith("?=")
         payload = encoded[len("=?base64?"):-2]
