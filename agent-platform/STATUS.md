@@ -230,3 +230,16 @@
 - Benchmark impact: no coding benchmark executed; no accuracy, latency or token-cost claim. This closes additional known diagnostic leakage cases only.
 - Next milestone: add mocked provider protocol contract tests (tool-call IDs, multiple calls, malformed/truncated arguments, result association, streaming assembly and continuation) and connect them to deterministic failure classification. Keep MCP approval remediation ahead of UI-facing consequential actions.
 - No hosted CI added; curriculum and workflow-platform prototype untouched; no production-readiness claim.
+
+## Quality-gate record — 2026-12-19 (stateless MCP header injection boundary)
+
+- Re-inspected the current 2026-07-28 stateless HTTP transport and its mock-transport tests. The public request method accepted caller-supplied `extra_headers` after constructing required routing headers; checking only the prefix and key CR/LF allowed a direct caller to supply CR/LF in a value or case-variant duplicates.
+- Restricted supplemental headers to valid `Mcp-Param-*` field names, visible-ASCII/tab values (the schema extraction path applies MCP Base64-sentinel encoding), and case-insensitive uniqueness against already-present headers. Reserved fields such as Authorization, Host, Content-Length, Mcp-Method and Mcp-Name cannot be overridden through this parameter.
+- Added negative regression coverage for CR/LF value injection, attempts to inject Authorization, and case-insensitive duplicate parameter headers.
+- Alternatives: trust all callers to use schema extraction (rejected: request() is public and directly callable); permit any header with a prefix (rejected: values and duplicates remain attack surface); enforce strict field/value constraints at the transport boundary (selected).
+- Changed paths: `agent-platform/agent_platform/mcp/stateless_http.py`, `agent-platform/tests/test_mcp_stateless_http.py`.
+- Commits: transport `509ddeab2836f3159a1bda3d7e9ac9ec6f0f48b3`; regression test `f31151848e58c674e179e8ed19e1bde90b58b6c4`. Both files were fetched after commit and their current blob SHAs verified.
+- Verification: GitHub write/read-back succeeded. No local Python runtime is available through this repository connector. Pytest, Ruff, mypy, package installation, dependency/secret scans and live MCP smoke tests were NOT run. No runtime pass count is claimed.
+- Remaining risks: this transport remains an isolated experimental adapter, not wired into the registry; OAuth, server/discover negotiation, MRTR, subscriptions, authenticated approval UI and durable audit remain incomplete. Strict ASCII rejects caller-provided Unicode header values unless they are first encoded through the schema annotation path. A transport timeout/cancel after a remote write still has an ambiguous completion outcome; no automatic retry is introduced.
+- Benchmark impact: no model or repository-task benchmark run; no accuracy, latency or token-cost claim. This closes a header-injection/override path at the MCP transport boundary.
+- No hosted CI added; curriculum and `workflow-platform/` prototype untouched; no production-readiness claim.
