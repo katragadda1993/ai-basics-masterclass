@@ -90,10 +90,15 @@ Each request now supplies a unique `progressToken` in `params._meta`. The SSE re
 Call `await connection.discover()` before selecting a protocol version when the
 server supports the 2026-07-28 stateless transport. The method validates that
 the response advertises a non-empty, duplicate-free
-`supportedProtocolVersions` list, object-valued `capabilities` and
-`serverInfo`, a non-negative integer `ttlMs`, and a `cacheScope` of
+`supportedVersions` list, object-valued `capabilities` and
+`_meta.io.modelcontextprotocol/serverInfo`, a non-negative integer `ttlMs`, and a `cacheScope` of
 `public` or `private`. It returns the validated discovery document; it does
 not silently downgrade, persist cache entries, or claim that the registry has
 negotiated and activated a protocol. Callers must compare the advertised
 versions with their own supported versions and fail closed if there is no
 intersection.
+
+
+## Specification wire-shape correction — 2026-12-19
+
+The discovery response uses `supportedVersions` (not `supportedProtocolVersions`). Server identity is carried in `_meta.io.modelcontextprotocol/serverInfo`, not a top-level `serverInfo` property. The parser and fixture tests now match the published 2026-07-28 wire format. This remains discovery validation only; protocol negotiation and registry activation are not implemented.
