@@ -26,7 +26,7 @@ def _encode_header_value(value: str) -> str:
     if not isinstance(value, str):
         raise ValueError("MCP header value must be a string")
     safe_ascii = value == value.strip() and all(
-        char == "\\t" or 0x20 <= ord(char) <= 0x7E for char in value
+        char == "\t" or 0x20 <= ord(char) <= 0x7E for char in value
     )
     sentinel = value.startswith("=?base64?") and value.endswith("?=")
     if safe_ascii and not sentinel:
@@ -136,7 +136,7 @@ class StatelessMCPHTTPConnection:
                 raise ValueError("Mcp-Name must be a non-empty string")
             headers["Mcp-Name"] = _encode_header_value(header_name)
         for key, value in (extra_headers or {}).items():
-            if not key.lower().startswith("mcp-param-") or any(c in key for c in "\\r\\n"):
+            if not key.lower().startswith("mcp-param-") or any(c in key for c in "\r\n"):
                 raise ValueError("invalid MCP parameter header name")
             headers[key] = value
         try:
