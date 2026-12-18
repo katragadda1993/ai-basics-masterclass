@@ -16,9 +16,9 @@ Status meanings: **implemented** means source exists; **tested** means tests hav
 | Durable approvals | experimental | SQLite WAL, operator/server/tool/argument/catalog-fingerprint-bound, expiring, single-use tickets; legacy rows without fingerprints cannot authorize new gated calls |
 | Credential-free GitHub-shaped MCP fixture | implemented | Local fixture only; not official GitHub integration |
 | Transport-neutral MCP connection contracts | implemented | Structural interfaces for connection, manager and factory |
-| MCP resource/prompt listing, pagination, progress and reconnect supervisor | planned | Not implemented |
+| MCP request-scoped SSE progress callback | implemented | Async callback receives `notifications/progress` params during the active stateless HTTP request; durable task/UI progress integration remains planned |\n| MCP resource/prompt listing, subscriptions and reconnect supervisor | planned | Not implemented |
 | MCP OAuth flow | planned | Secret-backed static headers can be injected; OAuth lifecycle not implemented |
-| MCP 2026-07-28 stateless HTTP protocol | experimental | Separate HTTPX adapter implements per-request POST metadata/routing headers, JSON/SSE final response parsing, tools/list cursor pagination and tools/call. Not wired into registry; MRTR, subscriptions, x-mcp-header, OAuth, live SSE progress and full cancellation/negotiation remain absent; tests authored, not executed |
+| MCP 2026-07-28 stateless HTTP protocol | experimental | Separate HTTPX adapter implements per-request POST metadata/routing headers, JSON/SSE final response parsing, tools/list cursor pagination and tools/call. Not wired into registry; MRTR, subscriptions, x-mcp-header, OAuth, application progress callback is available for request-scoped notifications; durable task/UI progress, full cancellation/negotiation and registry wiring remain absent; tests authored, not executed |
 | Authenticated approval inbox / CSRF | planned | No browser-facing consequential invocation |
 | Provider capability profile | implemented | Tri-state evidence and deterministic fingerprints; immutable mapping enforced; active network probes not implemented |
 | Chat Completions tool-call normalization | implemented | Strict single-choice assistant normalization |
