@@ -226,3 +226,19 @@ async def test_stateless_request_propagates_cancellation_to_transport():
         with pytest.raises(asyncio.CancelledError):
             await task
         assert cancelled.is_set()
+
+
+@pytest.mark.asyncio
+async def test_sse_multiline_data_fields_are_joined_with_newlines():
+    async def handler(request: httpx.Request):
+        # SSE specifies that multiple data fields form one event joined by LF.
+        payload = (
+            'data: {"jsonrpc":"2.0",\n'
+            'data: "id":1,"result":{"tools":[]}}\n\n'
+        )
+        return httpx.Response(
+            200, headers={"content-type": "text/event-stream"}, text=payload
+        )
+
+    async with StatelessMCPHTTPConnection(cfg(), transport=httpx.MockTransport(handler)) as conn:
+        assert await conn.request("tools/list") == {"tools": []}
