@@ -97,7 +97,7 @@ class StatelessMCPHTTPConnection:
         }
         body: dict[str, Any] = {
             "jsonrpc": "2.0", "id": request_id, "method": method,
-            "params": dict(params or {}), "_meta": meta,
+            "params": {**dict(params or {}), "_meta": meta},
         }
         headers = {
             **dict(self.config.headers),
@@ -106,8 +106,19 @@ class StatelessMCPHTTPConnection:
             "MCP-Protocol-Version": PROTOCOL_VERSION,
             "Mcp-Method": method,
         }
-        if name is not None:
-            headers["Mcp-Name"] = name
+        header_name = name
+        if header_name is None and method == "tools/call":
+            header_name = body["params"].get("name")
+        if header_name is None and method == "resources/read":
+            header_name = body["params"].get("uri")
+        if header_name is None and method == "prompts/get":
+            header_name = body["params"].get("name")
+        if header_name is not None:
+            if not isinstance(header_name, str) or not header_name or any(
+                ord(char) < 0x20 or ord(char) > 0x7E for char in header_name
+            ):
+                raise ValueError("Mcp-Name must be visible ASCII; encoded-name support is pending")
+            headers["Mcp-Name"] = header_name
         response = await self._client.post(self.endpoint, json=body, headers=headers)
         if response.status_code >= 400:
             raise RuntimeError(f"MCP HTTP request failed with status {response.status_code}")
@@ -153,7 +164,7 @@ class StatelessMCPHTTPConnection:
         tools: list[dict[str, Any]] = []
         seen_cursors: set[str] = set()
         while True:
-            params: dict[str, Any] = {"_meta": {"pageSize": page_size}}
+            params: dict[str, Any] = {}
             if cursor is not None:
                 params["cursor"] = cursor
             result = await self.request("tools/list", params)
@@ -167,6 +178,8 @@ class StatelessMCPHTTPConnection:
             if not isinstance(next_cursor, str) or not next_cursor or next_cursor in seen_cursors:
                 raise ValueError("invalid or repeated MCP pagination cursor")
             seen_cursors.add(next_cursor)
+            if len(seen_cursors) > 1000:
+                raise ValueError("MCP pagination exceeded the 1000-page safety limit")
             cursor = next_cursor
 
     async def call_tool(self, name: str, arguments: dict[str, Any]) -> dict[str, Any]:
