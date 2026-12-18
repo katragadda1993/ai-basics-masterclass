@@ -38,7 +38,7 @@ The design compares rejecting out-of-order progress at the transport boundary, s
 - 6120bb87c6416c2364763ce77725cc3e9f42217a — monotonic/non-disclosure regression tests.
 - 05c61dc2b25a10827bff728bba8c73484098d376 — align boolean-value assertion with stricter error.
 - ad436b10df00d81d999b8dfc348d5a61c8c831fb — correct SSE fixture event delimiters.
-- ecdc ab2ba5ed4b746f2518fc519a9f1563d12910 — transport documentation.
+- ecdcab2ba5ed4b746f2518fc519a9f1563d12910 — transport documentation.
 - 729abf94cb5c46aabe229c8215b7c1ca7c0a34af — implementation matrix.
 
 ## Quality gate
