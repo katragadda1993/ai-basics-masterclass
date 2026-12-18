@@ -1,0 +1,175 @@
+"""MCP 2026-07-28 stateless Streamable HTTP JSON/SSE transport.
+
+This deliberately implements the stateless request envelope separately from the
+SDK-v1 session adapter. It supports tools/list pagination and tools/call. It
+never falls back to legacy initialize semantics.
+"""
+from __future__ import annotations
+
+import asyncio
+import json
+from dataclasses import dataclass, field
+from typing import Any, Mapping
+from urllib.parse import urlsplit
+
+import httpx
+
+PROTOCOL_VERSION = "2026-07-28"
+
+
+@dataclass(frozen=True, slots=True)
+class StatelessHTTPConfig:
+    server_id: str
+    endpoint: str
+    allowed_hosts: frozenset[str]
+    headers: Mapping[str, str] = field(default_factory=dict, repr=False)
+    timeout_seconds: float = 15.0
+    client_name: str = "local-agent-platform"
+    client_version: str = "0.1.0"
+
+
+def validate_endpoint(config: StatelessHTTPConfig) -> str:
+    if not config.server_id or len(config.server_id) > 128:
+        raise ValueError("invalid server ID")
+    if not 0 < config.timeout_seconds <= 300:
+        raise ValueError("timeout must be in (0, 300]")
+    parsed = urlsplit(config.endpoint)
+    if parsed.scheme not in {"https", "http"} or not parsed.hostname:
+        raise ValueError("endpoint must be an absolute HTTP(S) URL")
+    if parsed.username is not None or parsed.password is not None or parsed.query or parsed.fragment:
+        raise ValueError("endpoint user-info, query and fragment are forbidden")
+    host = parsed.hostname.rstrip(".").lower()
+    allowed = {item.rstrip(".").lower() for item in config.allowed_hosts}
+    if host not in allowed:
+        raise ValueError("endpoint host is not explicitly allowlisted")
+    if parsed.scheme == "http":
+        import ipaddress
+        try:
+            address = ipaddress.ip_address(host)
+        except ValueError as exc:
+            raise ValueError("cleartext HTTP is allowed only for literal loopback IPs") from exc
+        if not address.is_loopback:
+            raise ValueError("cleartext HTTP is allowed only for loopback")
+    for key, value in config.headers.items():
+        if not isinstance(key, str) or not isinstance(value, str) or not key or any(
+            char in key + value for char in "\r\n"
+        ):
+            raise ValueError("invalid HTTP header")
+    return config.endpoint
+
+
+class StatelessMCPHTTPConnection:
+    """Stateless JSON-RPC client; each call is an independent HTTP POST."""
+
+    def __init__(self, config: StatelessHTTPConfig, *, transport: httpx.AsyncBaseTransport | None = None):
+        self.config = config
+        self.endpoint = validate_endpoint(config)
+        self._transport = transport
+        self._client: httpx.AsyncClient | None = None
+        self._next_id = 0
+
+    async def __aenter__(self) -> "StatelessMCPHTTPConnection":
+        self._client = httpx.AsyncClient(
+            transport=self._transport,
+            timeout=httpx.Timeout(self.config.timeout_seconds),
+            follow_redirects=False,
+        )
+        return self
+
+    async def __aexit__(self, *exc: Any) -> None:
+        client, self._client = self._client, None
+        if client is not None:
+            await client.aclose()
+
+    async def request(self, method: str, params: dict[str, Any] | None = None, *, name: str | None = None) -> dict[str, Any]:
+        if self._client is None:
+            raise RuntimeError("MCP stateless HTTP connection is not open")
+        if not method or len(method) > 128:
+            raise ValueError("invalid MCP method")
+        self._next_id += 1
+        request_id = self._next_id
+        meta = {
+            "io.modelcontextprotocol/protocolVersion": PROTOCOL_VERSION,
+            "io.modelcontextprotocol/clientInfo": {
+                "name": self.config.client_name, "version": self.config.client_version
+            },
+            "io.modelcontextprotocol/clientCapabilities": {},
+        }
+        body: dict[str, Any] = {
+            "jsonrpc": "2.0", "id": request_id, "method": method,
+            "params": dict(params or {}), "_meta": meta,
+        }
+        headers = {
+            **dict(self.config.headers),
+            "Accept": "application/json, text/event-stream",
+            "Content-Type": "application/json",
+            "MCP-Protocol-Version": PROTOCOL_VERSION,
+            "Mcp-Method": method,
+        }
+        if name is not None:
+            headers["Mcp-Name"] = name
+        response = await self._client.post(self.endpoint, json=body, headers=headers)
+        if response.status_code >= 400:
+            raise RuntimeError(f"MCP HTTP request failed with status {response.status_code}")
+        content_type = response.headers.get("content-type", "").split(";", 1)[0].strip().lower()
+        if content_type == "application/json":
+            message = response.json()
+        elif content_type == "text/event-stream":
+            message = self._final_sse_message(response.text)
+        else:
+            raise ValueError("unsupported MCP response content type")
+        if not isinstance(message, dict) or message.get("jsonrpc") != "2.0":
+            raise ValueError("malformed MCP JSON-RPC response")
+        if message.get("id") != request_id:
+            raise ValueError("MCP response ID does not match request")
+        if "error" in message:
+            raise RuntimeError("MCP server returned a JSON-RPC error")
+        result = message.get("result")
+        if not isinstance(result, dict):
+            raise ValueError("MCP response result must be an object")
+        return result
+
+    @staticmethod
+    def _final_sse_message(payload: str) -> dict[str, Any]:
+        data: list[str] = []
+        messages: list[dict[str, Any]] = []
+        for line in payload.splitlines() + [""]:
+            if line == "":
+                if data:
+                    decoded = json.loads("\n".join(data))
+                    if isinstance(decoded, dict) and "id" in decoded:
+                        messages.append(decoded)
+                    data = []
+            elif line.startswith("data:"):
+                data.append(line[5:].lstrip())
+        if not messages:
+            raise ValueError("MCP SSE response contained no final JSON-RPC response")
+        return messages[-1]
+
+    async def list_tools(self, *, page_size: int = 100) -> list[dict[str, Any]]:
+        if not 1 <= page_size <= 1000:
+            raise ValueError("page_size must be in [1, 1000]")
+        cursor: str | None = None
+        tools: list[dict[str, Any]] = []
+        seen_cursors: set[str] = set()
+        while True:
+            params: dict[str, Any] = {"_meta": {"pageSize": page_size}}
+            if cursor is not None:
+                params["cursor"] = cursor
+            result = await self.request("tools/list", params)
+            batch = result.get("tools")
+            if not isinstance(batch, list) or any(not isinstance(item, dict) for item in batch):
+                raise ValueError("malformed tools/list result")
+            tools.extend(batch)
+            next_cursor = result.get("nextCursor")
+            if next_cursor is None:
+                return tools
+            if not isinstance(next_cursor, str) or not next_cursor or next_cursor in seen_cursors:
+                raise ValueError("invalid or repeated MCP pagination cursor")
+            seen_cursors.add(next_cursor)
+            cursor = next_cursor
+
+    async def call_tool(self, name: str, arguments: dict[str, Any]) -> dict[str, Any]:
+        if not isinstance(arguments, dict):
+            raise ValueError("MCP tool arguments must be an object")
+        return await self.request("tools/call", {"name": name, "arguments": arguments}, name=name)
