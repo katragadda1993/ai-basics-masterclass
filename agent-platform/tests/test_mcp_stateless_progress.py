@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import json
 
 import httpx
@@ -25,8 +26,8 @@ async def test_request_streams_progress_notifications_to_callback():
             "result": {"content": [{"type": "text", "text": "done"}]},
         }
         payload = (
-            "data: " + json.dumps(progress) + "\\n\\n"
-            + "data: " + json.dumps(final) + "\\n\\n"
+            "data: " + json.dumps(progress) + "\n\n"
+            + "data: " + json.dumps(final) + "\n\n"
         )
         return httpx.Response(
             200,
@@ -69,7 +70,7 @@ async def test_progress_callback_cancellation_aborts_request():
         return httpx.Response(
             200,
             headers={"content-type": "text/event-stream"},
-            text="data: " + json.dumps(progress) + "\\n\\n",
+            text="data: " + json.dumps(progress) + "\n\n",
         )
 
     config = StatelessHTTPConfig(
@@ -80,8 +81,6 @@ async def test_progress_callback_cancellation_aborts_request():
 
     async def stop(_params):
         raise asyncio.CancelledError()
-
-    import asyncio
 
     async with StatelessMCPHTTPConnection(
         config, transport=httpx.MockTransport(handler)
