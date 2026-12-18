@@ -114,7 +114,7 @@ async def test_matching_progress_notification_rejects_boolean_progress_value():
         return httpx.Response(
             200,
             headers={"content-type": "text/event-stream"},
-            text="data: " + json.dumps(progress) + "\\n\\n",
+            text="data: " + json.dumps(progress) + "\n\n",
         )
 
     config = StatelessHTTPConfig(
@@ -148,7 +148,7 @@ async def test_progress_must_increase_and_correlation_token_is_not_forwarded():
             {"jsonrpc": "2.0", "method": "notifications/progress",
              "params": {"progressToken": token, "progress": 2, "total": 5}},
         ]
-        payload = "".join("data: " + json.dumps(event) + "\\n\\n" for event in events)
+        payload = "".join("data: " + json.dumps(event) + "\n\n" for event in events)
         return httpx.Response(200, headers={"content-type": "text/event-stream"}, text=payload)
 
     config = StatelessHTTPConfig(
@@ -188,7 +188,7 @@ async def test_progress_rejects_non_finite_values():
         }
         return httpx.Response(
             200, headers={"content-type": "text/event-stream"},
-            text="data: " + json.dumps(event) + "\\n\\n",
+            text="data: " + json.dumps(event) + "\n\n",
         )
 
     config = StatelessHTTPConfig(
