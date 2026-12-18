@@ -135,3 +135,76 @@ async def test_matching_progress_notification_rejects_boolean_progress_value():
                 {"name": "index", "arguments": {}},
                 progress_handler=on_progress,
             )
+
+
+@pytest.mark.asyncio
+async def test_progress_must_increase_and_correlation_token_is_not_forwarded():
+    async def handler(request: httpx.Request):
+        body = json.loads(request.content)
+        token = body["params"]["_meta"]["progressToken"]
+        events = [
+            {"jsonrpc": "2.0", "method": "notifications/progress",
+             "params": {"progressToken": token, "progress": 3, "total": 5}},
+            {"jsonrpc": "2.0", "method": "notifications/progress",
+             "params": {"progressToken": token, "progress": 2, "total": 5}},
+        ]
+        payload = "".join("data: " + json.dumps(event) + "\\n\\n" for event in events)
+        return httpx.Response(200, headers={"content-type": "text/event-stream"}, text=payload)
+
+    config = StatelessHTTPConfig(
+        server_id="monotonic-progress-fixture",
+        endpoint="http://127.0.0.1:8765/mcp",
+        allowed_hosts=frozenset({"127.0.0.1"}),
+    )
+    observed = []
+
+    async def on_progress(params):
+        observed.append(params)
+
+    async with StatelessMCPHTTPConnection(
+        config, transport=httpx.MockTransport(handler)
+    ) as connection:
+        with pytest.raises(ValueError, match="increase monotonically"):
+            await connection.request(
+                "tools/call", {"name": "index", "arguments": {}},
+                progress_handler=on_progress,
+            )
+
+    assert observed == [{"progress": 3, "total": 5}]
+    assert all("progressToken" not in event for event in observed)
+
+
+@pytest.mark.asyncio
+async def test_progress_rejects_non_finite_values():
+    async def handler(request: httpx.Request):
+        body = json.loads(request.content)
+        event = {
+            "jsonrpc": "2.0",
+            "method": "notifications/progress",
+            "params": {
+                "progressToken": body["params"]["_meta"]["progressToken"],
+                "progress": float("nan"),
+            },
+        }
+        return httpx.Response(
+            200, headers={"content-type": "text/event-stream"},
+            text="data: " + json.dumps(event) + "\\n\\n",
+        )
+
+    config = StatelessHTTPConfig(
+        server_id="finite-progress-fixture",
+        endpoint="http://127.0.0.1:8765/mcp",
+        allowed_hosts=frozenset({"127.0.0.1"}),
+    )
+
+    async def on_progress(_params):
+        raise AssertionError("invalid progress must not reach callback")
+
+    async with StatelessMCPHTTPConnection(
+        config, transport=httpx.MockTransport(handler)
+    ) as connection:
+        with pytest.raises(ValueError, match="finite number"):
+            await connection.request(
+                "tools/call", {"name": "index", "arguments": {}},
+                progress_handler=on_progress,
+            )
