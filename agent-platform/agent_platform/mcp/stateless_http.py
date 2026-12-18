@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import math
 from dataclasses import dataclass, field
 from typing import Any, Awaitable, Callable, Mapping
 from urllib.parse import urlsplit
@@ -193,9 +194,10 @@ class StatelessMCPHTTPConnection:
         """
         data: list[str] = []
         event_bytes = 0
+        last_progress = float("-inf")
 
         async def finish_event() -> dict[str, Any] | None:
-            nonlocal data, event_bytes
+            nonlocal data, event_bytes, last_progress
             if not data:
                 event_bytes = 0
                 return None
@@ -213,14 +215,28 @@ class StatelessMCPHTTPConnection:
                     if isinstance(params, dict) and params.get("progressToken") == progress_token:
                         progress = params.get("progress")
                         total = params.get("total")
-                        if isinstance(progress, bool) or not isinstance(progress, (int, float)):
-                            raise ValueError("MCP progress value must be numeric")
+                        if (
+                            isinstance(progress, bool)
+                            or not isinstance(progress, (int, float))
+                            or not math.isfinite(progress)
+                        ):
+                            raise ValueError("MCP progress value must be a finite number")
+                        if progress <= last_progress:
+                            raise ValueError("MCP progress must increase monotonically")
                         if total is not None and (
-                            isinstance(total, bool) or not isinstance(total, (int, float))
-                            or total <= 0 or progress > total
+                            isinstance(total, bool)
+                            or not isinstance(total, (int, float))
+                            or not math.isfinite(total)
+                            or total <= 0
+                            or progress > total
                         ):
                             raise ValueError("MCP progress total is invalid")
-                        await progress_handler(dict(params))
+                        last_progress = float(progress)
+                        # Never forward the correlation token to application logs/UI.
+                        await progress_handler({
+                            key: value for key, value in params.items()
+                            if key != "progressToken"
+                        })
                 return None
             if decoded.get("id") != request_id:
                 raise ValueError("MCP SSE response ID does not match request")
