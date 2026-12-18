@@ -38,7 +38,7 @@ def header_annotations(schema: Mapping[str, Any]) -> list[tuple[tuple[str, ...],
             name, primitive = node["x-mcp-header"], node.get("type")
             if not reachable or not path:
                 raise ValueError("x-mcp-header must be on a statically reachable property")
-            if primitive not in {"string", "integer", "boolean"}:
+            if not isinstance(primitive, str) or primitive not in {"string", "integer", "boolean"}:
                 raise ValueError("x-mcp-header supports only string, integer and boolean")
             if not isinstance(name, str) or not name or not _HEADER_TOKEN.fullmatch(name):
                 raise ValueError("x-mcp-header must be a valid non-empty HTTP token")
