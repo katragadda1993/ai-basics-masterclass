@@ -75,3 +75,15 @@ def test_http_adapter_satisfies_transport_neutral_contract():
 
 def test_accepts_endpoint_without_explicit_path():
     assert validate_http_endpoint(config(endpoint="https://mcp.example.test")) == "https://mcp.example.test"
+
+
+def test_http_client_declares_its_actual_legacy_protocol_version():
+    from agent_platform.mcp.http_client import SDK_V1_PROTOCOL_VERSION
+
+    assert SDK_V1_PROTOCOL_VERSION == "2025-11-25"
+    assert validate_http_endpoint(config(protocol_version=SDK_V1_PROTOCOL_VERSION))
+
+
+def test_http_client_rejects_stateless_2026_protocol_instead_of_mislabeling_sdk_v1():
+    with pytest.raises(ValueError, match="unsupported MCP protocol version"):
+        validate_http_endpoint(config(protocol_version="2026-07-28"))
