@@ -6,6 +6,7 @@ never falls back to legacy initialize semantics.
 """
 from __future__ import annotations
 
+import asyncio
 import json
 from dataclasses import dataclass, field
 from typing import Any, Mapping
@@ -136,7 +137,13 @@ class StatelessMCPHTTPConnection:
             if not key.lower().startswith("mcp-param-") or any(c in key for c in "\\r\\n"):
                 raise ValueError("invalid MCP parameter header name")
             headers[key] = value
-        response = await self._client.post(self.endpoint, json=body, headers=headers)
+        try:
+            async with asyncio.timeout(self.config.timeout_seconds):
+                response = await self._client.post(self.endpoint, json=body, headers=headers)
+        except TimeoutError as exc:
+            raise TimeoutError(
+                f"MCP request timed out after {self.config.timeout_seconds:g} seconds"
+            ) from exc
         if response.status_code >= 400:
             raise RuntimeError(f"MCP HTTP request failed with status {response.status_code}")
         content_type = response.headers.get("content-type", "").split(";", 1)[0].strip().lower()
