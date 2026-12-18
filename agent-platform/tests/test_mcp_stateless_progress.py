@@ -129,7 +129,7 @@ async def test_matching_progress_notification_rejects_boolean_progress_value():
     async with StatelessMCPHTTPConnection(
         config, transport=httpx.MockTransport(handler)
     ) as connection:
-        with pytest.raises(ValueError, match="progress value must be numeric"):
+        with pytest.raises(ValueError, match="progress value must be a finite number"):
             await connection.request(
                 "tools/call",
                 {"name": "index", "arguments": {}},
