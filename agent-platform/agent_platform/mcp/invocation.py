@@ -103,8 +103,15 @@ class MCPInvocationGate:
 
         connection = self.connection_for(server_id)
         try:
+            schema_aware_call = getattr(connection, "call_tool_with_schema", None)
+            if callable(schema_aware_call):
+                call = schema_aware_call(
+                    tool_name, validated, input_schema=tool["inputSchema"]
+                )
+            else:
+                call = connection.call_tool(tool_name, validated)
             result = await asyncio.wait_for(
-                connection.call_tool(tool_name, validated),
+                call,
                 timeout=self.tool_timeout_seconds,
             )
         except TimeoutError:
