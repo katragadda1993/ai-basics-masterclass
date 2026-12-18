@@ -76,3 +76,12 @@ def test_header_value_encoding_blocks_control_and_sentinel_collisions():
         payload = encoded.removeprefix("=?base64?").removesuffix("?=")
         assert base64.b64decode(payload).decode("utf-8") == value
     assert encode_header_value("ordinary-value") == "ordinary-value"
+
+
+
+def test_union_type_annotation_is_rejected_without_crashing():
+    schema = {"properties": {"x": {
+        "type": ["string", "null"], "x-mcp-header": "X"
+    }}}
+    with pytest.raises(ValueError, match="only string"):
+        header_annotations(schema)
