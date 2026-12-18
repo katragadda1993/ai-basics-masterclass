@@ -193,7 +193,7 @@ class StatelessMCPHTTPConnection:
             if not data:
                 event_bytes = 0
                 return None
-            raw = "\\n".join(data)
+            raw = "\n".join(data)
             data = []
             event_bytes = 0
             decoded = json.loads(raw)
