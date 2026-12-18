@@ -259,3 +259,62 @@ async def test_extra_parameter_headers_reject_crlf_and_reserved_headers():
             await conn.request("tools/call", {"name": "x"}, extra_headers={"Authorization": "Bearer stolen"})
         with pytest.raises(ValueError, match="parameter header"):
             await conn.request("tools/call", {"name": "x"}, extra_headers={"Mcp-Param-Query": "one", "mcp-param-query": "two"})
+
+
+@pytest.mark.asyncio
+async def test_server_discover_validates_protocol_and_cache_metadata():
+    observed = {}
+
+    async def handler(request: httpx.Request):
+        body = json.loads(request.content)
+        observed["method"] = request.headers["mcp-method"]
+        observed["body"] = body
+        return httpx.Response(200, json={
+            "jsonrpc": "2.0", "id": body["id"], "result": {
+                "supportedProtocolVersions": ["2026-07-28", "2025-11-25"],
+                "capabilities": {"tools": {"listChanged": True}},
+                "serverInfo": {"name": "fixture", "version": "1.0"},
+                "ttlMs": 30000, "cacheScope": "private",
+                "resultType": "complete",
+            },
+        })
+
+    async with StatelessMCPHTTPConnection(cfg(), transport=httpx.MockTransport(handler)) as conn:
+        result = await conn.discover()
+    assert result["supportedProtocolVersions"][0] == PROTOCOL_VERSION
+    assert observed["method"] == "server/discover"
+    assert observed["body"]["params"]["_meta"]["io.modelcontextprotocol/protocolVersion"] == PROTOCOL_VERSION
+
+
+@pytest.mark.asyncio
+async def test_server_discover_rejects_missing_cache_metadata():
+    async def handler(request: httpx.Request):
+        body = json.loads(request.content)
+        return httpx.Response(200, json={
+            "jsonrpc": "2.0", "id": body["id"], "result": {
+                "supportedProtocolVersions": ["2026-07-28"],
+                "capabilities": {}, "serverInfo": {"name": "fixture"},
+                "cacheScope": "private",
+            },
+        })
+
+    async with StatelessMCPHTTPConnection(cfg(), transport=httpx.MockTransport(handler)) as conn:
+        with pytest.raises(ValueError, match="cache metadata"):
+            await conn.discover()
+
+
+@pytest.mark.asyncio
+async def test_server_discover_rejects_duplicate_or_invalid_versions():
+    async def handler(request: httpx.Request):
+        body = json.loads(request.content)
+        return httpx.Response(200, json={
+            "jsonrpc": "2.0", "id": body["id"], "result": {
+                "supportedProtocolVersions": ["2026-07-28", "2026-07-28"],
+                "capabilities": {}, "serverInfo": {"name": "fixture"},
+                "ttlMs": 0, "cacheScope": "public",
+            },
+        })
+
+    async with StatelessMCPHTTPConnection(cfg(), transport=httpx.MockTransport(handler)) as conn:
+        with pytest.raises(ValueError, match="supportedProtocolVersions"):
+            await conn.discover()
