@@ -210,7 +210,7 @@ class StatelessMCPHTTPConnection:
             # Request-scoped progress is delivered immediately; never buffer it
             # with the final response or expose arbitrary server notifications.
             if "id" not in decoded:
-                if decoded.get("method") == "notifications/progress" and progress_handler is not None:
+                if decoded.get("method") == "notifications/progress":
                     params = decoded.get("params")
                     if isinstance(params, dict) and params.get("progressToken") == progress_token:
                         progress = params.get("progress")
@@ -232,11 +232,13 @@ class StatelessMCPHTTPConnection:
                         ):
                             raise ValueError("MCP progress total is invalid")
                         last_progress = float(progress)
-                        # Never forward the correlation token to application logs/UI.
-                        await progress_handler({
-                            key: value for key, value in params.items()
-                            if key != "progressToken"
-                        })
+                        # Validate correlation and ordering even when the caller
+                        # does not subscribe to progress. Never forward the token.
+                        if progress_handler is not None:
+                            await progress_handler({
+                                key: value for key, value in params.items()
+                                if key != "progressToken"
+                            })
                 return None
             if decoded.get("id") != request_id:
                 raise ValueError("MCP SSE response ID does not match request")
