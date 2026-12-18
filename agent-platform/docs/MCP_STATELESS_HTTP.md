@@ -28,8 +28,10 @@ separate from `MCPHTTPConnection`, which remains the SDK-v1 session adapter.
 This is not yet a complete MCP 2026-07-28 client. It does not yet implement
 `server/discover`, protocol-version negotiation, Multi Round-Trip Requests,
 resources/prompts, subscriptions, OAuth, or registry lifecycle integration. Progress notifications are surfaced only when the caller supplies an async
-`progress_handler` to `request(...)`; the callback receives the notification's
-`params` object. The transport does not persist progress or render it in a UI. HTTP errors are classified by status rather
+`progress_handler` to `request(...)`; the callback receives notification parameters
+without the opaque progress token. Matching progress values must be finite and
+strictly increase during the request; optional totals must be finite, positive and
+at least the reported progress. The transport does not persist progress or render it in a UI. HTTP errors are classified by status rather
 than decoded into structured MCP error payloads.
 
 The SSE parser follows the event-stream rule that multiple `data:` fields in
