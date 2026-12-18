@@ -301,9 +301,13 @@ class StatelessMCPHTTPConnection:
         a stateful session.
         """
         result = await self.request("server/discover")
-        versions = result.get("supportedProtocolVersions")
+        versions = result.get("supportedVersions")
         capabilities = result.get("capabilities")
-        server_info = result.get("serverInfo")
+        metadata = result.get("_meta")
+        server_info = (
+            metadata.get("io.modelcontextprotocol/serverInfo")
+            if isinstance(metadata, dict) else None
+        )
         ttl_ms = result.get("ttlMs")
         cache_scope = result.get("cacheScope")
         if (
