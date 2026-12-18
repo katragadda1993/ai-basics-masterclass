@@ -318,3 +318,21 @@ async def test_server_discover_rejects_duplicate_or_invalid_versions():
     async with StatelessMCPHTTPConnection(cfg(), transport=httpx.MockTransport(handler)) as conn:
         with pytest.raises(ValueError, match="supportedVersions"):
             await conn.discover()
+
+
+@pytest.mark.asyncio
+async def test_server_discover_accepts_omitted_optional_server_info():
+    async def handler(request: httpx.Request):
+        body = json.loads(request.content)
+        return httpx.Response(200, json={
+            "jsonrpc": "2.0", "id": body["id"], "result": {
+                "supportedVersions": ["2026-07-28"],
+                "capabilities": {"tools": {}},
+                "ttlMs": 0, "cacheScope": "public",
+                "resultType": "complete",
+            },
+        })
+
+    async with StatelessMCPHTTPConnection(cfg(), transport=httpx.MockTransport(handler)) as conn:
+        result = await conn.discover()
+    assert result["supportedVersions"] == ["2026-07-28"]
