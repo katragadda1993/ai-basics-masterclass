@@ -16,6 +16,20 @@ import httpx
 PROTOCOL_VERSION = "2026-07-28"
 
 
+def _encode_header_value(value: str) -> str:
+    """Encode MCP header values using the 2026-07-28 Base64 sentinel rule."""
+    import base64
+
+    if not isinstance(value, str):
+        raise ValueError("MCP header value must be a string")
+    safe_ascii = all(char == "\\t" or 0x20 <= ord(char) <= 0x7E for char in value)
+    sentinel = value.startswith("=?base64?") and value.endswith("?=")
+    if safe_ascii and not sentinel:
+        return value
+    encoded = base64.b64encode(value.encode("utf-8")).decode("ascii")
+    return f"=?base64?{encoded}?="
+
+
 @dataclass(frozen=True, slots=True)
 class StatelessHTTPConfig:
     server_id: str
@@ -113,11 +127,9 @@ class StatelessMCPHTTPConnection:
         if header_name is None and method == "prompts/get":
             header_name = body["params"].get("name")
         if header_name is not None:
-            if not isinstance(header_name, str) or not header_name or any(
-                ord(char) < 0x20 or ord(char) > 0x7E for char in header_name
-            ):
-                raise ValueError("Mcp-Name must be visible ASCII; encoded-name support is pending")
-            headers["Mcp-Name"] = header_name
+            if not isinstance(header_name, str) or not header_name:
+                raise ValueError("Mcp-Name must be a non-empty string")
+            headers["Mcp-Name"] = _encode_header_value(header_name)
         response = await self._client.post(self.endpoint, json=body, headers=headers)
         if response.status_code >= 400:
             raise RuntimeError(f"MCP HTTP request failed with status {response.status_code}")
