@@ -66,6 +66,53 @@ async def test_accepts_request_scoped_sse_final_response():
 
 
 @pytest.mark.asyncio
+async def test_sse_stream_is_consumed_incrementally_and_ignores_progress():
+    class Chunks(httpx.AsyncByteStream):
+        async def __aiter__(self):
+            yield b": keepalive\\n\\n"
+            yield b'data: {"jsonrpc":"2.0","method":"notifications/progress","params":{"progress":1}}\\n\\n'
+            await asyncio.sleep(0)
+            yield b'data: {"jsonrpc":"2.0","id":1,"result":{"tools":[]}}\\n\\n'
+
+    async def handler(request: httpx.Request):
+        return httpx.Response(
+            200, headers={"content-type": "text/event-stream"}, stream=Chunks()
+        )
+
+    async with StatelessMCPHTTPConnection(cfg(), transport=httpx.MockTransport(handler)) as conn:
+        assert await conn.request("tools/list") == {"tools": []}
+
+
+@pytest.mark.asyncio
+async def test_sse_stream_rejects_oversized_event():
+    async def handler(request: httpx.Request):
+        body = json.loads(request.content)
+        payload = (
+            "data: " + json.dumps({
+                "jsonrpc": "2.0", "id": body["id"],
+                "result": {"padding": "x" * 64},
+            }) + "\\n\\n"
+        )
+        return httpx.Response(
+            200, headers={"content-type": "text/event-stream"}, text=payload
+        )
+
+    async with StatelessMCPHTTPConnection(cfg(), transport=httpx.MockTransport(handler)) as conn:
+        with pytest.raises(ValueError, match="size limit"):
+            await conn._read_sse_final_response(
+                httpx.Response(
+                    200, headers={"content-type": "text/event-stream"},
+                    text="data: " + json.dumps({
+                        "jsonrpc": "2.0", "id": 1,
+                        "result": {"padding": "x" * 64},
+                    }) + "\\n\\n",
+                ),
+                request_id=1,
+                max_event_bytes=32,
+            )
+
+
+@pytest.mark.asyncio
 async def test_tools_list_follows_cursor_and_rejects_repeated_cursor():
     calls = []
 
