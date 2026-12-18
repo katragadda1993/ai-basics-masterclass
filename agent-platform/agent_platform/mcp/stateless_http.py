@@ -22,7 +22,7 @@ def _encode_header_value(value: str) -> str:
 
     if not isinstance(value, str):
         raise ValueError("MCP header value must be a string")
-    safe_ascii = all(char == "\\t" or 0x20 <= ord(char) <= 0x7E for char in value)
+    safe_ascii = all(char == "\t" or 0x20 <= ord(char) <= 0x7E for char in value)
     sentinel = value.startswith("=?base64?") and value.endswith("?=")
     if safe_ascii and not sentinel:
         return value
