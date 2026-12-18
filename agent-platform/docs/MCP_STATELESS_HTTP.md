@@ -27,10 +27,9 @@ separate from `MCPHTTPConnection`, which remains the SDK-v1 session adapter.
 
 This is not yet a complete MCP 2026-07-28 client. It does not yet implement
 `server/discover`, protocol-version negotiation, Multi Round-Trip Requests,
-resources/prompts, subscriptions, application progress callbacks, OAuth, or
-registry lifecycle integration. Progress/log notifications are validated as
-request-scoped JSON-RPC notifications and currently discarded rather than
-surfaced to the application UI. HTTP errors are classified by status rather
+resources/prompts, subscriptions, OAuth, or registry lifecycle integration. Progress notifications are surfaced only when the caller supplies an async
+`progress_handler` to `request(...)`; the callback receives the notification's
+`params` object. The transport does not persist progress or render it in a UI. HTTP errors are classified by status rather
 than decoded into structured MCP error payloads.
 
 The SSE parser follows the event-stream rule that multiple `data:` fields in
@@ -54,3 +53,25 @@ pytest -q tests/test_mcp_stateless_http.py
 
 No test execution or live-server interoperability is claimed from the GitHub
 connector environment.
+
+
+## Progress callback example
+
+The callback is deliberately request-scoped and async so the application can
+persist a progress event or publish it to its task stream without blocking the
+SSE parser with synchronous UI work:
+
+```python
+async def on_progress(params: dict[str, object]) -> None:
+    await task_events.append({"kind": "mcp_progress", "data": params})
+
+result = await connection.request(
+    "tools/call",
+    {"name": "index", "arguments": {"path": "."}},
+    progress_handler=on_progress,
+)
+```
+
+If the callback raises `asyncio.CancelledError`, cancellation propagates and
+the active HTTP response stream is closed. Callback failures are not silently
+swallowed; callers should classify and report them as application failures.
