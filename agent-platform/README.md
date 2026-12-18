@@ -7,6 +7,7 @@ This folder contains the standalone product implementation. The current delivera
 - Typed Python package and pinned direct dependencies.
 - MCP stdio subprocess adapter using the official Python SDK.
 - MCP Streamable HTTP adapter using the maintained SDK v1 client transport (legacy session protocol).\n- Experimental isolated MCP 2026-07-28 stateless HTTP adapter using HTTPX, per-request metadata/routing headers, Base64 sentinel encoding for unsafe Mcp-Name values, schema-validated nested `x-mcp-header` extraction and forwarding, JSON or incrementally consumed request-scoped SSE responses (bounded per event), and cursor pagination.
+  - Request-scoped progress tokens are sent per call; SSE progress is accepted only when the notification echoes the active token, with malformed numeric progress rejected.
 - Exact endpoint host allowlisting; HTTPS for remote hosts; literal loopback-only cleartext HTTP for local fixtures.
 - Transport-neutral connection/lifecycle protocols; the registry accepts stdio and HTTP config types.
 - Deterministic tool catalog with operator-owned risk labels.
