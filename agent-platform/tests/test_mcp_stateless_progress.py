@@ -208,3 +208,34 @@ async def test_progress_rejects_non_finite_values():
                 "tools/call", {"name": "index", "arguments": {}},
                 progress_handler=on_progress,
             )
+
+
+@pytest.mark.asyncio
+async def test_invalid_progress_is_rejected_without_progress_subscriber():
+    async def handler(request: httpx.Request):
+        body = json.loads(request.content)
+        event = {
+            "jsonrpc": "2.0",
+            "method": "notifications/progress",
+            "params": {
+                "progressToken": body["params"]["_meta"]["progressToken"],
+                "progress": 1,
+            },
+        }
+        return httpx.Response(
+            200, headers={"content-type": "text/event-stream"},
+            text="data: " + json.dumps(event) + "\\n\\n",
+        )
+
+    config = StatelessHTTPConfig(
+        server_id="no-subscriber-progress-fixture",
+        endpoint="http://127.0.0.1:8765/mcp",
+        allowed_hosts=frozenset({"127.0.0.1"}),
+    )
+
+    async with StatelessMCPHTTPConnection(
+        config, transport=httpx.MockTransport(handler)
+    ) as connection:
+        with pytest.raises(ValueError, match="no final JSON-RPC response"):
+            await connection.request("tools/call", {"name": "index", "arguments": {}})
+
