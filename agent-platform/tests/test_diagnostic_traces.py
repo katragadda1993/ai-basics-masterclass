@@ -37,3 +37,40 @@ def test_error_summary_is_bounded_and_url_userinfo_is_redacted():
 def test_sanitizer_requires_positive_limit():
     with pytest.raises(ValueError):
         sanitize_error("error", limit=0)
+
+
+@pytest.mark.parametrize(
+    "secret",
+    [
+        "github_pat_" + "a" * 30,
+        "AKIAABCDEFGHIJKLMNOP",
+        "xoxb-" + "a" * 20,
+        "AIza" + "a" * 35,
+        "eyJabcdefgh.abcdefgh.abcdefgh",
+    ],
+)
+def test_trace_redacts_additional_credential_formats(secret):
+    trace = DiagnosticTrace(
+        "trace-secret", "task-secret", "provider_call", "failed",
+        error_summary=f"request failed: {secret}",
+    )
+    assert secret not in trace.to_record()["error_summary"]
+
+
+def test_trace_redacts_url_query_secrets_and_private_keys():
+    private_key = (
+        "-----BEGIN PRIVATE KEY-----\\n"
+        "sensitive-material\\n"
+        "-----END PRIVATE KEY-----"
+    )
+    trace = DiagnosticTrace(
+        "trace-url", "task-url", "provider_call", "failed",
+        error_summary=(
+            "https://example.test/callback?access_token=secret-value "
+            + private_key
+        ),
+    )
+    summary = trace.to_record()["error_summary"]
+    assert "secret-value" not in summary
+    assert "sensitive-material" not in summary
+    assert "[REDACTED]" in summary
