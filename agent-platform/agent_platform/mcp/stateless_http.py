@@ -106,12 +106,14 @@ class StatelessMCPHTTPConnection:
             raise ValueError("invalid MCP method")
         self._next_id += 1
         request_id = self._next_id
+        progress_token = f"{self.config.server_id}:{request_id}"
         meta = {
             "io.modelcontextprotocol/protocolVersion": PROTOCOL_VERSION,
             "io.modelcontextprotocol/clientInfo": {
                 "name": self.config.client_name, "version": self.config.client_version
             },
             "io.modelcontextprotocol/clientCapabilities": {},
+            "progressToken": progress_token,
         }
         body: dict[str, Any] = {
             "jsonrpc": "2.0", "id": request_id, "method": method,
@@ -157,7 +159,9 @@ class StatelessMCPHTTPConnection:
                         message = response.json()
                     elif content_type == "text/event-stream":
                         message = await self._read_sse_final_response(
-                            response, request_id=request_id, progress_handler=progress_handler
+                            response, request_id=request_id,
+                            progress_token=progress_token,
+                            progress_handler=progress_handler
                         )
                     else:
                         raise ValueError("unsupported MCP response content type")
@@ -178,7 +182,9 @@ class StatelessMCPHTTPConnection:
 
     @staticmethod
     async def _read_sse_final_response(
-        response: httpx.Response, *, request_id: int, max_event_bytes: int = 1_048_576, progress_handler: Callable[[dict[str, Any]], Awaitable[None]] | None = None
+        response: httpx.Response, *, request_id: int, progress_token: str,
+        max_event_bytes: int = 1_048_576,
+        progress_handler: Callable[[dict[str, Any]], Awaitable[None]] | None = None
     ) -> dict[str, Any]:
         """Consume a request-scoped SSE stream incrementally.
 
@@ -204,7 +210,16 @@ class StatelessMCPHTTPConnection:
             if "id" not in decoded:
                 if decoded.get("method") == "notifications/progress" and progress_handler is not None:
                     params = decoded.get("params")
-                    if isinstance(params, dict):
+                    if isinstance(params, dict) and params.get("progressToken") == progress_token:
+                        progress = params.get("progress")
+                        total = params.get("total")
+                        if isinstance(progress, bool) or not isinstance(progress, (int, float)):
+                            raise ValueError("MCP progress value must be numeric")
+                        if total is not None and (
+                            isinstance(total, bool) or not isinstance(total, (int, float))
+                            or total <= 0 or progress > total
+                        ):
+                            raise ValueError("MCP progress total is invalid")
                         await progress_handler(dict(params))
                 return None
             if decoded.get("id") != request_id:
