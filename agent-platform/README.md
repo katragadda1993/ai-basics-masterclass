@@ -96,3 +96,10 @@ authorization. Never expose approval ticket IDs to the model.
 The gate is a reusable primitive, not yet a browser/API endpoint. The product
 still needs authenticated operator identity, CSRF protection, durable grant
 management and an approval inbox before exposing consequential calls to a UI.
+
+
+## Model/provider diagnostic traces (new)
+
+A typed metadata-only trace contract is available in `agent_platform.diagnostics`. It records provider/model aliases, API protocol, stage/outcome, failure category, latency, token counts, cache hits, tool-call count, human interventions, and prompt/config versions. Error summaries are bounded and common bearer/API-token patterns plus URL user-info are redacted. See `docs/DIAGNOSTIC_TRACES.md`.
+
+Tests added: `tests/test_diagnostic_traces.py` covers failure-category serialization, credential redaction, bounded summaries, URL user-info redaction, negative/boolean metric rejection, and invalid sanitizer limits. These tests have been committed but have **not** been executed in this environment. The sanitizer is defense-in-depth; callers must never pass prompts, file contents, tool arguments/results, or raw provider payloads into trace fields.
