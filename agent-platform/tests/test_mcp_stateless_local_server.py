@@ -48,7 +48,7 @@ async def _serve_one(reader: asyncio.StreamReader, writer: asyncio.StreamWriter,
 async def test_registry_schema_to_real_loopback_http_header_and_approval(tmp_path):
     seen: list[dict[str, Any]] = []
     server = await asyncio.start_server(
-        lambda reader, writer: _serve_one(reader, writer, seen),
+        lambda reader, writer: asyncio.create_task(_serve_one(reader, writer, seen)),
         host="127.0.0.1",
         port=0,
     )
