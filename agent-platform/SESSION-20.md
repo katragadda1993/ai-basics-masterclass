@@ -57,3 +57,14 @@ mypy agent_platform/mcp/header_params.py agent_platform/mcp/stateless_http.py
 
 ## Next milestone
 Wire stateless HTTP into the registry through the existing invocation/approval boundary, ensuring the exact discovered schema and catalog fingerprint are used for header extraction. Add tests proving unauthorized calls never resolve a connection and that a schema change invalidates approval before any external call.
+
+
+## Post-implementation hardening
+- Added a guard for JSON Schema union-valued type declarations. A malformed x-mcp-header type array now raises the intended ValueError rather than an unhandled TypeError.
+- Added a regression test for union-valued type annotations.
+- Updated the transport compatibility note to accurately describe custom header extraction and the remaining registry-wiring limitation.
+- Additional commits:
+  - `db1028f66ef369575c59830c51f359c9dd19fa02` — transport documentation.
+  - `6df4be1d9e4cf095de72787e9582bb5ba9b47db7` — robust schema type guard.
+  - `71631c32793c4b527749b5c0787786a06f6e55cd` — union-type regression test.
+- Final GitHub read-back completed for all seven changed source, test, README, transport-note and session files. Runtime tests remain unexecuted.
