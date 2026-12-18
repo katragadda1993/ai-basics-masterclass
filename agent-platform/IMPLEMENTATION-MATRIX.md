@@ -18,7 +18,7 @@ Status meanings: **implemented** means source exists; **tested** means tests hav
 | Transport-neutral MCP connection contracts | implemented | Structural interfaces for connection, manager and factory |
 | MCP resource/prompt listing, pagination, progress and reconnect supervisor | planned | Not implemented |
 | MCP OAuth flow | planned | Secret-backed static headers can be injected; OAuth lifecycle not implemented |
-| MCP 2026-07-28 stateless HTTP protocol | planned | SDK v1 uses legacy initialize/session protocol; no v2 claim |
+| MCP 2026-07-28 stateless HTTP protocol | experimental | Separate HTTPX adapter implements per-request POST metadata/routing headers, JSON/SSE final response parsing, tools/list cursor pagination and tools/call. Not wired into registry; MRTR, subscriptions, x-mcp-header, OAuth, live SSE progress and full cancellation/negotiation remain absent; tests authored, not executed |
 | Authenticated approval inbox / CSRF | planned | No browser-facing consequential invocation |
 | Provider capability profile | implemented | Tri-state evidence and deterministic fingerprints; immutable mapping enforced; active network probes not implemented |
 | Chat Completions tool-call normalization | implemented | Strict single-choice assistant normalization |
