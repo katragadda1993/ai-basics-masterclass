@@ -97,3 +97,41 @@ async def test_progress_callback_cancellation_aborts_request():
                 {"name": "index", "arguments": {}},
                 progress_handler=stop,
             )
+
+
+@pytest.mark.asyncio
+async def test_matching_progress_notification_rejects_boolean_progress_value():
+    async def handler(request: httpx.Request):
+        progress = {
+            "jsonrpc": "2.0",
+            "method": "notifications/progress",
+            "params": {
+                "progressToken": "invalid-progress-fixture:1",
+                "progress": True,
+                "total": 5,
+            },
+        }
+        return httpx.Response(
+            200,
+            headers={"content-type": "text/event-stream"},
+            text="data: " + json.dumps(progress) + "\\n\\n",
+        )
+
+    config = StatelessHTTPConfig(
+        server_id="invalid-progress-fixture",
+        endpoint="http://127.0.0.1:8765/mcp",
+        allowed_hosts=frozenset({"127.0.0.1"}),
+    )
+
+    async def on_progress(_params):
+        raise AssertionError("invalid progress must not reach the callback")
+
+    async with StatelessMCPHTTPConnection(
+        config, transport=httpx.MockTransport(handler)
+    ) as connection:
+        with pytest.raises(ValueError, match="progress value must be numeric"):
+            await connection.request(
+                "tools/call",
+                {"name": "index", "arguments": {}},
+                progress_handler=on_progress,
+            )
