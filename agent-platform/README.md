@@ -6,7 +6,7 @@ This folder contains the standalone product implementation. The current delivera
 
 - Typed Python package and pinned direct dependencies.
 - MCP stdio subprocess adapter using the official Python SDK.
-- MCP Streamable HTTP adapter using the maintained SDK v1 client transport.
+- MCP Streamable HTTP adapter using the maintained SDK v1 client transport (legacy session protocol).\n- Experimental isolated MCP 2026-07-28 stateless HTTP adapter using HTTPX, per-request metadata/routing headers, JSON or request-scoped SSE responses, and cursor pagination.
 - Exact endpoint host allowlisting; HTTPS for remote hosts; literal loopback-only cleartext HTTP for local fixtures.
 - Transport-neutral connection/lifecycle protocols; the registry accepts stdio and HTTP config types.
 - Deterministic tool catalog with operator-owned risk labels.
@@ -50,10 +50,10 @@ Do not mark a tool read-only unless its behavior has been independently reviewed
 ## Known limitations
 
 - No web UI, task engine, model gateway, Docker deployment, VS Code extension or native execution sandbox yet.
-- HTTP adapter is explicitly pinned to the SDK v1 stateful initialize/session protocol version `2025-11-25`. Its configuration rejects `2026-07-28` rather than silently claiming compatibility. The current public `2026-07-28` revision is not implemented: it removes protocol-level sessions and initialize, requires per-request protocol metadata and routing headers, and changes cancellation and SSE behavior. See [official Streamable HTTP specification](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/docs/specification/2026-07-28/basic/transports/streamable-http.mdx).
+- The separate `stateless_http.py` adapter is an experimental partial implementation of MCP `2026-07-28`; it is not wired into the registry and does not yet implement negotiation, MRTR, subscriptions, resources/prompts, live progress, `x-mcp-header`, OAuth or full cancellation semantics. See [transport notes](docs/MCP_STATELESS_HTTP.md) and the [official specification](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/docs/specification/2026-07-28/basic/transports/streamable-http.mdx).
 - OAuth authorization lifecycle, resource/prompt APIs, pagination, progress subscriptions and reconnect supervisor are not implemented.
 - No secure OS keychain integration or authenticated approval operator UI.
-- Direct dependency versions are pinned, but a generated transitive lockfile has not yet been produced.
+- Direct dependency versions (including HTTPX for the stateless adapter) are pinned, but a generated transitive lockfile has not yet been produced.
 - Tests for the HTTP adapter are authored but not executed; no live local HTTP MCP server smoke test has run.
 - The connector environment can write and read GitHub files but cannot run this repository's Python test suite. Run the commands above in a local checkout before relying on the package.
 
