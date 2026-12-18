@@ -141,20 +141,30 @@ class StatelessMCPHTTPConnection:
             headers[key] = value
         try:
             async with asyncio.timeout(self.config.timeout_seconds):
-                response = await self._client.post(self.endpoint, json=body, headers=headers)
+                async with self._client.stream(
+                    "POST", self.endpoint, json=body, headers=headers
+                ) as response:
+                    if response.status_code >= 400:
+                        raise RuntimeError(
+                            f"MCP HTTP request failed with status {response.status_code}"
+                        )
+                    content_type = (
+                        response.headers.get("content-type", "")
+                        .split(";", 1)[0].strip().lower()
+                    )
+                    if content_type == "application/json":
+                        await response.aread()
+                        message = response.json()
+                    elif content_type == "text/event-stream":
+                        message = await self._read_sse_final_response(
+                            response, request_id=request_id
+                        )
+                    else:
+                        raise ValueError("unsupported MCP response content type")
         except TimeoutError as exc:
             raise TimeoutError(
                 f"MCP request timed out after {self.config.timeout_seconds:g} seconds"
             ) from exc
-        if response.status_code >= 400:
-            raise RuntimeError(f"MCP HTTP request failed with status {response.status_code}")
-        content_type = response.headers.get("content-type", "").split(";", 1)[0].strip().lower()
-        if content_type == "application/json":
-            message = response.json()
-        elif content_type == "text/event-stream":
-            message = self._final_sse_message(response.text)
-        else:
-            raise ValueError("unsupported MCP response content type")
         if not isinstance(message, dict) or message.get("jsonrpc") != "2.0":
             raise ValueError("malformed MCP JSON-RPC response")
         if message.get("id") != request_id:
@@ -165,6 +175,58 @@ class StatelessMCPHTTPConnection:
         if not isinstance(result, dict):
             raise ValueError("MCP response result must be an object")
         return result
+
+    @staticmethod
+    async def _read_sse_final_response(
+        response: httpx.Response, *, request_id: int, max_event_bytes: int = 1_048_576
+    ) -> dict[str, Any]:
+        """Consume a request-scoped SSE stream incrementally.
+
+        Progress/log notifications are discarded here rather than buffered.
+        The caller's asyncio deadline covers the complete stream lifetime.
+        """
+        data: list[str] = []
+        event_bytes = 0
+
+        async def finish_event() -> dict[str, Any] | None:
+            nonlocal data, event_bytes
+            if not data:
+                event_bytes = 0
+                return None
+            raw = "\\n".join(data)
+            data = []
+            event_bytes = 0
+            decoded = json.loads(raw)
+            if not isinstance(decoded, dict) or decoded.get("jsonrpc") != "2.0":
+                raise ValueError("malformed MCP SSE JSON-RPC message")
+            # Notifications are request-scoped progress/log messages. They
+            # have no id and must not be mistaken for the final response.
+            if "id" not in decoded:
+                return None
+            if decoded.get("id") != request_id:
+                raise ValueError("MCP SSE response ID does not match request")
+            return decoded
+
+        async for line in response.aiter_lines():
+            if line == "":
+                message = await finish_event()
+                if message is not None:
+                    return message
+                continue
+            if line.startswith(":") or line.startswith(("event:", "id:", "retry:")):
+                continue
+            if line.startswith("data:"):
+                value = line[5:]
+                if value.startswith(" "):
+                    value = value[1:]
+                event_bytes += len(value.encode("utf-8"))
+                if event_bytes > max_event_bytes:
+                    raise ValueError("MCP SSE event exceeded the size limit")
+                data.append(value)
+        message = await finish_event()
+        if message is None:
+            raise ValueError("MCP SSE response contained no final JSON-RPC response")
+        return message
 
     @staticmethod
     def _final_sse_message(payload: str) -> dict[str, Any]:
