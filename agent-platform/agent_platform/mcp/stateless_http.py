@@ -13,6 +13,8 @@ from urllib.parse import urlsplit
 
 import httpx
 
+from agent_platform.mcp.header_params import extract_parameter_headers
+
 PROTOCOL_VERSION = "2026-07-28"
 
 
@@ -94,7 +96,7 @@ class StatelessMCPHTTPConnection:
         if client is not None:
             await client.aclose()
 
-    async def request(self, method: str, params: dict[str, Any] | None = None, *, name: str | None = None) -> dict[str, Any]:
+    async def request(self, method: str, params: dict[str, Any] | None = None, *, name: str | None = None, extra_headers: Mapping[str, str] | None = None) -> dict[str, Any]:
         if self._client is None:
             raise RuntimeError("MCP stateless HTTP connection is not open")
         if not method or len(method) > 128:
@@ -130,6 +132,10 @@ class StatelessMCPHTTPConnection:
             if not isinstance(header_name, str) or not header_name:
                 raise ValueError("Mcp-Name must be a non-empty string")
             headers["Mcp-Name"] = _encode_header_value(header_name)
+        for key, value in (extra_headers or {}).items():
+            if not key.lower().startswith("mcp-param-") or any(c in key for c in "\\r\\n"):
+                raise ValueError("invalid MCP parameter header name")
+            headers[key] = value
         response = await self._client.post(self.endpoint, json=body, headers=headers)
         if response.status_code >= 400:
             raise RuntimeError(f"MCP HTTP request failed with status {response.status_code}")
@@ -193,7 +199,16 @@ class StatelessMCPHTTPConnection:
                 raise ValueError("MCP pagination exceeded the 1000-page safety limit")
             cursor = next_cursor
 
-    async def call_tool(self, name: str, arguments: dict[str, Any]) -> dict[str, Any]:
+    async def call_tool(
+        self, name: str, arguments: dict[str, Any],
+        *, input_schema: Mapping[str, Any] | None = None,
+    ) -> dict[str, Any]:
         if not isinstance(arguments, dict):
             raise ValueError("MCP tool arguments must be an object")
-        return await self.request("tools/call", {"name": name, "arguments": arguments}, name=name)
+        parameter_headers = (
+            extract_parameter_headers(input_schema, arguments) if input_schema is not None else {}
+        )
+        return await self.request(
+            "tools/call", {"name": name, "arguments": arguments},
+            name=name, extra_headers=parameter_headers,
+        )
