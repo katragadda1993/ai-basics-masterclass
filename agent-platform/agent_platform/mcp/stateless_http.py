@@ -9,7 +9,7 @@ from __future__ import annotations
 import asyncio
 import json
 from dataclasses import dataclass, field
-from typing import Any, Mapping
+from typing import Any, Awaitable, Callable, Mapping
 from urllib.parse import urlsplit
 
 import httpx
@@ -99,7 +99,7 @@ class StatelessMCPHTTPConnection:
         if client is not None:
             await client.aclose()
 
-    async def request(self, method: str, params: dict[str, Any] | None = None, *, name: str | None = None, extra_headers: Mapping[str, str] | None = None) -> dict[str, Any]:
+    async def request(self, method: str, params: dict[str, Any] | None = None, *, name: str | None = None, extra_headers: Mapping[str, str] | None = None, progress_handler: Callable[[dict[str, Any]], Awaitable[None]] | None = None) -> dict[str, Any]:
         if self._client is None:
             raise RuntimeError("MCP stateless HTTP connection is not open")
         if not method or len(method) > 128:
@@ -157,7 +157,7 @@ class StatelessMCPHTTPConnection:
                         message = response.json()
                     elif content_type == "text/event-stream":
                         message = await self._read_sse_final_response(
-                            response, request_id=request_id
+                            response, request_id=request_id, progress_handler=progress_handler
                         )
                     else:
                         raise ValueError("unsupported MCP response content type")
@@ -178,7 +178,7 @@ class StatelessMCPHTTPConnection:
 
     @staticmethod
     async def _read_sse_final_response(
-        response: httpx.Response, *, request_id: int, max_event_bytes: int = 1_048_576
+        response: httpx.Response, *, request_id: int, max_event_bytes: int = 1_048_576, progress_handler: Callable[[dict[str, Any]], Awaitable[None]] | None = None
     ) -> dict[str, Any]:
         """Consume a request-scoped SSE stream incrementally.
 
@@ -199,9 +199,13 @@ class StatelessMCPHTTPConnection:
             decoded = json.loads(raw)
             if not isinstance(decoded, dict) or decoded.get("jsonrpc") != "2.0":
                 raise ValueError("malformed MCP SSE JSON-RPC message")
-            # Notifications are request-scoped progress/log messages. They
-            # have no id and must not be mistaken for the final response.
+            # Request-scoped progress is delivered immediately; never buffer it
+            # with the final response or expose arbitrary server notifications.
             if "id" not in decoded:
+                if decoded.get("method") == "notifications/progress" and progress_handler is not None:
+                    params = decoded.get("params")
+                    if isinstance(params, dict):
+                        await progress_handler(dict(params))
                 return None
             if decoded.get("id") != request_id:
                 raise ValueError("MCP SSE response ID does not match request")
