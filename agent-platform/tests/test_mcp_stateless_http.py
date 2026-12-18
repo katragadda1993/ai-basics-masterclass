@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import json
 
 import httpx
@@ -141,3 +142,40 @@ def test_header_encoder_preserves_safe_interior_ascii_whitespace():
     assert _encode_header_value("left\tright") == "left\tright"
     assert _encode_header_value(" left") != " left"
     assert _encode_header_value("right ") != "right "
+
+
+@pytest.mark.asyncio
+async def test_stateless_request_enforces_hard_timeout():
+    async def handler(request: httpx.Request):
+        await asyncio.sleep(0.05)
+        body = json.loads(request.content)
+        return httpx.Response(200, json={
+            "jsonrpc": "2.0", "id": body["id"], "result": {"tools": []},
+        })
+
+    config = cfg(timeout_seconds=0.01)
+    async with StatelessMCPHTTPConnection(config, transport=httpx.MockTransport(handler)) as conn:
+        with pytest.raises(TimeoutError, match="timed out"):
+            await conn.request("tools/list")
+
+
+@pytest.mark.asyncio
+async def test_stateless_request_propagates_cancellation_to_transport():
+    started = asyncio.Event()
+    cancelled = asyncio.Event()
+
+    async def handler(request: httpx.Request):
+        started.set()
+        try:
+            await asyncio.Event().wait()
+        except asyncio.CancelledError:
+            cancelled.set()
+            raise
+
+    async with StatelessMCPHTTPConnection(cfg(timeout_seconds=5), transport=httpx.MockTransport(handler)) as conn:
+        task = asyncio.create_task(conn.request("tools/list"))
+        await asyncio.wait_for(started.wait(), timeout=1)
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+        assert cancelled.is_set()
