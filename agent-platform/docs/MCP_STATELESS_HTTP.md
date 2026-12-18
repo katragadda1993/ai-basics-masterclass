@@ -91,7 +91,7 @@ Call `await connection.discover()` before selecting a protocol version when the
 server supports the 2026-07-28 stateless transport. The method validates that
 the response advertises a non-empty, duplicate-free
 `supportedVersions` list, object-valued `capabilities` and
-`_meta.io.modelcontextprotocol/serverInfo`, a non-negative integer `ttlMs`, and a `cacheScope` of
+optional `_meta.io.modelcontextprotocol/serverInfo` when present, a non-negative integer `ttlMs`, and a `cacheScope` of
 `public` or `private`. It returns the validated discovery document; it does
 not silently downgrade, persist cache entries, or claim that the registry has
 negotiated and activated a protocol. Callers must compare the advertised
