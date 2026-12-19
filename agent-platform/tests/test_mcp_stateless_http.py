@@ -51,6 +51,33 @@ async def test_stateless_json_envelope_and_tool_call_headers():
 
 
 @pytest.mark.asyncio
+async def test_json_response_body_is_bounded_even_without_content_length():
+    async def handler(request: httpx.Request):
+        body = json.loads(request.content)
+        payload = json.dumps({
+            "jsonrpc": "2.0", "id": body["id"],
+            "result": {"padding": "x" * 128},
+        }).encode()
+        return httpx.Response(
+            200, headers={"content-type": "application/json"},
+            stream=httpx.ByteStream(payload),
+        )
+
+    config = cfg(max_response_bytes=64)
+    async with StatelessMCPHTTPConnection(
+        config, transport=httpx.MockTransport(handler)
+    ) as conn:
+        with pytest.raises(ValueError, match="JSON response exceeded"):
+            await conn.request("tools/list")
+
+
+def test_json_response_limit_rejects_invalid_configuration():
+    for value in (0, -1, True, 16_777_217, 1.5):
+        with pytest.raises(ValueError, match="max_response_bytes"):
+            validate_endpoint(cfg(max_response_bytes=value))
+
+
+@pytest.mark.asyncio
 async def test_accepts_request_scoped_sse_final_response():
     async def handler(request: httpx.Request):
         body = json.loads(request.content)
