@@ -46,6 +46,7 @@ class StatelessHTTPConfig:
     allowed_hosts: frozenset[str]
     headers: Mapping[str, str] = field(default_factory=dict, repr=False)
     timeout_seconds: float = 15.0
+    max_response_bytes: int = 1_048_576
     client_name: str = "local-agent-platform"
     client_version: str = "0.1.0"
 
@@ -55,6 +56,12 @@ def validate_endpoint(config: StatelessHTTPConfig) -> str:
         raise ValueError("invalid server ID")
     if not 0 < config.timeout_seconds <= 300:
         raise ValueError("timeout must be in (0, 300]")
+    if (
+        isinstance(config.max_response_bytes, bool)
+        or not isinstance(config.max_response_bytes, int)
+        or not 1 <= config.max_response_bytes <= 16_777_216
+    ):
+        raise ValueError("max_response_bytes must be an integer in [1, 16777216]")
     parsed = urlsplit(config.endpoint)
     if parsed.scheme not in {"https", "http"} or not parsed.hostname:
         raise ValueError("endpoint must be an absolute HTTP(S) URL")
@@ -170,8 +177,27 @@ class StatelessMCPHTTPConnection:
                         .split(";", 1)[0].strip().lower()
                     )
                     if content_type == "application/json":
-                        await response.aread()
-                        message = response.json()
+                        declared_length = response.headers.get("content-length")
+                        if declared_length is not None:
+                            try:
+                                if int(declared_length) > self.config.max_response_bytes:
+                                    raise ValueError("MCP JSON response exceeded the size limit")
+                            except ValueError as exc:
+                                if "size limit" in str(exc):
+                                    raise
+                                # Invalid Content-Length is not trusted; enforce the
+                                # limit while consuming the response stream instead.
+                        chunks: list[bytes] = []
+                        received = 0
+                        async for chunk in response.aiter_bytes():
+                            received += len(chunk)
+                            if received > self.config.max_response_bytes:
+                                raise ValueError("MCP JSON response exceeded the size limit")
+                            chunks.append(chunk)
+                        try:
+                            message = json.loads(b"".join(chunks))
+                        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+                            raise ValueError("malformed MCP JSON response body") from exc
                     elif content_type == "text/event-stream":
                         message = await self._read_sse_final_response(
                             response, request_id=request_id,
