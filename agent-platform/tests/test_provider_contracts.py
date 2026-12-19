@@ -62,3 +62,74 @@ def test_rejects_missing_foreign_or_duplicate_tool_results(results):
     turn = normalize_chat_completion(response([call(), call("call-2", "read", "{}")]))
     with pytest.raises(ProviderProtocolError):
         associate_tool_results(turn.tool_calls, results)
+
+from agent_platform.provider_contracts import assemble_chat_completion_stream
+
+
+def stream_chunk(delta, finish=None):
+    return {"choices": [{"index": 0, "delta": delta, "finish_reason": finish}]}
+
+
+def test_stream_assembles_fragmented_multiple_tool_calls_and_content():
+    turn = assemble_chat_completion_stream([
+        stream_chunk({"role": "assistant", "content": "Working ", "tool_calls": [
+            {"index": 1, "id": "call-b", "type": "function",
+             "function": {"name": "read", "arguments": "{\"path\":"}},
+            {"index": 0, "id": "call-a", "type": "function",
+             "function": {"name": "lookup", "arguments": "{\"q\":"}},
+        ]}),
+        stream_chunk({"content": "now", "tool_calls": [
+            {"index": 0, "function": {"name": "", "arguments": "\"abc\"}"},
+            {"index": 1, "function": {"name": "", "arguments": "\"file.txt\"}"},
+        ]}),
+        stream_chunk({}, finish="tool_calls"),
+    ])
+    assert turn.content == "Working now"
+    assert [(call.call_id, call.name) for call in turn.tool_calls] == [
+        ("call-a", "lookup"), ("call-b", "read")
+    ]
+    assert turn.tool_calls[0].arguments == {"q": "abc"}
+    assert turn.tool_calls[1].arguments == {"path": "file.txt"}
+
+
+@pytest.mark.parametrize("chunks", [
+    [],
+    [stream_chunk({"role": "assistant"})],
+    [stream_chunk({}, finish="stop"), stream_chunk({"content": "late"})],
+    [{"choices": [{"index": 1, "delta": {}, "finish_reason": "stop"}]}],
+])
+def test_stream_rejects_incomplete_or_invalid_sequences(chunks):
+    with pytest.raises(ProviderProtocolError):
+        assemble_chat_completion_stream(chunks)
+
+
+def test_stream_rejects_changed_call_id_and_truncated_arguments():
+    with pytest.raises(ProviderProtocolError, match="ID changed"):
+        assemble_chat_completion_stream([
+            stream_chunk({"tool_calls": [{"index": 0, "id": "call-a",
+                "type": "function", "function": {"name": "lookup", "arguments": "{\"q\":"}}]}),
+            stream_chunk({"tool_calls": [{"index": 0, "id": "call-b",
+                "function": {"arguments": "\"x\"}"}}]}, finish="tool_calls"),
+        ])
+    with pytest.raises(ProviderProtocolError, match="malformed or truncated"):
+        assemble_chat_completion_stream([
+            stream_chunk({"tool_calls": [{"index": 0, "id": "call-a",
+                "type": "function", "function": {"name": "lookup", "arguments": "{"}}]}),
+            stream_chunk({}, finish="tool_calls"),
+        ])
+
+
+def test_stream_enforces_chunk_content_and_argument_budgets():
+    with pytest.raises(ProviderProtocolError, match="chunk limit"):
+        assemble_chat_completion_stream([stream_chunk({}, finish="stop")], max_chunks=0)
+    with pytest.raises(ProviderProtocolError, match="content limit"):
+        assemble_chat_completion_stream([
+            stream_chunk({"content": "long"}, finish="stop")
+        ], max_content_chars=2)
+    with pytest.raises(ProviderProtocolError, match="argument limit"):
+        assemble_chat_completion_stream([
+            stream_chunk({"tool_calls": [{"index": 0, "id": "call-a",
+                "type": "function", "function": {"name": "lookup", "arguments": "{}"}}]},
+                finish="tool_calls")
+        ], max_argument_chars=1)
+
