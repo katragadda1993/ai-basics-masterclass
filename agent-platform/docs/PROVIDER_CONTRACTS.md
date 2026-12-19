@@ -17,7 +17,7 @@ python -m pytest tests/test_provider_contracts.py -q
 
 ## Bounded streaming tool-call assembly (experimental)
 
-`assemble_chat_completion_stream(...)` consumes already-decoded Chat Completions stream chunks and assembles fragmented content and multiple tool calls by their stable numeric indices. It enforces chunk-count, content-size and per-call argument-size budgets, rejects changed/duplicate IDs and malformed or truncated JSON, and requires a terminal finish reason. The assembled result is passed through the same strict non-streaming normalizer before it can reach any dispatcher.
+`assemble_chat_completion_stream(...)` consumes already-decoded Chat Completions stream chunks and assembles fragmented content and multiple tool calls by their stable numeric indices. It enforces chunk-count, content-size, per-call argument-size and total tool-call-count budgets, rejects changed/duplicate IDs and malformed or truncated JSON, and requires a terminal finish reason. The assembled result is passed through the same strict non-streaming normalizer before it can reach any dispatcher.
 
 This is not an SSE parser and does not establish provider capability by itself. The HTTP/SSE adapter must decode framing, impose its own byte/time budgets and then pass bounded JSON chunks to this function. Tool execution remains behind the independent schema, grant and approval gate.
 
