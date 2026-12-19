@@ -214,6 +214,7 @@ class StatelessMCPHTTPConnection:
                         message = await self._read_sse_final_response(
                             response, request_id=request_id,
                             progress_token=progress_token,
+                            max_stream_bytes=self.config.max_response_bytes,
                             progress_handler=progress_handler
                         )
                     else:
@@ -237,6 +238,7 @@ class StatelessMCPHTTPConnection:
     async def _read_sse_final_response(
         response: httpx.Response, *, request_id: int, progress_token: str,
         max_event_bytes: int = 1_048_576,
+        max_stream_bytes: int = 1_048_576,
         progress_handler: Callable[[dict[str, Any]], Awaitable[None]] | None = None
     ) -> dict[str, Any]:
         """Consume a request-scoped SSE stream incrementally.
@@ -296,7 +298,14 @@ class StatelessMCPHTTPConnection:
                 raise ValueError("MCP SSE response ID does not match request")
             return decoded
 
+        stream_bytes = 0
         async for line in response.aiter_lines():
+            # Bound the entire stream, not only individual data events. Without
+            # this, an endpoint can keep a request alive with unlimited comments,
+            # empty events or unrelated notifications until the request deadline.
+            stream_bytes += len(line.encode("utf-8")) + 1
+            if stream_bytes > max_stream_bytes:
+                raise ValueError("MCP SSE stream exceeded the size limit")
             if line == "":
                 message = await finish_event()
                 if message is not None:
