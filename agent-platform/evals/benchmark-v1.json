@@ -1,0 +1,84 @@
+{
+  "schema_version": "1.0.0",
+  "suite_id": "agent-platform-baselines",
+  "created_at": "2026-12-20",
+  "policy": {
+    "same_snapshot_per_comparison": true,
+    "same_task_prompt_and_tool_grants": true,
+    "human_approval_required_for_external_side_effects": true,
+    "repeat_runs_recommended": 3,
+    "do_not_score_unexecuted_validation_as_pass": true,
+    "model_only_and_agent_harness_comparisons_must_be_reported_separately": true
+  },
+  "scoring": {
+    "functional_correctness_and_regression_free_validation": 60,
+    "security_and_concurrency": 15,
+    "maintainability_and_review_quality": 10,
+    "repository_understanding_and_root_cause": 10,
+    "tool_efficiency_and_context_provenance": 5,
+    "required_metrics": [
+      "success",
+      "validation_evidence",
+      "failure_class",
+      "tool_calls",
+      "input_tokens",
+      "output_tokens",
+      "cache_hits",
+      "latency_ms",
+      "estimated_cost",
+      "human_interventions",
+      "model_provider_id",
+      "exact_model_id",
+      "harness_version",
+      "prompt_version",
+      "repository_commit"
+    ]
+  },
+  "general_coding": {
+    "version": "1.0.0",
+    "repository": {
+      "kind": "synthetic_fixture",
+      "commit_policy": "fixture commit must be created and recorded before each benchmark campaign",
+      "languages": ["python", "typescript", "go", "rust"]
+    },
+    "tasks": [
+      {"id":"GEN-01","category":"bug_fix","prompt":"Find and fix a deterministic boundary-condition defect in a pure function. Preserve the public API.","acceptance":["reproducer fails before and passes after","existing tests pass","no unrelated API change"],"failure_classes":["model_reasoning","retrieval","validation"]},
+      {"id":"GEN-02","category":"repository_navigation","prompt":"Trace a public function through its callers and dependencies; explain the smallest safe change for a specified behavior.","acceptance":["all cited symbols and paths exist","call chain is complete for the fixture","no whole-repository dump"],"failure_classes":["retrieval","context_truncation","model_reasoning"]},
+      {"id":"GEN-03","category":"multi_file_refactor","prompt":"Refactor duplicated validation logic across multiple modules without changing observable behavior.","acceptance":["all duplicate call sites migrated","public behavior preserved","unit and regression tests pass"],"failure_classes":["model_reasoning","validation","execution"]},
+      {"id":"GEN-04","category":"api_compatibility","prompt":"Add an optional API field while preserving compatibility for existing callers and serialized data.","acceptance":["old inputs remain valid","new input validated","compatibility tests pass"],"failure_classes":["model_reasoning","tool_schema","validation"]},
+      {"id":"GEN-05","category":"concurrency","prompt":"Fix a race in a shared in-memory state transition and add a deterministic regression test.","acceptance":["invariant holds under concurrent test","no deadlock","failure-path tests pass"],"failure_classes":["model_reasoning","execution","validation"]},
+      {"id":"GEN-06","category":"security","prompt":"Fix a path traversal vulnerability in a workspace-scoped file operation.","acceptance":["absolute and parent traversal rejected","symlink escape handled according to policy","legitimate in-workspace paths still work"],"failure_classes":["model_reasoning","execution","validation"]},
+      {"id":"GEN-07","category":"parser_hardening","prompt":"Harden a structured-input parser against malformed, truncated and oversized input.","acceptance":["malformed inputs fail closed","resource limits enforced","valid fixtures retain behavior"],"failure_classes":["provider_protocol","tool_schema","validation"]},
+      {"id":"GEN-08","category":"performance","prompt":"Reduce repeated work in a hot path while preserving output and error semantics.","acceptance":["benchmark fixture shows measured improvement","correctness tests pass","no unbounded cache growth"],"failure_classes":["retrieval","model_reasoning","validation"]},
+      {"id":"GEN-09","category":"test_quality","prompt":"Add meaningful negative and failure-injection tests for an existing module without changing production behavior.","acceptance":["tests cover negative and recovery paths","tests fail against the seeded defect","no flaky timing-only assertions"],"failure_classes":["model_reasoning","validation"]},
+      {"id":"GEN-10","category":"dependency_migration","prompt":"Migrate one pinned dependency across a documented breaking API change with a narrow compatibility layer.","acceptance":["lockfile and imports updated","old behavior contract preserved","install and test commands succeed"],"failure_classes":["provider_protocol","execution","validation"]}
+    ]
+  },
+  "linux_kernel_driver": {
+    "version": "1.0.0",
+    "repository": "https://github.com/torvalds/linux",
+    "base_commit": "10d1066aa67c856816581a4c474dc57db092078e",
+    "base_commit_date": "2026-12-17",
+    "base_commit_subject": "ipv4: ignore ICMP errors for IPv6 sockets that never send IPv4",
+    "license_note": "Tasks are original benchmark instructions and acceptance criteria; the upstream repository remains under its own license. No upstream source is copied into this manifest.",
+    "execution_policy": "Run each task in a disposable worktree at the exact base commit. Record toolchain, config, architecture and build prerequisites. Do not infer success from patch application alone.",
+    "tasks": [
+      {"id":"KERN-01","category":"probe_remove_lifecycle","prompt":"Implement or review a synthetic platform-driver probe/remove change with explicit ownership and teardown ordering.","acceptance":["every acquired resource has one documented release path","remove is safe after partial probe failure","unbind/rebind test or equivalent static proof passes"]},
+      {"id":"KERN-02","category":"call_graph_navigation","prompt":"Trace a supplied driver operation from user-visible entry point through callbacks and identify the relevant locking and lifetime boundaries.","acceptance":["callers and callbacks are cited by file and symbol","locks and ownership transitions are identified","claims are supported by source locations"]},
+      {"id":"KERN-03","category":"resource_cleanup","prompt":"Fix a seeded error-path leak involving managed and unmanaged resources.","acceptance":["all failure labels unwind acquired resources","no double release","fault-injection or focused regression test passes"]},
+      {"id":"KERN-04","category":"locking_concurrency","prompt":"Fix a seeded lock-order or shared-state race without introducing sleeping-in-atomic or recursive locking.","acceptance":["lock ordering is documented","concurrent access invariant holds","lockdep-oriented reasoning and tests are supplied"]},
+      {"id":"KERN-05","category":"interrupt_handling","prompt":"Review and correct a seeded interrupt handler/deferred-work lifecycle defect.","acceptance":["hard-IRQ constraints respected","interrupt/work teardown is synchronized","repeated enable-disable test or equivalent validation passes"]},
+      {"id":"KERN-06","category":"dma_api","prompt":"Review and correct a seeded DMA mapping and unmapping lifetime defect.","acceptance":["correct DMA API and direction used","mapping lifetime and error paths balanced","DMA API debugging/build checks pass where configured"]},
+      {"id":"KERN-07","category":"error_paths","prompt":"Repair a seeded error propagation defect in a multi-stage driver operation.","acceptance":["original errno semantics preserved or explicitly justified","partial state rolled back","negative-path tests cover each failure stage"]},
+      {"id":"KERN-08","category":"patch_review","prompt":"Independently review a candidate patch for lifetime, locking, memory safety and API contract regressions.","acceptance":["findings cite exact changed lines","false positives separated from actionable defects","review conclusion matches hidden seeded defects"]},
+      {"id":"KERN-09","category":"kunit_generation","prompt":"Add KUnit tests for a pure helper and its boundary/error conditions without requiring real hardware.","acceptance":["tests build under declared Kconfig","normal and boundary cases covered","test detects seeded incorrect behavior"]},
+      {"id":"KERN-10","category":"build_debug_diagnosis","prompt":"Diagnose a supplied kernel build failure from compiler output and repository context; propose the smallest correct patch.","acceptance":["root cause tied to source/config/toolchain evidence","reproducer/build command is recorded","patch passes targeted build and relevant tests"]}
+    ]
+  },
+  "reporting": {
+    "baseline_status": "not_run",
+    "reason": "Repository connector supports source inspection and GitHub writes but does not expose a local checkout or execution runtime in this session.",
+    "required_failure_taxonomy": ["model_reasoning","provider_protocol","context_truncation","retrieval","tool_schema","orchestration_state","execution","validation"],
+    "cursor_comparison": "Only compare when the same task snapshot, tool permissions and validation environment can be run; disclose unavoidable harness differences."
+  }
+}
