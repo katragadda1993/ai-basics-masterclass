@@ -26,7 +26,7 @@ async def test_stream_chat_assembles_content_and_tool_calls():
         },
         {"message": {"role": "assistant", "content": ""}, "done": True, "done_reason": "stop"},
     ]
-    body = "\\n".join(json.dumps(chunk) for chunk in chunks) + "\\n"
+    body = "\n".join(json.dumps(chunk) for chunk in chunks) + "\n"
 
     def handler(request: httpx.Request) -> httpx.Response:
         assert request.url.path == "/api/chat"
@@ -124,7 +124,7 @@ async def test_stream_chat_accepts_json_records_split_across_byte_chunks():
     class SplitStream(httpx.AsyncByteStream):
         async def __aiter__(self):
             yield b'{"message":{"role":"assistant","content":"hel'
-            yield b'lo"},"done":false}\\n{"message":{"role":"assistant","content":""},"done":true}\\n'
+            yield b'lo"},"done":false}\n{"message":{"role":"assistant","content":""},"done":true}\n'
 
     client = httpx.AsyncClient(transport=httpx.MockTransport(
         lambda request: httpx.Response(200, stream=SplitStream())
