@@ -33,3 +33,10 @@ Status meanings: **implemented** means source exists; **tested** means tests hav
 Do not infer deployment readiness from the presence of the package core.
 
 | Shared MCP invocation gate | experimental | Central schema validation; opaque credential resolved to canonical subject by injected trusted authenticator; exact subject/server/tool/risk grants; argument-bound single-use approval; pre-transport checks; audit callback and dispatch timeout/cancellation. Authentication-order regressions authored but not executed |
+
+
+## MCP redirect regression coverage — 2026-12-19
+
+| Capability | Status | Evidence / limitation |
+|---|---|---|
+| Cross-origin redirect non-following tests | implemented | Added mocked 301/302/303/307/308 coverage for the stateless 2026-07-28 client; verifies only one request is sent and request credentials/body are not replayed to the redirect target. Authored but not runtime-executed. |
