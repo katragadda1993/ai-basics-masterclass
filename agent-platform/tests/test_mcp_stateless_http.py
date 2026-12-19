@@ -527,3 +527,36 @@ def test_stateless_endpoint_allows_explicit_private_https_grant():
     assert validate_endpoint(cfg(
         endpoint=endpoint, allowed_hosts=frozenset({"10.20.30.40"})
     )) == endpoint
+
+
+@pytest.mark.asyncio
+async def test_sse_stream_bounds_keepalive_and_empty_event_bytes():
+    # A server must not bypass the response budget by sending comments or
+    # empty events instead of oversized data fields.
+    response = httpx.Response(
+        200,
+        headers={"content-type": "text/event-stream"},
+        text=":" + " keepalive" * 8 + "\\n\\n",
+    )
+    with pytest.raises(ValueError, match="SSE stream exceeded"):
+        await StatelessMCPHTTPConnection._read_sse_final_response(
+            response, request_id=1, max_stream_bytes=32
+        )
+
+
+@pytest.mark.asyncio
+async def test_sse_stream_budget_includes_unrelated_notifications():
+    payload = "".join(
+        "data: " + json.dumps({
+            "jsonrpc": "2.0", "method": "notifications/message",
+            "params": {"level": "info", "data": "x" * 20},
+        }) + "\\n\\n"
+        for _ in range(4)
+    )
+    response = httpx.Response(
+        200, headers={"content-type": "text/event-stream"}, text=payload
+    )
+    with pytest.raises(ValueError, match="SSE stream exceeded"):
+        await StatelessMCPHTTPConnection._read_sse_final_response(
+            response, request_id=1, max_stream_bytes=128
+        )
