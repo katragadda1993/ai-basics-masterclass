@@ -84,3 +84,19 @@
 - Benchmark impact: no coding or Linux kernel benchmark executed. This improves bounded-resource behavior of the MCP HTTP transport; no model quality, task success, latency or token savings are claimed.
 - Next: enforce a pre-allocation SSE line/chunk budget and connection-time DNS resolution pinning, then wire provider contract tests into an executable coding workflow.
 - No hosted CI added; curriculum and `workflow-platform/` prototype untouched; no production-readiness claim.
+
+
+## Quality-gate record — 2026-12-19 (pre-allocation SSE line bound)
+
+- Re-inspected the current stateless HTTP transport and its SSE regression suite. The prior aggregate stream limit was checked only after HTTPX line iteration yielded a complete line, so a peer could force the line decoder to buffer an oversized unterminated line before application code enforced its budget.
+- Replaced line iteration with incremental decoded-byte chunk parsing via aiter_bytes(). The parser checks aggregate response bytes before extending its own buffer, caps each line before UTF-8 decoding, preserves CRLF handling, supports multiple data fields, and retains event-size and request-deadline limits.
+- Added a regression test that sends an oversized unterminated SSE comment in one chunk and asserts rejection at the stream budget.
+- Alternatives: retain line iteration with post-yield checks (rejected: allocation occurs first); parse raw chunks (rejected because it bypasses content decoding and breaks valid content-encoded SSE); parse decoded chunks incrementally (selected).
+- Changed paths: agent-platform/agent_platform/mcp/stateless_http.py, agent-platform/tests/test_mcp_stateless_http.py.
+- Commits: transport 9379ff01d21553ed9c45fbc0d3144144c811ead9; decoded-chunk adjustment f605439b6d6b1e2e20df87b15e9610e425b74eb5; regression test 4bf82090b8b40ba5b268d533d1f4cedcf21dccce.
+- Verification: GitHub writes succeeded. pytest, Ruff, mypy and live MCP interoperability were not run; this session has no local checkout/runtime. No test pass count is claimed.
+- Limitation: the HTTP stack still allocates each yielded network/decompression chunk before application code sees it. The parser prevents unbounded line accumulation and caps the application buffer; transport-level chunk and decompression budgets remain a residual risk.
+- DNS hostname resolution/pinning, TLS SNI/Host preservation and socket-level egress enforcement remain outstanding.
+- Benchmark impact: no general coding or Linux kernel benchmark run. No accuracy, latency, token or cost improvement is claimed.
+- Next: implement an HTTPX-compatible connection-time DNS pinning transport with a controlled resolver test, then execute the complete MCP security suite and provider protocol contract tests.
+- No hosted CI added; curriculum and workflow-platform prototype untouched; no production-readiness claim.
