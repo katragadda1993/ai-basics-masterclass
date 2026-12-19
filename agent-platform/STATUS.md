@@ -191,3 +191,18 @@
 - Public protocol review: MCP specification `2026-07-28` describes stateless Streamable HTTP discovery and per-request metadata; official TypeScript SDK docs recommend Streamable HTTP for remote servers and stdio for local subprocesses. OpenAI's function-calling guide describes the application-owned multi-step tool loop and call-ID association. Sources: https://modelcontextprotocol.io/specification/2026-07-28/basic ; https://ts.sdk.modelcontextprotocol.io/server ; https://developers.openai.com/api/docs/guides/function-calling.
 - Next milestone: add malformed/truncated streaming and tool-result continuation fixtures, wire diagnostics into provider execution, and continue DNS-pinned MCP transport remediation. Run the local quality gate when a checkout/runtime is available.
 - No hosted CI added; curriculum and `workflow-platform/` prototype untouched; no production-readiness claim.
+
+
+
+## Quality-gate record — 2026-12-20 (bounded capability probe orchestration)
+
+- Inspected the latest provider contracts, capability profile, benchmark manifests, MCP transport and prior session record. Capability profiles existed, but there was no reusable bounded coordinator for adapter-supplied probes.
+- Added `CapabilityProbeRunner` with per-feature deadlines, bounded concurrency, tri-state evidence, exception-message suppression and cancellation propagation. Added async regression tests for supported/unsupported/unknown, timeout isolation, cancellation and invalid return values.
+- Alternatives: infer support from provider labels (rejected); one monolithic probe (rejected); independent bounded feature probes (selected).
+- Changed paths: `agent-platform/agent_platform/capability_probe.py`, `agent-platform/tests/test_capability_probe.py`, `agent-platform/docs/CAPABILITY_PROBES.md`, `agent-platform/README.md`, `agent-platform/IMPLEMENTATION-MATRIX.md`, `agent-platform/STATUS.md`, `agent-platform/SESSION-32.md`.
+- Commits: `2a5bc6e87d0322147ea0334a3ceea8f36979251c` (implementation), `ee6f2434dae9d1228dcff746ccb040fb48c0b36c` (tests), `ba6487dbb910c6db3db3369b170264985d9c90c1` (probe docs); status/readme/matrix/session records follow.
+- Verification: GitHub writes/read-back only. Local tests, lint, type checks, package install and live provider probes were not run. No test pass count or provider compatibility claim is made.
+- Benchmark impact: supplies a consistent capability evidence collector; no benchmark execution or provider ranking is claimed.
+- Remaining risks: provider-specific adapters and active probes remain unwired; DNS-pinned MCP transport, complete server lifecycle and runnable product/UI remain incomplete.
+- Next milestone: wire a provider-specific local probe adapter and streaming contract through secure tool dispatch; continue remote MCP DNS pinning.
+- No hosted CI; curriculum and prototype directory untouched; no production-readiness claim.
