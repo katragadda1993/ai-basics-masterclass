@@ -62,3 +62,8 @@ Do not infer deployment readiness from the presence of the package core.
 | General coding benchmark v1 | implemented | Ten fixed tasks covering bug fixes, navigation, refactoring, compatibility, concurrency, security, parser hardening, performance, tests and dependency migration in `evals/benchmark-v1.json`; synthetic fixture commit must be recorded per campaign. |
 | Linux kernel/driver benchmark v1 manifest | implemented | Ten tasks cover probe/remove, call-graph navigation, resource cleanup, locking, interrupts, DMA API, error paths, patch review, KUnit and build diagnosis. This manifest pins upstream `torvalds/linux` commit `10d1066aa67c856816581a4c474dc57db092078e` (2026-12-17); no benchmark run or baseline scores yet. |
 | Benchmark runner and baseline report | planned | Manifest and objective acceptance criteria exist; execution harness, fixture creation and measured baseline remain outstanding. |
+
+
+| Capability | Status | Evidence / limitation |
+|---|---|---|
+| Bounded active capability-probe orchestration | implemented | Per-feature async callbacks, concurrency/deadline bounds, cancellation propagation, secret-safe failure classification and tri-state profile output. No concrete provider adapter or live probe has run. |
