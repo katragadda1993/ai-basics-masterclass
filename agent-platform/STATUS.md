@@ -14,3 +14,19 @@
 - Next: implement a policy-enforcing HTTP transport/factory that resolves DNS once, rejects disallowed resolved addresses and pins the selected address for the connection while preserving TLS SNI/Host validation; add rebinding and redirect tests. Keep the stateless 2026-07-28 adapter separate from the legacy SDK v1 transport until end-to-end compatibility is verified.
 - Public MCP review on 2026-12-19: official current specification remains 2026-07-28; its stateless Streamable HTTP request metadata, discovery and auth changes must not be conflated with this SDK v1 adapter. Official security guidance explicitly places sandboxing and consent responsibilities on clients. Sources: https://modelcontextprotocol.io/specification/2026-07-28/basic and https://modelcontextprotocol.org/docs/2026-07-28/tutorials/security/security_best_practices.
 - No hosted CI added; curriculum and `workflow-platform/` prototype untouched; no production-readiness claim.
+
+
+## Quality-gate record — 2026-12-19 (stateless MCP endpoint parity)
+
+- Inspected the latest SDK-v1 HTTP adapter, the separate 2026-07-28 stateless HTTPX adapter, their regression tests and the implementation matrix before editing.
+- Found a policy gap: the stateless adapter enforced exact host grants and cleartext-loopback-only rules, but did not reject special-use IP literals when explicitly allowlisted. This left that transport weaker than the SDK-v1 adapter.
+- Applied equivalent checks for link-local, multicast, unspecified, reserved and IPv4-mapped IPv6 addresses; HTTPS loopback literals are rejected. Literal loopback HTTP remains supported and explicitly allowlisted private HTTPS endpoints remain supported.
+- Added regression tests for special-use literals, HTTPS loopback rejection, local HTTP compatibility and private HTTPS compatibility.
+- Changed paths: `agent-platform/agent_platform/mcp/stateless_http.py`, `agent-platform/tests/test_mcp_stateless_http.py`, `agent-platform/IMPLEMENTATION-MATRIX.md`, `agent-platform/STATUS.md`.
+- Commits: implementation `b96436f8977a30f8ef7ded46b42a00d621d68989`; tests `06de57b5db4401e1fa332586e38fbce58f7fd16e`; matrix `f399a35ba453afa1b13aa6747cdae909a035cf4d`.
+- Verification: GitHub writes succeeded; runtime tests, lint, type checks, package install, DNS-rebinding tests and live MCP interoperability were not executed. No test pass count is claimed.
+- Public review: the official MCP 2026-07-28 Streamable HTTP spec requires POST request messages and Origin validation by servers; its security guidance calls out DNS rebinding and redirects. The official Python SDK documentation now describes a v2 line using httpx2 and a changed custom-client API, while this repository pins SDK v1.30.0. Avoid mixing v1 and v2 client APIs without a planned migration and contract tests.
+- Remaining risk: hostname DNS resolution is not pinned at connection time. Exact host allowlisting and literal-IP rejection do not fully prevent DNS rebinding. Redirect and egress controls also need end-to-end verification.
+- Benchmark impact: no coding benchmark or Linux kernel benchmark executed; no model quality, latency, token or cost claim.
+- Next milestone: implement and test a connection-time DNS-pinning transport compatible with the pinned SDK v1, or plan a separately reviewed SDK v2 migration with custom httpx2 transport injection; verify TLS SNI/Host preservation, redirect rejection, cancellation and DNS rebinding under a controlled test resolver.
+- No hosted CI added; curriculum and `workflow-platform/` prototype untouched; no production-readiness claim.
