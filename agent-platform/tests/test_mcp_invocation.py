@@ -16,7 +16,13 @@ class Connection:
         return {"ok": True}
 
 
+async def _noop_audit(_event):
+    return None
+
+
 def setup(tmp_path, *, grant=True, audit=None):
+    if audit is None:
+        audit = _noop_audit
     catalog = CatalogCache()
     catalog.update("local", [
         {"name": "read_item", "inputSchema": {"type": "object", "properties": {"id": {"type": "integer"}}, "required": ["id"], "additionalProperties": False}},
@@ -256,6 +262,7 @@ async def test_invocation_passes_exact_cached_schema_to_schema_aware_transport(t
         lambda _server: connection,
         lambda *_args: True,
         lambda credential: "alice" if credential == "alice-session" else None,
+        audit=_noop_audit,
     )
     ticket = gate.prepare("alice-session", "stateless", "write_item", {"value": "acme"})
     assert ticket and gate.approvals.approve(ticket, "alice")
@@ -271,3 +278,33 @@ async def test_legacy_connection_keeps_two_argument_call_contract(tmp_path):
     gate, connection, _ = setup(tmp_path)
     await gate.invoke("alice-session", "local", "read_item", {"id": 9})
     assert connection.calls == [("read_item", {"id": 9})]
+
+
+@pytest.mark.asyncio
+async def test_write_fails_closed_when_audit_sink_is_missing(tmp_path):
+    gate, connection, catalog = setup(tmp_path)
+    gate.audit = None
+    ticket = gate.prepare("alice-session", "local", "write_item", {"value": "safe"})
+    assert ticket and gate.approvals.approve(ticket, "alice")
+    with pytest.raises(PermissionError, match="durable audit sink required"):
+        await gate.invoke(
+            "alice-session", "local", "write_item", {"value": "safe"},
+            approval_ticket=ticket,
+        )
+    assert connection.calls == []
+
+
+@pytest.mark.asyncio
+async def test_write_fails_closed_when_audit_sink_errors(tmp_path):
+    async def broken_audit(_event):
+        raise OSError("audit database unavailable")
+
+    gate, connection, _ = setup(tmp_path, audit=broken_audit)
+    ticket = gate.prepare("alice-session", "local", "write_item", {"value": "safe"})
+    assert ticket and gate.approvals.approve(ticket, "alice")
+    with pytest.raises(PermissionError, match="audit sink unavailable"):
+        await gate.invoke(
+            "alice-session", "local", "write_item", {"value": "safe"},
+            approval_ticket=ticket,
+        )
+    assert connection.calls == []
