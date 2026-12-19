@@ -26,7 +26,7 @@ async def test_stream_chat_assembles_content_and_tool_calls():
         },
         {"message": {"role": "assistant", "content": ""}, "done": True, "done_reason": "stop"},
     ]
-    body = "\n".join(json.dumps(chunk) for chunk in chunks) + "\n"
+    body = "\\n".join(json.dumps(chunk) for chunk in chunks) + "\\n"
 
     def handler(request: httpx.Request) -> httpx.Response:
         assert request.url.path == "/api/chat"
@@ -99,3 +99,41 @@ async def test_stream_chat_sanitizes_http_errors():
     finally:
         await client.aclose()
     assert "private-secret" not in str(error.value)
+
+
+@pytest.mark.asyncio
+async def test_stream_chat_rejects_oversized_unterminated_record():
+    client = httpx.AsyncClient(transport=httpx.MockTransport(
+        lambda request: httpx.Response(
+            200, content=b'{"message":' + b"x" * 4096
+        )
+    ))
+    try:
+        with pytest.raises(ProviderProtocolError, match="byte limit"):
+            await stream_chat(
+                config=OllamaConfig(), model="m",
+                messages=[{"role": "user", "content": "x"}],
+                client=client, max_line_bytes=128,
+            )
+    finally:
+        await client.aclose()
+
+
+@pytest.mark.asyncio
+async def test_stream_chat_accepts_json_records_split_across_byte_chunks():
+    class SplitStream(httpx.AsyncByteStream):
+        async def __aiter__(self):
+            yield b'{"message":{"role":"assistant","content":"hel'
+            yield b'lo"},"done":false}\\n{"message":{"role":"assistant","content":""},"done":true}\\n'
+
+    client = httpx.AsyncClient(transport=httpx.MockTransport(
+        lambda request: httpx.Response(200, stream=SplitStream())
+    ))
+    try:
+        turn = await stream_chat(
+            config=OllamaConfig(), model="m",
+            messages=[{"role": "user", "content": "x"}], client=client,
+        )
+    finally:
+        await client.aclose()
+    assert turn.content == "hello"
