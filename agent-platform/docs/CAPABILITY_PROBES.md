@@ -1,0 +1,23 @@
+# Active capability probe runner
+
+`agent_platform.capability_probe.CapabilityProbeRunner` coordinates adapter-
+supplied feature probes for one exact provider/model. It does not guess
+capabilities from a successful connection or from an "OpenAI-compatible" label.
+
+Each feature probe is isolated by a deadline and a concurrency semaphore.
+Successful Boolean results map to supported/unsupported. Timeouts, exceptions
+and non-Boolean results map to unknown. Exception messages are discarded because
+provider SDKs can include credentials or request URLs. Task cancellation
+propagates rather than being mislabeled as an unsupported feature.
+
+The runner deliberately does not implement provider-specific probe requests.
+An adapter must supply safe, synthetic probes for the features it can test;
+probe requests must not contain repository contents or user prompts. Probe
+results should be persisted with the exact model ID and profile fingerprint.
+Run the focused contract tests:
+
+```bash
+pytest -q tests/test_capability_probe.py tests/test_provider_capabilities.py
+```
+
+This is probe orchestration, not a claim that any provider has been tested.
