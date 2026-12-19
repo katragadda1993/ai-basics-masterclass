@@ -31,7 +31,7 @@ async def _bounded_lines(
             raise ProviderProtocolError("Ollama stream byte limit exceeded")
         offset = 0
         while offset < len(chunk):
-            newline = chunk.find(b"\\n", offset)
+            newline = chunk.find(b"\n", offset)
             end = len(chunk) if newline < 0 else newline
             segment = chunk[offset:end]
             if len(pending) + len(segment) > max_line_bytes:
