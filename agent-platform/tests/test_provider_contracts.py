@@ -133,3 +133,14 @@ def test_stream_enforces_chunk_content_and_argument_budgets():
                 finish="tool_calls")
         ], max_argument_chars=1)
 
+
+
+def test_stream_enforces_tool_call_count_budget():
+    chunks = [stream_chunk({"tool_calls": [
+        {"index": index, "id": f"call-{index}", "type": "function",
+         "function": {"name": "lookup", "arguments": "{}"}}
+        for index in range(3)
+    ]}, finish="tool_calls")]
+    with pytest.raises(ProviderProtocolError, match="tool call count limit"):
+        assemble_chat_completion_stream(chunks, max_tool_calls=2)
+
