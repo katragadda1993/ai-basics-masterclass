@@ -9,24 +9,41 @@ from jsonschema import Draft202012Validator
 
 
 class CatalogCache:
-    """Deterministic catalog cache with operator-owned risk labels.
+    """Bounded deterministic cache for untrusted MCP tool catalogs.
 
-    Discovery data is untrusted: reject malformed schemas and ambiguous names
-    before a catalog can be used for invocation or task-scoped tool selection.
-    All public reads are defensive deep copies.
+    Schemas are validated before storage. Catalog size/count limits protect
+    memory and model context budgets; fingerprints invalidate stale catalogs.
+    Operator-owned risk labels are included in the fingerprint.
     """
 
-    def __init__(self) -> None:
+    def __init__(
+        self, *, max_tools: int = 256, max_catalog_bytes: int = 2_097_152,
+        max_tool_bytes: int = 131_072,
+    ) -> None:
+        for name, value, maximum in (
+            ("max_tools", max_tools, 10_000),
+            ("max_catalog_bytes", max_catalog_bytes, 16_777_216),
+            ("max_tool_bytes", max_tool_bytes, 1_048_576),
+        ):
+            if isinstance(value, bool) or not isinstance(value, int) or not 1 <= value <= maximum:
+                raise ValueError(f"{name} must be an integer in [1, {maximum}]")
+        self.max_tools = max_tools
+        self.max_catalog_bytes = max_catalog_bytes
+        self.max_tool_bytes = max_tool_bytes
         self._items: dict[str, tuple[str, list[dict[str, Any]]]] = {}
 
-    @staticmethod
-    def _normalize(tools: Any, risk_overrides: dict[str, str] | None = None) -> list[dict[str, Any]]:
+    def _normalize(self, tools: Any, risk_overrides: dict[str, str] | None = None) -> list[dict[str, Any]]:
         if not isinstance(tools, (list, tuple)):
             raise ValueError("tool catalog must be a list")
+        if len(tools) > self.max_tools:
+            raise ValueError("MCP tool catalog exceeded the tool-count limit")
         rows: list[dict[str, Any]] = []
         seen: set[str] = set()
         overrides = risk_overrides or {}
+        total_bytes = 0
         for item in tools:
+            if not isinstance(item, dict) and not hasattr(item, "model_dump"):
+                raise ValueError("tool definition must be an object")
             row = item.model_dump(mode="json", by_alias=True, exclude_none=True) if hasattr(item, "model_dump") else copy.deepcopy(dict(item))
             if "inputSchema" not in row and "input_schema" in row:
                 row["inputSchema"] = row.pop("input_schema")
@@ -48,6 +65,12 @@ class CatalogCache:
             row["_risk"] = overrides.get(name, "write")
             if row["_risk"] not in {"read", "write", "consequential"}:
                 raise ValueError(f"invalid operator risk classification for {name!r}")
+            encoded = json.dumps(row, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False).encode("utf-8")
+            if len(encoded) > self.max_tool_bytes:
+                raise ValueError(f"MCP tool {name!r} exceeded the per-tool size limit")
+            total_bytes += len(encoded)
+            if total_bytes > self.max_catalog_bytes:
+                raise ValueError("MCP tool catalog exceeded the aggregate size limit")
             rows.append(row)
         unknown = set(overrides) - seen
         if unknown:
@@ -59,6 +82,8 @@ class CatalogCache:
             raise ValueError("server_id must be a non-empty string")
         rows = self._normalize(tools, risk_overrides)
         encoded = json.dumps(rows, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False)
+        if len(encoded.encode("utf-8")) > self.max_catalog_bytes:
+            raise ValueError("MCP tool catalog exceeded the aggregate size limit")
         digest = hashlib.sha256(encoded.encode()).hexdigest()
         changed = server_id not in self._items or self._items[server_id][0] != digest
         self._items[server_id] = (digest, rows)
