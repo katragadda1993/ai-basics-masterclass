@@ -30,3 +30,17 @@
 - Benchmark impact: no coding benchmark or Linux kernel benchmark executed; no model quality, latency, token or cost claim.
 - Next milestone: implement and test a connection-time DNS-pinning transport compatible with the pinned SDK v1, or plan a separately reviewed SDK v2 migration with custom httpx2 transport injection; verify TLS SNI/Host preservation, redirect rejection, cancellation and DNS rebinding under a controlled test resolver.
 - No hosted CI added; curriculum and `workflow-platform/` prototype untouched; no production-readiness claim.
+
+
+## Quality-gate record — 2026-12-19 (provider diagnostic classification)
+
+- Re-inspected the existing diagnostic schema and tests before editing. The classifier previously concatenated stage and error code, then checked the generic word `model` as a model-reasoning signal. Consequently, a protocol defect emitted from a `model_gateway` stage (for example a missing tool-call ID) could be misclassified as model reasoning rather than provider protocol.
+- Updated `agent_platform/diagnostics.py` to classify explicit stable error identifiers before stage-name fallbacks. Added protocol identifiers for missing/mismatched tool-call IDs, invalid stream deltas, invalid finish reasons, response-shape errors, stream assembly errors and provider error mapping; added specific context, tool-schema, retrieval, state, execution, validation and model-refusal identifiers.
+- Added regression tests proving provider protocol, tool-schema and context failures from a generic model-gateway stage retain the correct category.
+- Changed paths: `agent-platform/agent_platform/diagnostics.py`, `agent-platform/tests/test_diagnostics.py`, `agent-platform/IMPLEMENTATION-MATRIX.md`, `agent-platform/STATUS.md`.
+- Commits: diagnostic classifier `74286ab439051c61faea7bf373b0a36756ae8aef`; regression tests `db4c477ad80d3e8821572466ec34a9374ed30592`; matrix/status updates follow.
+- Verification: GitHub source and test updates succeeded. pytest, Ruff and mypy were not run because this session has no local repository execution environment. No automated test pass count is claimed.
+- Benchmark impact: this reduces a known category-confusion risk in future provider evaluations. No model benchmark was executed; no pass-rate, latency, token or cost improvement is claimed.
+- Remaining risks: traces are not yet emitted from model/MCP execution boundaries; current redaction and taxonomy are schema utilities, not a durable tracing pipeline. SDK-v1 DNS hostname pinning remains outstanding.
+- Next: wire diagnostic events into provider normalization and MCP dispatch; add contract fixtures for tool-call IDs, multiple calls, malformed arguments, finish reasons, streaming assembly and tool-result association. Then execute the test suite in a local runtime.
+- No hosted CI added; curriculum and `workflow-platform/` prototype untouched; no production-readiness claim.
