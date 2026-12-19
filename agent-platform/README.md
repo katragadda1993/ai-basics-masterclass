@@ -142,3 +142,8 @@ Run its focused tests with:
 ```bash
 pytest -q tests/test_mock_provider.py tests/test_provider_contracts.py
 ```
+
+
+## Capability probe orchestration
+
+`agent_platform.capability_probe.CapabilityProbeRunner` runs independent adapter-supplied feature probes with bounded concurrency and per-probe timeouts. Explicit Boolean evidence is recorded as supported or unsupported; timeouts, exceptions and ambiguous results remain unknown. Exception messages are discarded, and caller cancellation propagates. This is an orchestration contract, not a claim that a specific model/provider has been probed. See [capability probe notes](docs/CAPABILITY_PROBES.md).
