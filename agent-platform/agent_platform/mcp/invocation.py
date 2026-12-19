@@ -90,7 +90,15 @@ class MCPInvocationGate:
             await self._record("denied", server_id, tool_name, risk)
             raise PermissionError("operator has no grant for this tool and risk")
         if risk != "read":
-            if approval_ticket is None or not self.approvals.consume(
+            if approval_ticket is None:
+                await self._record("approval_denied", server_id, tool_name, risk)
+                raise PermissionError("a valid, unexpired approval is required")
+            # Persist the intent before consuming approval or resolving a transport.
+            # A missing or failing audit sink must never silently authorize a write.
+            await self._record(
+                "write_authorized", server_id, tool_name, risk, required=True
+            )
+            if not self.approvals.consume(
                 approval_ticket,
                 operator_id,
                 server_id,
@@ -126,8 +134,18 @@ class MCPInvocationGate:
         await self._record("succeeded", server_id, tool_name, risk)
         return result
 
-    async def _record(self, outcome: str, server_id: str, tool_name: str, risk: str) -> None:
+    async def _record(
+        self,
+        outcome: str,
+        server_id: str,
+        tool_name: str,
+        risk: str,
+        *,
+        required: bool = False,
+    ) -> None:
         if self.audit is None:
+            if required:
+                raise PermissionError("durable audit sink required before MCP write")
             return
         event = {
             "outcome": outcome,
@@ -140,6 +158,8 @@ class MCPInvocationGate:
         except asyncio.CancelledError:
             raise
         except Exception as exc:
+            if required:
+                raise PermissionError("audit sink unavailable; MCP write blocked") from exc
             warnings.warn(
                 f"MCP audit sink unavailable ({type(exc).__name__})",
                 RuntimeWarning,
