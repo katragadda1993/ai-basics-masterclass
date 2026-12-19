@@ -260,3 +260,59 @@ async def test_registry_accepts_stateless_http_config_without_legacy_handshake()
     assert (await registry.status("modern-http")) is ServerState.CONNECTED
     await registry.disconnect("modern-http")
     assert manager.closed
+
+
+
+@pytest.mark.asyncio
+async def test_registry_negotiates_stateless_protocol_before_listing_tools():
+    observed = []
+
+    class NegotiatingConnection(FakeConnection):
+        async def negotiate_protocol(self):
+            observed.append("negotiate")
+            return "2026-07-28"
+
+        async def list_tools(self):
+            observed.append("list_tools")
+            return await super().list_tools()
+
+    connection = NegotiatingConnection()
+    registry = MCPServerRegistry(
+        CatalogCache(), connection_factory=lambda _: connection
+    )
+    from agent_platform.mcp.stateless_http import StatelessHTTPConfig
+    config = StatelessHTTPConfig(
+        server_id="modern",
+        endpoint="https://mcp.example.test/mcp",
+        allowed_hosts=frozenset({"mcp.example.test"}),
+    )
+    await registry.register(config, risk_overrides={"list_items": "read"})
+    await registry.connect("modern")
+
+    assert observed == ["negotiate", "list_tools"]
+    assert (await registry.status("modern")) is ServerState.CONNECTED
+
+
+@pytest.mark.asyncio
+async def test_registry_closes_stateless_transport_when_negotiation_fails():
+    class IncompatibleConnection(FakeConnection):
+        async def negotiate_protocol(self):
+            raise RuntimeError("no mutually supported protocol")
+
+    connection = IncompatibleConnection()
+    registry = MCPServerRegistry(
+        CatalogCache(), connection_factory=lambda _: connection
+    )
+    from agent_platform.mcp.stateless_http import StatelessHTTPConfig
+    config = StatelessHTTPConfig(
+        server_id="incompatible",
+        endpoint="https://mcp.example.test/mcp",
+        allowed_hosts=frozenset({"mcp.example.test"}),
+    )
+    await registry.register(config)
+
+    with pytest.raises(RuntimeError, match="no mutually supported protocol"):
+        await registry.connect("incompatible")
+
+    assert connection.closed
+    assert (await registry.status("incompatible")) is ServerState.FAILED
