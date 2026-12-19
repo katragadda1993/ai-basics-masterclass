@@ -503,3 +503,27 @@ async def test_tools_list_rejects_oversized_pagination_cursor():
     ) as conn:
         with pytest.raises(ValueError, match="pagination cursor"):
             await conn.list_tools()
+
+
+@pytest.mark.parametrize("host", [
+    "169.254.169.254", "224.0.0.1", "0.0.0.0", "255.255.255.255", "::", "ff02::1",
+])
+def test_stateless_endpoint_rejects_special_use_ip_literals(host):
+    endpoint = f"https://[{host}]/mcp" if ":" in host else f"https://{host}/mcp"
+    with pytest.raises(ValueError, match="special-use"):
+        validate_endpoint(cfg(endpoint=endpoint, allowed_hosts=frozenset({host})))
+
+
+def test_stateless_endpoint_rejects_https_loopback_but_keeps_http_loopback():
+    with pytest.raises(ValueError, match="special-use"):
+        validate_endpoint(cfg(
+            endpoint="https://127.0.0.1/mcp", allowed_hosts=frozenset({"127.0.0.1"})
+        ))
+    assert validate_endpoint(cfg()) == "http://127.0.0.1:8765/mcp"
+
+
+def test_stateless_endpoint_allows_explicit_private_https_grant():
+    endpoint = "https://10.20.30.40/mcp"
+    assert validate_endpoint(cfg(
+        endpoint=endpoint, allowed_hosts=frozenset({"10.20.30.40"})
+    )) == endpoint
