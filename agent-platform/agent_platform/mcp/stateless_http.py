@@ -327,7 +327,7 @@ class StatelessMCPHTTPConnection:
                 data.append(value)
             return None
 
-        async for chunk in response.aiter_raw():
+        async for chunk in response.aiter_bytes():
             stream_bytes += len(chunk)
             if stream_bytes > max_stream_bytes:
                 raise ValueError("MCP SSE stream exceeded the size limit")
