@@ -62,6 +62,23 @@ def test_redacts_query_credentials_and_additional_provider_tokens():
     assert "state=ok" in encoded
 
 
+def test_redacts_credentials_from_all_trace_fields_not_only_metadata():
+    trace = DiagnosticTrace.create(
+        stage="request https://alice:password123@example.invalid/path",
+        outcome="failed api_key=stage-secret",
+        provider_id="https://user:provider-secret@example.invalid",
+        model_id="model token=identifier-secret",
+        metadata={"safe": "value"},
+    )
+    encoded = json.dumps(trace.to_dict())
+    for secret in (
+        "alice", "password123", "stage-secret", "user", "provider-secret",
+        "identifier-secret",
+    ):
+        assert secret not in encoded
+    assert "example.invalid" in encoded
+
+
 def test_redacts_private_key_material():
     value = "before -----BEGIN PRIVATE KEY-----\nprivate-material\n-----END PRIVATE KEY----- after"
     result = redact(value)
