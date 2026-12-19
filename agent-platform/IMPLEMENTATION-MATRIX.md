@@ -41,4 +41,4 @@ Do not infer deployment readiness from the presence of the package core.
 |---|---|---|
 | Cross-origin redirect non-following tests | implemented | Added mocked 301/302/303/307/308 coverage for the stateless 2026-07-28 client; verifies only one request is sent and request credentials/body are not replayed to the redirect target. Authored but not runtime-executed. |
 
-| MCP stateless SSE total-stream budget | implemented | Entire SSE response line stream is bounded by the configured response-byte budget, including comments and unrelated notifications; regression tests authored but not runtime-executed. A single overlong line may still be allocated by HTTPX before the check. |
+| MCP stateless SSE total-stream and line budgets | implemented | Decoded chunks are byte-budgeted before application buffering; each unterminated line is bounded before UTF-8 decoding, with event and total-stream limits retained. Regression test authored but not runtime-executed; HTTPX still allocates each yielded network/decompression chunk before application checks. |
