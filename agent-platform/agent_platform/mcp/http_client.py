@@ -68,7 +68,11 @@ def validate_http_endpoint(config: MCPHTTPServerConfig) -> str:
     except ValueError:
         address = None
     if address is not None:
-        effective_address = address.ipv4_mapped or address
+        effective_address = (
+            address.ipv4_mapped
+            if isinstance(address, ipaddress.IPv6Address) and address.ipv4_mapped is not None
+            else address
+        )
         if (
             effective_address.is_link_local
             or effective_address.is_multicast
