@@ -560,3 +560,24 @@ async def test_sse_stream_budget_includes_unrelated_notifications():
         await StatelessMCPHTTPConnection._read_sse_final_response(
             response, request_id=1, max_stream_bytes=128
         )
+
+
+@pytest.mark.asyncio
+async def test_sse_rejects_oversized_raw_chunk_before_line_buffering():
+    class OversizedUnterminatedLine(httpx.AsyncByteStream):
+        async def __aiter__(self):
+            # No newline: a line-oriented decoder would buffer this before
+            # yielding it to the caller.
+            yield b":" + (b"x" * 128)
+
+    async def handler(request: httpx.Request):
+        return httpx.Response(
+            200, headers={"content-type": "text/event-stream"},
+            stream=OversizedUnterminatedLine(),
+        )
+
+    async with StatelessMCPHTTPConnection(
+        cfg(max_response_bytes=64), transport=httpx.MockTransport(handler)
+    ) as conn:
+        with pytest.raises(ValueError, match="SSE stream exceeded"):
+            await conn.request("tools/list")
