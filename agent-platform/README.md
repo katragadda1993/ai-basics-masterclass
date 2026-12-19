@@ -121,3 +121,24 @@ calls retain their existing behavior.
 Regression tests cover absent and failing audit sinks and assert that the external
 connection receives no call. These tests are committed but require local execution
 with `pytest -q tests/test_mcp_invocation.py`.
+
+
+## Deterministic provider tool-loop harness
+
+`agent_platform.mock_provider.MockChatCompletionProvider` replays scripted
+Chat Completions payloads without network access. It exercises normalization,
+multi-tool dispatch, exact tool-call ID association, continuation after tool
+results, and bounded round/tool-call limits. It is a contract-test adapter,
+not a production model provider.
+
+The executor callback is deliberately the security seam: pass the same
+operator-grant, schema-validation, approval and audit-gated dispatcher used by
+real providers. The mock adapter itself does not authorize tools or make
+external calls. Tool results are untrusted data and must not be promoted to
+instructions by an agent prompt.
+
+Run its focused tests with:
+
+```bash
+pytest -q tests/test_mock_provider.py tests/test_provider_contracts.py
+```
