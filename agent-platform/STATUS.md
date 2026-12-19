@@ -288,3 +288,18 @@
 - Benchmark impact: no general coding or Linux kernel benchmark executed; no accuracy, token, cost or latency claims.
 - Next: implement an application-owned stateless manager/factory with DNS-resolved egress policy, then run mock HTTP MCP tests for discovery, JSON/SSE, timeout, cancellation and reconnect.
 - No hosted CI; curriculum and workflow-platform prototype untouched; no production-readiness claim.
+
+## Quality-gate record — 2026-12-19 (bounded stateless HTTP JSON responses)
+
+- Re-inspected the latest stateless Streamable HTTP adapter, its tests, package metadata and current MCP specification before editing.
+- Closed a response-size asymmetry: request-scoped SSE events were bounded, but JSON responses used an unbounded `aread()`. The adapter now streams JSON bytes into a bounded buffer, rejects oversized bodies even when Content-Length is absent or dishonest, and converts malformed UTF-8/JSON into a bounded protocol error.
+- Added configurable `max_response_bytes` (default 1 MiB, hard maximum 16 MiB) with strict type/range validation; booleans are rejected despite Python's bool/int relationship.
+- Added tests for chunked oversized JSON without Content-Length and invalid size configuration.
+- Alternatives: trust Content-Length (rejected: absent/incorrect lengths bypass limits); read whole body then inspect size (rejected: memory already consumed); incrementally consume bounded chunks (selected). This keeps JSON and SSE response memory limits aligned.
+- Changed paths: `agent-platform/agent_platform/mcp/stateless_http.py`, `agent-platform/tests/test_mcp_stateless_http.py`.
+- Commits: implementation `4705f9c8dc3dd756b2f7d494446020f24da02bff`; regression tests `2a3a5b3a7bd7039af21606c49c416a2483500990`. Both file blobs were fetched after commit and match the returned GitHub blob IDs; both commit records were fetched and verified.
+- Verification: repository write/read-back and commit metadata checks succeeded. Pytest, Ruff, mypy, dependency/secret scans and local HTTP-server smoke tests were NOT run because this connector session has no repository runtime. No test pass count is claimed.
+- Adversarial cases: absent Content-Length, false/oversized declared length, chunked body growth, malformed JSON, invalid UTF-8 and invalid configuration types/ranges. Existing SSE per-event bound remains in place.
+- Benchmark impact: no coding benchmark executed; no model accuracy, latency or token-efficiency claim. This bounds memory consumption against malicious or compromised MCP servers.
+- Remaining risks: cumulative multi-page tool catalogs and nested tool result structures need separate aggregate limits; DNS rebinding/egress policy, OAuth, subscriptions, full MCP manager, web UI and live GitHub integration remain outstanding. The SDK remains pinned to v1.30.0; the official Python SDK now has stable v2.3.0, so migration should be isolated and contract-tested rather than silently upgrading.
+- No hosted CI added; curriculum and `workflow-platform/` prototype untouched; no production-readiness claim.
