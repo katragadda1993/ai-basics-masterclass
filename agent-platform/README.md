@@ -104,3 +104,20 @@ management and an approval inbox before exposing consequential calls to a UI.
 A typed metadata-only trace contract is available in `agent_platform.diagnostics`. It records provider/model aliases, API protocol, stage/outcome, failure category, latency, token counts, cache hits, tool-call count, human interventions, and prompt/config versions. Error summaries are bounded and common bearer/API-token patterns plus URL user-info are redacted. See `docs/DIAGNOSTIC_TRACES.md`.
 
 Tests added: `tests/test_diagnostic_traces.py` covers failure-category serialization, credential redaction, bounded summaries, URL user-info redaction, negative/boolean metric rejection, and invalid sanitizer limits. These tests have been committed but have **not** been executed in this environment. The sanitizer is defense-in-depth; callers must never pass prompts, file contents, tool arguments/results, or raw provider payloads into trace fields.
+
+
+## Consequential MCP write audit invariant (new)
+
+A write or consequential MCP invocation now requires a configured audit sink that
+successfully persists a `write_authorized` intent event **before** its approval
+ticket is consumed and before the connection is resolved. If no sink is configured,
+or the sink raises, the invocation fails closed and the external tool is not called.
+The audit event contains only outcome, server ID, tool name and operator-owned risk
+classification; it never contains tool arguments or credentials. Configure this sink
+to use durable storage in the application composition root. The post-call outcome
+event is best-effort; the pre-call intent is the mandatory safety record. Read-only
+calls retain their existing behavior.
+
+Regression tests cover absent and failing audit sinks and assert that the external
+connection receives no call. These tests are committed but require local execution
+with `pytest -q tests/test_mcp_invocation.py`.
