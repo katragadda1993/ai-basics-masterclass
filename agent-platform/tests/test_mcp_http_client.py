@@ -56,6 +56,35 @@ def test_rejects_non_loopback_cleartext_even_when_allowlisted():
         ))
 
 
+@pytest.mark.parametrize("host", [
+    "169.254.169.254",
+    "224.0.0.1",
+    "0.0.0.0",
+    "255.255.255.255",
+    "::",
+    "ff02::1",
+])
+def test_rejects_special_use_ip_literals_even_when_allowlisted(host):
+    endpoint = f"https://[{host}]/mcp" if ":" in host else f"https://{host}/mcp"
+    with pytest.raises(ValueError, match="special-use"):
+        validate_http_endpoint(config(endpoint=endpoint, allowed_hosts=frozenset({host})))
+
+
+def test_rejects_https_loopback_even_when_allowlisted():
+    with pytest.raises(ValueError, match="special-use"):
+        validate_http_endpoint(config(
+            endpoint="https://127.0.0.1/mcp",
+            allowed_hosts=frozenset({"127.0.0.1"}),
+        ))
+
+
+def test_allows_explicitly_allowlisted_private_https_service():
+    endpoint = "https://10.20.30.40/mcp"
+    assert validate_http_endpoint(config(
+        endpoint=endpoint, allowed_hosts=frozenset({"10.20.30.40"})
+    )) == endpoint
+
+
 def test_bounds_timeouts_and_rejects_header_injection():
     with pytest.raises(ValueError, match="timeout"):
         validate_http_endpoint(config(timeout_seconds=301))
