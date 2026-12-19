@@ -298,21 +298,25 @@ class StatelessMCPHTTPConnection:
                 raise ValueError("MCP SSE response ID does not match request")
             return decoded
 
+        # Parse raw bounded chunks rather than aiter_lines(): HTTPX's line
+        # decoder may buffer an arbitrarily long line before yielding it.
+        pending = bytearray()
         stream_bytes = 0
-        async for line in response.aiter_lines():
-            # Bound the entire stream, not only individual data events. Without
-            # this, an endpoint can keep a request alive with unlimited comments,
-            # empty events or unrelated notifications until the request deadline.
-            stream_bytes += len(line.encode("utf-8")) + 1
-            if stream_bytes > max_stream_bytes:
-                raise ValueError("MCP SSE stream exceeded the size limit")
+
+        async def process_line(raw_line: bytes) -> dict[str, Any] | None:
+            nonlocal event_bytes
+            if raw_line.endswith(b"\\r"):
+                raw_line = raw_line[:-1]
+            if len(raw_line) > max_event_bytes:
+                raise ValueError("MCP SSE line exceeded the size limit")
+            try:
+                line = raw_line.decode("utf-8", errors="strict")
+            except UnicodeDecodeError as exc:
+                raise ValueError("MCP SSE line is not valid UTF-8") from exc
             if line == "":
-                message = await finish_event()
-                if message is not None:
-                    return message
-                continue
+                return await finish_event()
             if line.startswith(":") or line.startswith(("event:", "id:", "retry:")):
-                continue
+                return None
             if line.startswith("data:"):
                 value = line[5:]
                 if value.startswith(" "):
@@ -321,10 +325,32 @@ class StatelessMCPHTTPConnection:
                 if event_bytes > max_event_bytes:
                     raise ValueError("MCP SSE event exceeded the size limit")
                 data.append(value)
+            return None
+
+        async for chunk in response.aiter_raw():
+            stream_bytes += len(chunk)
+            if stream_bytes > max_stream_bytes:
+                raise ValueError("MCP SSE stream exceeded the size limit")
+            pending.extend(chunk)
+            while True:
+                newline = pending.find(b"\\n")
+                if newline < 0:
+                    if len(pending) > max_event_bytes:
+                        raise ValueError("MCP SSE line exceeded the size limit")
+                    break
+                raw_line = bytes(pending[:newline])
+                del pending[:newline + 1]
+                message = await process_line(raw_line)
+                if message is not None:
+                    return message
+
+        if pending:
+            message = await process_line(bytes(pending))
+            if message is not None:
+                return message
         message = await finish_event()
         if message is None:
             raise ValueError("MCP SSE response contained no final JSON-RPC response")
-        return message
 
     @staticmethod
     def _final_sse_message(payload: str) -> dict[str, Any]:
