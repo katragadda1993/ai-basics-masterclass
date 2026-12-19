@@ -8,7 +8,8 @@ Status meanings: **implemented** means source exists; **tested** means tests hav
 | MCP stdio subprocess client | experimental | Official SDK adapter; allowlisted command, bounded argv, timeout and workspace cwd containment; runtime tests not run |
 | MCP Streamable HTTP client | experimental | Official SDK v1 transport; exact host allowlist, HTTPS except literal loopback, URL credential/query/fragment rejection, bounded timeouts; rejects special-use IP literals; DNS resolution pinning and egress enforcement remain outstanding |
 | MCP server lifecycle registry | experimental | Injectable policy-enforcing factory; stdio and HTTP config union; stateless connections exposing `negotiate_protocol()` are discovered/negotiated before `tools/list`; legacy SDK connections retain their SDK handshake; no durable config or reconnect supervisor |
-| Privacy-safe diagnostic trace schema | implemented | Bounded metadata and credential redaction; tests authored, not runtime-verified |
+| Privacy-safe diagnostic trace schema | implemented | Bounded recursive redaction, stable failure taxonomy and deterministic metadata; unit tests authored, not runtime-verified |
+| Diagnostic failure classification | implemented | Stable error-code precedence prevents model-gateway protocol failures from being mislabeled as model reasoning failures; tests authored, not runtime-verified |
 | MCP catalog cache | implemented | Deterministic digest; schema normalization, operator risk labels and defensive deep-copy isolation |
 | MCP dispatch audit outage semantics | implemented | Preserves already-determined result/error if post-outcome audit callback fails; warning only, not durable transactional audit |
 | MCP JSON Schema validation | implemented | Validation before dispatch; schema reads and returned arguments are deep-copy isolated |
