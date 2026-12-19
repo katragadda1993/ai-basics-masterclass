@@ -56,8 +56,6 @@ async def test_mock_provider_fails_closed_before_over_budget_dispatch():
         return {"content": "ok"}
 
     provider = MockChatCompletionProvider(
-        [response([call("c-1", "write", {})])], max_tool_calls=0
-    ) if False else MockChatCompletionProvider(
         [response([call("c-1", "write", {}), call("c-2", "write", {})])],
         max_tool_calls=1,
     )
