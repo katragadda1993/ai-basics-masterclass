@@ -303,3 +303,18 @@
 - Benchmark impact: no coding benchmark executed; no model accuracy, latency or token-efficiency claim. This bounds memory consumption against malicious or compromised MCP servers.
 - Remaining risks: cumulative multi-page tool catalogs and nested tool result structures need separate aggregate limits; DNS rebinding/egress policy, OAuth, subscriptions, full MCP manager, web UI and live GitHub integration remain outstanding. The SDK remains pinned to v1.30.0; the official Python SDK now has stable v2.3.0, so migration should be isolated and contract-tested rather than silently upgrading.
 - No hosted CI added; curriculum and `workflow-platform/` prototype untouched; no production-readiness claim.
+
+
+## Quality-gate record — 2026-12-19 (bounded deterministic MCP catalog cache)
+
+- Re-inspected the latest stateless transport, registry, catalog cache and repository status before selecting this slice. The existing catalog cache validated JSON Schema and computed deterministic fingerprints, but had no count or serialized-size budgets. A server could therefore advertise a huge number of individually valid tools or oversized schemas and consume memory/context before task-scoped selection.
+- Extended `CatalogCache` with strict configuration limits: 256 tools by default (hard maximum 10,000), 2 MiB aggregate serialized catalog (hard maximum 16 MiB), and 128 KiB per tool (hard maximum 1 MiB). Invalid booleans, floats, zero and negative values fail closed. Existing deterministic sorting, schema validation, risk overrides and detached reads remain intact.
+- Added regression tests for stable ordering/fingerprints, capability-change invalidation, count overflow, per-tool and aggregate byte overflow, invalid configuration, duplicate names, malformed JSON Schema, and defensive-copy behavior.
+- Alternatives: rely only on per-response HTTP byte bounds (rejected: multiple pages and cache aggregation can exceed the request bound); limit only tool count (rejected: one enormous schema can still exhaust memory/context); enforce count, per-tool and aggregate serialized budgets before cache persistence (selected).
+- Adversarial cases: malicious tool descriptions/schemas, duplicate names, invalid schema shapes, cache poisoning through mutated returned objects, and bool-as-int config values. This cache is not an authorization boundary; operator risk overrides and invocation approval remain separate.
+- Changed paths: `agent-platform/agent_platform/mcp/catalog.py`, `agent-platform/tests/test_mcp_catalog_bounds.py`.
+- Commits: catalog implementation `5fca3684e112b0b3b9a9c1c9f43f8e3e734cb735`; regression tests `87c96f837d5c543a68b2ff70ae916a29a004068e`.
+- Verification: GitHub file writes completed. Source and test read-back, commit metadata and blob SHA verification remain to be completed in this run. No local Python runtime is available through the repository connector; pytest, Ruff, mypy, package install, dependency/secret scans and integration smoke tests were NOT run. No test pass count is claimed.
+- Benchmark impact: no coding or Linux kernel benchmark executed; no accuracy, token, latency or cost claims. The catalog budget is a deterministic guardrail for context and memory usage, not a measured token reduction.
+- Remaining risks: `CatalogCache` is not yet wired into stateless transport discovery/listing in this slice; transport-level page count is bounded but aggregate schema storage is now independently bounded when callers use the cache. DNS-resolved egress policy, OAuth, full registry lifecycle, live progress, cancellation, GitHub MCP server integration, UI and runtime acceptance tests remain outstanding.
+- No hosted CI added; curriculum and `workflow-platform/` prototype untouched; no production-readiness claim.
