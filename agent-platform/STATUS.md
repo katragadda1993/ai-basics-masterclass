@@ -57,3 +57,17 @@
 - Remaining risks: traces are not yet emitted from model/MCP execution boundaries; current redaction and taxonomy are schema utilities, not a durable tracing pipeline. SDK-v1 DNS hostname pinning remains outstanding.
 - Next: wire diagnostic events into provider normalization and MCP dispatch; add contract fixtures for tool-call IDs, multiple calls, malformed arguments, finish reasons, streaming assembly and tool-result association. Then execute the test suite in a local runtime.
 - No hosted CI added; curriculum and `workflow-platform/` prototype untouched; no production-readiness claim.
+
+
+## Quality-gate record — 2026-12-19 (MCP redirect regression coverage)
+
+- Inspected the latest stateless MCP HTTP client and its existing transport tests before adding coverage.
+- Added `agent-platform/tests/test_mcp_redirect_policy.py` with mocked 301, 302, 303, 307 and 308 responses. Tests assert the client does not follow a redirect, forward configured credentials to the redirected origin, or replay the JSON-RPC body on a 307.
+- Design choice: keep redirects disabled rather than allowlist redirect destinations or attempt same-origin redirect following in the application layer. This is the narrowest credential-safe behavior for configured MCP endpoints; operators should configure the final canonical endpoint directly.
+- Changed paths: `agent-platform/tests/test_mcp_redirect_policy.py`, `agent-platform/IMPLEMENTATION-MATRIX.md`, `agent-platform/STATUS.md`.
+- Test execution: not run; this session had GitHub repository access but no local Python runtime. No pass count is claimed.
+- Remaining risks: hostname DNS resolution/pinning and actual socket-level egress enforcement remain outstanding. MockTransport tests establish redirect policy only; they do not prove DNS rebinding resistance or live TLS behavior.
+- Alternatives considered: follow same-origin redirects (less strict and introduces origin canonicalization edge cases); follow only explicitly allowlisted redirect hosts (still permits credential/body forwarding to a second trust domain); reject all redirects (selected).
+- Benchmark impact: no model or coding benchmark run. This adds security regression coverage without claiming a runtime security improvement.
+- Next: implement a DNS-pinned connection backend or adopt a separately tested SDK transport hook; then run the full quality gate in a real checkout.
+- No hosted CI added; no curriculum/prototype changes; no production-readiness claim.
