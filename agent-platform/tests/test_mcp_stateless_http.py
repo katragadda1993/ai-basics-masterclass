@@ -28,6 +28,31 @@ def test_endpoint_policy_rejects_remote_cleartext_and_ungranted_hosts():
         validate_endpoint(cfg(endpoint="https://evil.example/mcp"))
 
 
+@pytest.mark.parametrize("header", [
+    "Host", "Content-Length", "Transfer-Encoding", "Connection",
+    "Accept", "Content-Type", "MCP-Protocol-Version", "Mcp-Method",
+    "Mcp-Name", "Mcp-Param-Token",
+])
+def test_config_cannot_override_transport_owned_headers(header):
+    with pytest.raises(ValueError, match="reserved"):
+        validate_endpoint(cfg(headers={header: "attacker-controlled"}))
+
+
+def test_config_header_names_are_case_insensitively_unique():
+    with pytest.raises(ValueError, match="duplicate"):
+        validate_endpoint(cfg(headers={
+            "X-Workspace": "one",
+            "x-workspace": "two",
+        }))
+
+
+def test_custom_authentication_and_application_headers_remain_supported():
+    assert validate_endpoint(cfg(headers={
+        "Authorization": "Bearer secret-reference-value",
+        "X-Tenant": "engineering",
+    })) == "http://127.0.0.1:8765/mcp"
+
+
 @pytest.mark.asyncio
 async def test_stateless_json_envelope_and_tool_call_headers():
     observed = {}
