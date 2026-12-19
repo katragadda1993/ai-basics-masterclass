@@ -33,7 +33,14 @@ class MCPHTTPServerConfig:
 
 
 def validate_http_endpoint(config: MCPHTTPServerConfig) -> str:
-    """Require an exact host grant; permit cleartext only for literal loopback."""
+    """Require an exact host grant and reject special-use IP destinations.
+
+    RFC1918/ULA addresses remain usable for explicitly allowlisted enterprise
+    services. Link-local, multicast, unspecified, reserved and HTTPS loopback
+    literals are rejected even if accidentally added to the host allowlist.
+    DNS names still require deployment-level egress controls and connection-time
+    address pinning to fully prevent rebinding.
+    """
     if not config.server_id or len(config.server_id) > 128:
         raise ValueError("invalid server ID")
     if config.protocol_version != SDK_V1_PROTOCOL_VERSION:
@@ -56,13 +63,23 @@ def validate_http_endpoint(config: MCPHTTPServerConfig) -> str:
     allowed = {item.rstrip(".").lower() for item in config.allowed_hosts}
     if host not in allowed:
         raise ValueError("endpoint host is not explicitly allowlisted")
+    try:
+        address = ipaddress.ip_address(host)
+    except ValueError:
+        address = None
+    if address is not None:
+        effective_address = address.ipv4_mapped or address
+        if (
+            effective_address.is_link_local
+            or effective_address.is_multicast
+            or effective_address.is_unspecified
+            or effective_address.is_reserved
+            or (effective_address.is_loopback and parsed.scheme != "http")
+        ):
+            raise ValueError("endpoint resolves to a prohibited special-use IP literal")
     if parsed.scheme == "http":
-        try:
-            address = ipaddress.ip_address(host)
-        except ValueError as exc:
-            raise ValueError("cleartext HTTP is allowed only for literal loopback IPs") from exc
-        if not address.is_loopback:
-            raise ValueError("cleartext HTTP is allowed only for loopback")
+        if address is None or not address.is_loopback:
+            raise ValueError("cleartext HTTP is allowed only for literal loopback IPs")
     if parsed.port is not None and not 1 <= parsed.port <= 65535:
         raise ValueError("invalid endpoint port")
     for key, value in config.headers.items():
