@@ -91,11 +91,29 @@ def validate_endpoint(config: StatelessHTTPConfig) -> str:
     if parsed.scheme == "http":
         if address is None or not address.is_loopback:
             raise ValueError("cleartext HTTP is allowed only for literal loopback IPs")
+    # Transport-owned headers must have one authoritative value. Allowing a
+    # configured Host/Content-Length/MCP header to coexist with the values
+    # generated below can create request-smuggling or routing ambiguity.
+    reserved_headers = {
+        "host", "content-length", "transfer-encoding", "connection",
+        "proxy-connection", "keep-alive", "te", "trailer", "upgrade",
+        "expect", "accept", "content-type",
+    }
+    seen_headers: set[str] = set()
     for key, value in config.headers.items():
-        if not isinstance(key, str) or not isinstance(value, str) or not key or any(
-            char in key + value for char in "\r\n"
+        if (
+            not isinstance(key, str)
+            or not isinstance(value, str)
+            or not re.fullmatch(r"[!#$%&'*+.^_`|~0-9A-Za-z-]+", key)
+            or any(char in value for char in "\r\n")
         ):
             raise ValueError("invalid HTTP header")
+        normalized = key.casefold()
+        if normalized in seen_headers:
+            raise ValueError("duplicate HTTP header names are forbidden")
+        seen_headers.add(normalized)
+        if normalized in reserved_headers or normalized.startswith("mcp-"):
+            raise ValueError("configured HTTP header is reserved for the MCP transport")
     return config.endpoint
 
 
