@@ -336,3 +336,51 @@ async def test_server_discover_accepts_omitted_optional_server_info():
     async with StatelessMCPHTTPConnection(cfg(), transport=httpx.MockTransport(handler)) as conn:
         result = await conn.discover()
     assert result["supportedVersions"] == ["2026-07-28"]
+
+
+@pytest.mark.asyncio
+async def test_protocol_negotiation_selects_only_implemented_version():
+    observed = []
+
+    async def handler(request: httpx.Request):
+        body = json.loads(request.content)
+        observed.append(body["params"]["_meta"][
+            "io.modelcontextprotocol/protocolVersion"
+        ])
+        if body["method"] == "server/discover":
+            result = {
+                "supportedVersions": ["2025-11-25", "2026-07-28"],
+                "capabilities": {}, "ttlMs": 0, "cacheScope": "private",
+            }
+        else:
+            result = {"tools": []}
+        return httpx.Response(200, json={
+            "jsonrpc": "2.0", "id": body["id"], "result": result,
+        })
+
+    async with StatelessMCPHTTPConnection(
+        cfg(), transport=httpx.MockTransport(handler)
+    ) as conn:
+        assert await conn.negotiate_protocol() == PROTOCOL_VERSION
+        await conn.list_tools()
+
+    assert observed == [PROTOCOL_VERSION, PROTOCOL_VERSION]
+
+
+@pytest.mark.asyncio
+async def test_protocol_negotiation_fails_closed_for_legacy_only_server():
+    async def handler(request: httpx.Request):
+        body = json.loads(request.content)
+        return httpx.Response(200, json={
+            "jsonrpc": "2.0", "id": body["id"], "result": {
+                "supportedVersions": ["2025-11-25"],
+                "capabilities": {}, "ttlMs": 0, "cacheScope": "private",
+            },
+        })
+
+    async with StatelessMCPHTTPConnection(
+        cfg(), transport=httpx.MockTransport(handler)
+    ) as conn:
+        with pytest.raises(RuntimeError, match="no protocol version"):
+            await conn.negotiate_protocol()
+        assert conn.protocol_version == PROTOCOL_VERSION
