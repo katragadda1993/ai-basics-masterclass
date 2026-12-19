@@ -411,3 +411,95 @@ async def test_protocol_negotiation_fails_closed_for_legacy_only_server():
         with pytest.raises(RuntimeError, match="no protocol version"):
             await conn.negotiate_protocol()
         assert conn.protocol_version == PROTOCOL_VERSION
+
+
+@pytest.mark.asyncio
+async def test_tools_list_rejects_page_larger_than_local_bound():
+    async def handler(request: httpx.Request):
+        body = json.loads(request.content)
+        return httpx.Response(200, json={
+            "jsonrpc": "2.0", "id": body["id"], "result": {
+                "tools": [
+                    {"name": "one", "inputSchema": {"type": "object"}},
+                    {"name": "two", "inputSchema": {"type": "object"}},
+                ],
+            },
+        })
+
+    async with StatelessMCPHTTPConnection(
+        cfg(), transport=httpx.MockTransport(handler)
+    ) as conn:
+        with pytest.raises(ValueError, match="page-size limit"):
+            await conn.list_tools(page_size=1)
+
+
+@pytest.mark.asyncio
+async def test_tools_list_rejects_aggregate_tool_count_before_next_page():
+    async def handler(request: httpx.Request):
+        body = json.loads(request.content)
+        return httpx.Response(200, json={
+            "jsonrpc": "2.0", "id": body["id"], "result": {
+                "tools": [
+                    {"name": "one", "inputSchema": {"type": "object"}},
+                    {"name": "two", "inputSchema": {"type": "object"}},
+                ],
+                "nextCursor": "next",
+            },
+        })
+
+    async with StatelessMCPHTTPConnection(
+        cfg(), transport=httpx.MockTransport(handler)
+    ) as conn:
+        with pytest.raises(ValueError, match="tool-count limit"):
+            await conn.list_tools(page_size=2, max_tools=1)
+
+
+@pytest.mark.asyncio
+async def test_tools_list_enforces_aggregate_bytes_and_page_count():
+    async def large_handler(request: httpx.Request):
+        body = json.loads(request.content)
+        return httpx.Response(200, json={
+            "jsonrpc": "2.0", "id": body["id"], "result": {
+                "tools": [{
+                    "name": "large", "description": "x" * 100,
+                    "inputSchema": {"type": "object"},
+                }],
+            },
+        })
+
+    async with StatelessMCPHTTPConnection(
+        cfg(), transport=httpx.MockTransport(large_handler)
+    ) as conn:
+        with pytest.raises(ValueError, match="aggregate size limit"):
+            await conn.list_tools(max_catalog_bytes=64)
+
+    async def paging_handler(request: httpx.Request):
+        body = json.loads(request.content)
+        return httpx.Response(200, json={
+            "jsonrpc": "2.0", "id": body["id"], "result": {
+                "tools": [], "nextCursor": f"page-{body['id']}",
+            },
+        })
+
+    async with StatelessMCPHTTPConnection(
+        cfg(), transport=httpx.MockTransport(paging_handler)
+    ) as conn:
+        with pytest.raises(ValueError, match="page limit"):
+            await conn.list_tools(max_pages=2)
+
+
+@pytest.mark.asyncio
+async def test_tools_list_rejects_oversized_pagination_cursor():
+    async def handler(request: httpx.Request):
+        body = json.loads(request.content)
+        return httpx.Response(200, json={
+            "jsonrpc": "2.0", "id": body["id"], "result": {
+                "tools": [], "nextCursor": "x" * 4097,
+            },
+        })
+
+    async with StatelessMCPHTTPConnection(
+        cfg(), transport=httpx.MockTransport(handler)
+    ) as conn:
+        with pytest.raises(ValueError, match="pagination cursor"):
+            await conn.list_tools()
