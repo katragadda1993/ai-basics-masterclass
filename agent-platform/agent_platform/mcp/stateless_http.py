@@ -19,6 +19,8 @@ import httpx
 from agent_platform.mcp.header_params import extract_parameter_headers, header_annotations
 
 PROTOCOL_VERSION = "2026-07-28"
+# Only advertise versions for which this adapter implements the complete wire format.
+SUPPORTED_PROTOCOL_VERSIONS = (PROTOCOL_VERSION,)
 
 
 def _encode_header_value(value: str) -> str:
@@ -87,6 +89,7 @@ class StatelessMCPHTTPConnection:
         self._transport = transport
         self._client: httpx.AsyncClient | None = None
         self._next_id = 0
+        self.protocol_version = PROTOCOL_VERSION
 
     async def __aenter__(self) -> "StatelessMCPHTTPConnection":
         self._client = httpx.AsyncClient(
@@ -110,7 +113,7 @@ class StatelessMCPHTTPConnection:
         request_id = self._next_id
         progress_token = f"{self.config.server_id}:{request_id}"
         meta = {
-            "io.modelcontextprotocol/protocolVersion": PROTOCOL_VERSION,
+            "io.modelcontextprotocol/protocolVersion": self.protocol_version,
             "io.modelcontextprotocol/clientInfo": {
                 "name": self.config.client_name, "version": self.config.client_version
             },
@@ -125,7 +128,7 @@ class StatelessMCPHTTPConnection:
             **dict(self.config.headers),
             "Accept": "application/json, text/event-stream",
             "Content-Type": "application/json",
-            "MCP-Protocol-Version": PROTOCOL_VERSION,
+            "MCP-Protocol-Version": self.protocol_version,
             "Mcp-Method": method,
         }
         header_name = name
@@ -331,6 +334,26 @@ class StatelessMCPHTTPConnection:
         ):
             raise ValueError("malformed server/discover cache metadata")
         return result
+
+    async def negotiate_protocol(self) -> str:
+        """Select a protocol version implemented by this adapter.
+
+        Discovery itself uses the current stateless wire version. A server that
+        advertises only initialization-era versions is not compatible with this
+        adapter; the caller must route it to the separate SDK-v1 transport.
+        """
+        discovery = await self.discover()
+        advertised = discovery["supportedVersions"]
+        selected = next(
+            (version for version in SUPPORTED_PROTOCOL_VERSIONS if version in advertised),
+            None,
+        )
+        if selected is None:
+            raise RuntimeError(
+                "MCP server has no protocol version supported by the stateless HTTP adapter"
+            )
+        self.protocol_version = selected
+        return selected
 
     async def list_tools(self, *, page_size: int = 100) -> list[dict[str, Any]]:
         if not 1 <= page_size <= 1000:
