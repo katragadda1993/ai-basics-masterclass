@@ -273,3 +273,18 @@
 - Remaining risks: discovery is still not wired into registry negotiation; mutual-version selection/retry, Multi Round-Trip Requests, resource/prompt support, subscriptions, OAuth, authenticated approval UI, durable auditing and end-to-end MCP acceptance tests remain outstanding. No GitHub MCP server credentials are configured.
 - Public sources checked 2026-12-19: official discovery schema https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/docs/specification/2026-07-28/server/discover.mdx and version negotiation https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/docs/specification/2026-07-28/basic/versioning.mdx. The published DiscoverResult uses `supportedVersions`; server identity is under `_meta` and is SHOULD-level metadata.
 - No hosted CI added; curriculum and `workflow-platform/` prototype untouched; no production-readiness claim.
+
+
+## Quality-gate record — 2026-12-19 (registry-owned stateless MCP negotiation)
+
+- Re-inspected the README, matrix, registry, stateless transport, invocation gate and tests. Stateless config was accepted, but the registry called tools/list without running the connection's negotiate_protocol hook.
+- Registry startup now awaits the optional hook before tool discovery and rejects an empty/non-string selected version. Legacy SDK connections retain their SDK-managed handshake. Negotiation failure follows existing cleanup and FAILED-state behavior.
+- Added regression tests for negotiation-before-list and cleanup after negotiation failure.
+- Alternatives: force legacy connections to add a no-op hook (rejected); hide negotiation inside list_tools (rejected); optional explicit lifecycle hook (selected).
+- Security/recovery: no downgrade; failed negotiation is fail-closed. Discovery does not authenticate the server; application factory still owns endpoint/command policy.
+- Changed paths: agent-platform/agent_platform/mcp/registry.py, agent-platform/tests/test_mcp_registry.py, agent-platform/IMPLEMENTATION-MATRIX.md, agent-platform/README.md.
+- Commits: registry 9a54c6673166e655dad14548be75eeaf7711cc26; tests 35b730c45345b84a8cd0c31ca093817774c2c8a2; matrix 377bcdcc005f4160e1b344fbbad7fdff66f6108c; README af94c0b3181981dfdf3c3f1fd453b42ecee01433.
+- Verification: GitHub writes succeeded. Local pytest, Ruff, mypy, package install, live MCP smoke tests, dependency/secret scans and egress tests were not run; no runtime pass count is claimed. Source/test read-back is being verified separately.
+- Benchmark impact: no general coding or Linux kernel benchmark executed; no accuracy, token, cost or latency claims.
+- Next: implement an application-owned stateless manager/factory with DNS-resolved egress policy, then run mock HTTP MCP tests for discovery, JSON/SSE, timeout, cancellation and reconnect.
+- No hosted CI; curriculum and workflow-platform prototype untouched; no production-readiness claim.
