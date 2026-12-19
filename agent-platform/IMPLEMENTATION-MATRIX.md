@@ -67,3 +67,5 @@ Do not infer deployment readiness from the presence of the package core.
 | Capability | Status | Evidence / limitation |
 |---|---|---|
 | Bounded active capability-probe orchestration | implemented | Per-feature async callbacks, concurrency/deadline bounds, cancellation propagation, secret-safe failure classification and tri-state profile output. No concrete provider adapter or live probe has run. |
+
+| Local Ollama native chat adapter | implemented | Non-streaming `/api/chat`, exact model ID, optional tool schemas, strict normalization and sanitized transport failures; loopback literal-IP only. MockTransport tests authored, not executed; no live Ollama probe. |
