@@ -100,8 +100,13 @@ class DiagnosticTrace:
     def to_dict(self) -> dict[str, Any]:
         data = asdict(self)
         data["failure_class"] = self.failure_class.value
-        data["metadata"] = redact(self.metadata)
-        return data
+        # Redact the complete serialized record, not metadata alone: stage,
+        # outcome, provider/model identifiers can contain URLs or accidental
+        # credential-bearing values supplied by adapters.
+        safe = redact(data)
+        if not isinstance(safe, dict):
+            raise TypeError("diagnostic redaction did not return an object")
+        return safe
 
 
 # Error-code matching precedes stage matching: a model gateway can fail because
