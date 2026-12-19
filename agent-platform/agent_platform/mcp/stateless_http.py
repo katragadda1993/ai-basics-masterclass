@@ -381,13 +381,35 @@ class StatelessMCPHTTPConnection:
         self.protocol_version = selected
         return selected
 
-    async def list_tools(self, *, page_size: int = 100) -> list[dict[str, Any]]:
-        if not 1 <= page_size <= 1000:
-            raise ValueError("page_size must be in [1, 1000]")
+    async def list_tools(
+        self, *, page_size: int = 100, max_tools: int = 256,
+        max_pages: int = 100, max_catalog_bytes: int = 2_097_152,
+        max_tool_bytes: int = 131_072,
+    ) -> list[dict[str, Any]]:
+        """Fetch a catalog with independent page, count and byte budgets.
+
+        MCP pagination exposes an opaque cursor, not a page-size parameter.
+        Enforce the requested local page bound against each server response.
+        """
+        limits = (
+            ("page_size", page_size, 1, 256),
+            ("max_tools", max_tools, 1, 10_000),
+            ("max_pages", max_pages, 1, 1_000),
+            ("max_catalog_bytes", max_catalog_bytes, 1, 16_777_216),
+            ("max_tool_bytes", max_tool_bytes, 1, 1_048_576),
+        )
+        for label, value, lower, upper in limits:
+            if isinstance(value, bool) or not isinstance(value, int) or not lower <= value <= upper:
+                raise ValueError(f"{label} must be an integer in [{lower}, {upper}]")
         cursor: str | None = None
         tools: list[dict[str, Any]] = []
         seen_cursors: set[str] = set()
+        total_bytes = 0
+        pages = 0
         while True:
+            pages += 1
+            if pages > max_pages:
+                raise ValueError("MCP pagination exceeded the configured page limit")
             params: dict[str, Any] = {}
             if cursor is not None:
                 params["cursor"] = cursor
@@ -395,6 +417,8 @@ class StatelessMCPHTTPConnection:
             batch = result.get("tools")
             if not isinstance(batch, list) or any(not isinstance(item, dict) for item in batch):
                 raise ValueError("malformed tools/list result")
+            if len(batch) > page_size:
+                raise ValueError("MCP tools/list page exceeded the configured page-size limit")
             for tool in batch:
                 schema = tool.get("inputSchema", {})
                 if not isinstance(schema, dict):
@@ -405,15 +429,31 @@ class StatelessMCPHTTPConnection:
                     # Per MCP, an invalid x-mcp-header annotation invalidates
                     # this tool definition, not the entire tools/list response.
                     continue
+                try:
+                    encoded = json.dumps(
+                        tool, sort_keys=True, separators=(",", ":"),
+                        ensure_ascii=False, allow_nan=False,
+                    ).encode("utf-8")
+                except (TypeError, ValueError) as exc:
+                    raise ValueError("MCP tool definition is not valid JSON data") from exc
+                if len(encoded) > max_tool_bytes:
+                    raise ValueError("MCP tool exceeded the per-tool size limit")
+                if len(tools) >= max_tools:
+                    raise ValueError("MCP tool catalog exceeded the tool-count limit")
+                total_bytes += len(encoded)
+                if total_bytes > max_catalog_bytes:
+                    raise ValueError("MCP tool catalog exceeded the aggregate size limit")
                 tools.append(tool)
             next_cursor = result.get("nextCursor")
             if next_cursor is None:
                 return tools
-            if not isinstance(next_cursor, str) or not next_cursor or next_cursor in seen_cursors:
+            if (
+                not isinstance(next_cursor, str) or not next_cursor
+                or len(next_cursor.encode("utf-8")) > 4096
+                or next_cursor in seen_cursors
+            ):
                 raise ValueError("invalid or repeated MCP pagination cursor")
             seen_cursors.add(next_cursor)
-            if len(seen_cursors) > 1000:
-                raise ValueError("MCP pagination exceeded the 1000-page safety limit")
             cursor = next_cursor
 
     async def call_tool_with_schema(
