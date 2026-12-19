@@ -51,3 +51,5 @@ Do not infer deployment readiness from the presence of the package core.
 | SSE framing / provider streaming integration | planned | The assembler accepts decoded JSON chunks only. HTTP/SSE decoding, cancellation and provider adapter wiring remain separate work. |
 
 | Linux kernel/driver benchmark v1 | implemented | Ten fixed tasks with acceptance criteria and weighted scoring, pinned to upstream linux-stable v6.18.68 commit `a3c82e3f4eda6662daba4bc5b67b4078cc76aa60`; task execution and baseline results not yet run |
+
+| MCP transport header ownership | implemented | Stateless 2026-07-28 HTTP config rejects duplicate/case-variant headers and transport-owned framing, routing and MCP headers; authentication/application headers remain allowed. Regression tests authored, runtime execution pending. |
