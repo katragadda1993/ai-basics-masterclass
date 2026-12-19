@@ -6,7 +6,7 @@ chunks into the provider-neutral turn contract and never executes returned tools
 from __future__ import annotations
 
 import json
-from collections.abc import Mapping
+from collections.abc import AsyncIterator, Mapping
 from typing import Any
 
 import httpx
@@ -17,6 +17,39 @@ from agent_platform.provider_contracts import (
     ProviderProtocolError,
     normalize_chat_completion,
 )
+
+
+async def _bounded_lines(
+    response: httpx.Response, *, max_line_bytes: int, max_total_bytes: int
+) -> AsyncIterator[str]:
+    """Split byte chunks without allowing an unterminated line to grow unbounded."""
+    pending = bytearray()
+    total = 0
+    async for chunk in response.aiter_bytes():
+        total += len(chunk)
+        if total > max_total_bytes:
+            raise ProviderProtocolError("Ollama stream byte limit exceeded")
+        offset = 0
+        while offset < len(chunk):
+            newline = chunk.find(b"\\n", offset)
+            end = len(chunk) if newline < 0 else newline
+            segment = chunk[offset:end]
+            if len(pending) + len(segment) > max_line_bytes:
+                raise ProviderProtocolError("Ollama stream byte limit exceeded")
+            pending.extend(segment)
+            if newline < 0:
+                break
+            try:
+                yield pending.decode("utf-8")
+            except UnicodeDecodeError as exc:
+                raise ProviderProtocolError("Ollama stream contains invalid UTF-8") from exc
+            pending.clear()
+            offset = newline + 1
+    if pending:
+        try:
+            yield pending.decode("utf-8")
+        except UnicodeDecodeError as exc:
+            raise ProviderProtocolError("Ollama stream contains invalid UTF-8") from exc
 
 
 async def stream_chat(
@@ -32,9 +65,9 @@ async def stream_chat(
 ) -> NormalizedAssistantTurn:
     """Consume bounded Ollama NDJSON chunks and return one normalized turn.
 
-    Ollama's native stream uses one JSON object per line. Tool calls are
-    accumulated in arrival order. This deliberately does not execute tools;
-    callers must route the normalized result through the shared invocation gate.
+    The byte stream is split incrementally: an attacker cannot force the adapter
+    to buffer an arbitrarily long unterminated NDJSON record before the line
+    limit is checked. Tool calls remain proposals and are never executed here.
     """
     if not isinstance(model, str) or not model.strip() or len(model) > 256:
         raise ValueError("model must be a non-empty exact model identifier")
@@ -56,7 +89,6 @@ async def stream_chat(
     http = client or httpx.AsyncClient(timeout=config.timeout_seconds)
     content: list[str] = []
     calls: list[dict[str, Any]] = []
-    total_bytes = 0
     chunk_count = 0
     done_reason: str | None = None
     saw_done = False
@@ -68,16 +100,14 @@ async def stream_chat(
             headers={"Accept": "application/x-ndjson, application/json"},
         ) as response:
             response.raise_for_status()
-            async for line in response.aiter_lines():
+            async for line in _bounded_lines(
+                response, max_line_bytes=max_line_bytes, max_total_bytes=max_total_bytes
+            ):
                 if not line:
                     continue
-                encoded = line.encode("utf-8")
                 chunk_count += 1
-                total_bytes += len(encoded)
                 if chunk_count > max_chunks:
                     raise ProviderProtocolError("Ollama stream chunk limit exceeded")
-                if len(encoded) > max_line_bytes or total_bytes > max_total_bytes:
-                    raise ProviderProtocolError("Ollama stream byte limit exceeded")
                 if saw_done:
                     raise ProviderProtocolError("Ollama stream contains data after done")
                 try:
