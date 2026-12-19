@@ -206,3 +206,19 @@
 - Remaining risks: provider-specific adapters and active probes remain unwired; DNS-pinned MCP transport, complete server lifecycle and runnable product/UI remain incomplete.
 - Next milestone: wire a provider-specific local probe adapter and streaming contract through secure tool dispatch; continue remote MCP DNS pinning.
 - No hosted CI; curriculum and prototype directory untouched; no production-readiness claim.
+
+
+## Quality-gate record — 2026-12-20 (local Ollama provider vertical slice)
+
+- Inspected the latest repository state, provider normalization contracts, capability profiles, package dependencies, README, matrix and previous status entry. The repo had deterministic mock provider tests and a bounded capability probe coordinator, but no real provider adapter.
+- Added `agent_platform.ollama_provider.OllamaChatProvider` for native Ollama `POST /api/chat` with `stream:false`, exact model identifiers, optional tool schemas, strict conversion of Ollama object arguments into the provider-neutral Chat Completions contract, and sanitized HTTP/timeout failures.
+- Security policy: this adapter accepts only plain HTTP to a literal loopback IP. It rejects DNS hostnames, non-loopback addresses, HTTPS, URL credentials, query strings and fragments. This deliberately avoids silently allowing cloud egress from the local provider. Remote providers require separate explicit adapters and disclosure. The adapter never executes tool calls; the caller must route normalized calls through the existing schema/grant/approval/audit gate.
+- Added MockTransport tests for endpoint policy, exact model ID/request mode, tool-call argument normalization, malformed tool arguments and secret-safe HTTP errors.
+- Alternatives considered: reuse OpenAI-compatible `/v1/chat/completions` (rejected for the first adapter because native Ollama's tool argument shape and API behavior differ); add a generic remote OpenAI-compatible adapter (rejected because it expands egress policy and compatibility assumptions); native local Ollama adapter with strict loopback policy (selected).
+- Changed paths: `agent-platform/agent_platform/ollama_provider.py`, `agent-platform/tests/test_ollama_provider.py`, `agent-platform/docs/OLLAMA_PROVIDER.md`, `agent-platform/README.md`, `agent-platform/IMPLEMENTATION-MATRIX.md`, `agent-platform/STATUS.md`.
+- Commits: `802b4b887e28686bf9bb83cc9f7687a45b47bc3d` (adapter), `1e24a1b9edf7e3372f51f11498d07f10d43cf1ef` (tests), `f5ba6a3fe993d6be4ffe38d08e807c6847690c3d` (provider notes); README/matrix/status updates follow.
+- Verification: GitHub file writes and source read-back are available. No local checkout or Python execution runtime is exposed by this connector, so pytest, Ruff, mypy, package install and live Ollama smoke tests were not run. No automated pass count or actual provider capability claim is made.
+- Benchmark impact: enables future real local-provider evaluation while preserving the same normalization boundary; no benchmark campaign or quality/latency/token improvement is claimed.
+- Remaining risks: streaming and streaming tool deltas are not wired; capability probes remain adapter-supplied and have not been executed against a model; the adapter is not yet connected to a task engine or UI. The MCP SDK-v1 DNS hostname resolution/pinning and egress policy remain high-priority security work.
+- Next milestone: add bounded Ollama streaming chunk assembly and cancellation tests, then connect normalized calls to the shared invocation gate without bypassing approval checks. Preserve local-only behavior and do not claim live compatibility until a user-run smoke test passes.
+- No hosted CI added; curriculum and `workflow-platform/` prototype untouched; no production-readiness claim.
