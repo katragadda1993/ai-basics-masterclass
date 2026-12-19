@@ -151,7 +151,7 @@ pytest -q tests/test_mock_provider.py tests/test_provider_contracts.py
 
 ## Local Ollama provider (new)
 
-`agent_platform.ollama_provider.OllamaChatProvider` calls Ollama's native `/api/chat` endpoint with exact model IDs and normalizes native object-valued tool arguments into the provider-neutral contract. The endpoint policy is deliberately loopback-only and rejects hostnames, remote addresses, URL credentials and query/fragment components. The adapter never executes tools: normalized calls must pass through the shared grant/schema/approval/audit gate. Streaming, live capability probes and a real Ollama smoke test remain outstanding. See [Ollama provider notes](docs/OLLAMA_PROVIDER.md).
+`agent_platform.ollama_provider.OllamaChatProvider` calls Ollama's native `/api/chat` endpoint with exact model IDs and normalizes native object-valued tool arguments into the provider-neutral contract. The endpoint policy is deliberately loopback-only and rejects hostnames, remote addresses, URL credentials and query/fragment components. The adapter never executes tools: normalized calls must pass through the shared grant/schema/approval/audit gate. Incremental UI delivery, live capability probes and a real Ollama smoke test remain outstanding. See [Ollama provider notes](docs/OLLAMA_PROVIDER.md).
 
 
 ## Ollama NDJSON streaming (2026-12-20)
