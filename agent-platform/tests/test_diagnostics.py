@@ -67,3 +67,16 @@ def test_redacts_private_key_material():
     result = redact(value)
     assert "private-material" not in result
     assert "[REDACTED PRIVATE KEY]" in result
+
+
+def test_provider_protocol_error_is_not_misclassified_as_model_reasoning():
+    # Stage names often include "model"; the stable protocol error must win.
+    assert classify_failure("model_gateway", "tool_call_id_missing") is FailureClass.PROVIDER_PROTOCOL
+    assert classify_failure("model_gateway", "tool_result_mismatch") is FailureClass.PROVIDER_PROTOCOL
+    assert classify_failure("model_gateway", "stream_assembly_error") is FailureClass.PROVIDER_PROTOCOL
+
+
+def test_specific_tool_schema_and_context_errors_override_generic_stage():
+    assert classify_failure("model_gateway", "tool_arguments_invalid") is FailureClass.TOOL_SCHEMA
+    assert classify_failure("model_gateway", "context_length_exceeded") is FailureClass.CONTEXT_TRUNCATION
+    assert classify_failure("model_gateway", "model_refusal") is FailureClass.MODEL_REASONING
