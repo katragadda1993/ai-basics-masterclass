@@ -120,7 +120,7 @@ def test_stream_rejects_changed_call_id_and_truncated_arguments():
 
 
 def test_stream_enforces_chunk_content_and_argument_budgets():
-    with pytest.raises(ProviderProtocolError, match="chunk limit"):
+    with pytest.raises(ValueError, match="max_chunks"):
         assemble_chat_completion_stream([stream_chunk({}, finish="stop")], max_chunks=0)
     with pytest.raises(ProviderProtocolError, match="content limit"):
         assemble_chat_completion_stream([
