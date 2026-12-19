@@ -119,6 +119,7 @@ def assemble_chat_completion_stream(
     max_chunks: int = 4096,
     max_content_chars: int = 1_000_000,
     max_argument_chars: int = 256_000,
+    max_tool_calls: int = 128,
 ) -> NormalizedAssistantTurn:
     """Assemble decoded Chat Completions stream chunks into one strict turn.
 
@@ -132,6 +133,7 @@ def assemble_chat_completion_stream(
         ("max_chunks", max_chunks),
         ("max_content_chars", max_content_chars),
         ("max_argument_chars", max_argument_chars),
+        ("max_tool_calls", max_tool_calls),
     ):
         if isinstance(limit, bool) or not isinstance(limit, int) or limit <= 0:
             raise ValueError(f"{name} must be a positive integer")
@@ -179,6 +181,8 @@ def assemble_chat_completion_stream(
             index = raw.get("index")
             if isinstance(index, bool) or not isinstance(index, int) or index < 0:
                 raise ProviderProtocolError("stream tool call index must be non-negative")
+            if index not in calls and len(calls) >= max_tool_calls:
+                raise ProviderProtocolError("stream tool call count limit exceeded")
             state = calls.setdefault(index, {"id": None, "type": None, "name": "", "arguments": ""})
             call_id = raw.get("id")
             if call_id is not None:
