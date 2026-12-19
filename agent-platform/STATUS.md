@@ -1,3 +1,16 @@
+## Quality-gate record — 2026-12-19 (complete diagnostic-record redaction)
+
+- Re-inspected the current diagnostic serializer and tests. The previous serializer redacted only `metadata`; stage, outcome, provider_id and model_id were serialized unchanged. These fields can be populated from adapter configuration and could accidentally contain URL userinfo or credential-like strings.
+- Changed `DiagnosticTrace.to_dict()` to redact the complete serialized record after normalizing the failure enum. The returned object shape is preserved and unsupported/non-JSON values remain bounded by the existing redactor.
+- Added a regression test with credential-bearing values in stage, outcome, provider_id and model_id; the test asserts the secret substrings are absent while the non-secret hostname remains.
+- Changed paths: `agent-platform/agent_platform/diagnostics.py`, `agent-platform/tests/test_diagnostics.py`, `agent-platform/STATUS.md`, `agent-platform/IMPLEMENTATION-MATRIX.md`.
+- Commits: implementation `543bcc2468360ca1fa19508f7d59987b8bfaaf15`; regression test `d960ebac8391a8b2b2dc777786f61abf790e538f`; status/matrix updates follow.
+- Verification: GitHub writes succeeded. Runtime pytest, Ruff, mypy and package smoke tests were not available in this run; no automated pass count is claimed.
+- Security trade-off: redacting the full record may redact benign strings that resemble credentials; this is intentionally fail-closed for diagnostic export. It does not replace structured secret references or logging-layer redaction.
+- Benchmark impact: no benchmark executed. This closes a diagnostic data-leak path and improves trustworthiness of future sanitized traces; no model quality or token-efficiency gain is claimed.
+- Next: instrument provider normalization to emit these trace records and add mocked tool-call/streaming contract tests; separately continue DNS-pinned MCP transport work.
+- No hosted CI added; curriculum and `workflow-platform/` prototype untouched; no production-readiness claim.
+
 
 
 ## Quality-gate record — 2026-12-19 (MCP HTTP special-use IP destination guard)
