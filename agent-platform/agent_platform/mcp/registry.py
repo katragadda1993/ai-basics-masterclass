@@ -9,8 +9,11 @@ from .catalog import CatalogCache
 from .connection_protocol import MCPConnectionFactoryProtocol, MCPConnectionManagerProtocol, MCPConnectionProtocol
 from .sdk_client import MCPServerConfig
 from .http_client import MCPHTTPServerConfig
+from .stateless_http import StatelessHTTPConfig
 
-MCPServerConfigLike = MCPServerConfig | MCPHTTPServerConfig
+# The registry owns lifecycle for all configured transports. The application-
+# supplied factory remains responsible for selecting a policy-enforcing manager.
+MCPServerConfigLike = MCPServerConfig | MCPHTTPServerConfig | StatelessHTTPConfig
 
 
 class ServerState(StrEnum):
