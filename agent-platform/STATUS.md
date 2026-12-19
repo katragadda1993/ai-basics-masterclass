@@ -1,3 +1,19 @@
+## Quality-gate record — 2026-12-19 (streamed tool-call cardinality bound)
+
+- Re-inspected the provider contract, streaming tests, documentation and implementation matrix. The stream assembler bounded chunk count, content size and per-call argument size, but did not cap the number of distinct tool-call indices. A malformed provider could therefore return many tiny calls within the chunk budget and amplify downstream validation/approval work.
+- Added a positive-integer `max_tool_calls` budget (default 128) and fail-closed rejection before allocating a new call state once the limit is reached. Existing per-call argument and aggregate content limits remain unchanged.
+- Added a regression test for three calls against a two-call budget; updated provider contract documentation and the implementation matrix.
+- Alternatives: rely only on max_chunks (rejected: one chunk can contain a large tool_calls array); rely on argument/content budgets (rejected: tiny calls still amplify dispatch); cap unique tool-call indices explicitly (selected).
+- Changed paths: `agent-platform/agent_platform/provider_contracts.py`, `agent-platform/tests/test_provider_contracts.py`, `agent-platform/docs/PROVIDER_CONTRACTS.md`, `agent-platform/IMPLEMENTATION-MATRIX.md`, `agent-platform/STATUS.md`.
+- Commits: source `f699ea75aadc9947a9b670a8f91255012fa734d7`; test `b98235a527063f8cd7e5913d67493e76322f33d8`; docs `9052c186e785b49f7d971318f9f2a3f89db6eb48`; matrix `26a8bb1b05a5a7e75e30d59dee76fb2521cdba24`; status update follows.
+- Verification: GitHub source writes succeeded. pytest, Ruff, mypy, package install and provider smoke tests were not executed because no local checkout/runtime was available through the repository connector. No automated pass count is claimed.
+- Benchmark impact: no general coding or Linux kernel benchmark executed. This bounds model-controlled tool-call fan-out before orchestration; no model quality, token, latency or task-success improvement is claimed.
+- Remaining risks: decoded chunk lists are materialized before this function receives them; SSE byte/time limits must be enforced by the transport. A mock provider adapter and continuation-after-tool-results integration test remain outstanding. Responses API event parsing is not implemented.
+- Current public protocol review: the official MCP revision `2026-07-28` is stateless for Streamable HTTP, removes protocol sessions and standalone GET streams, and requires per-POST metadata/routing headers plus request-scoped JSON/SSE responses. Keep this separate from the legacy SDK-v1 transport until the stateless adapter passes end-to-end interoperability. Sources: https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/docs/specification/2026-07-28/basic/transports/streamable-http.mdx and https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/docs/specification/2026-07-28/changelog.mdx.
+- Next milestone: add a mock provider adapter that consumes bounded decoded chunks, dispatches through the existing schema/grant/approval gate, associates tool results by exact call ID and resumes the assistant turn; then execute the local quality gate. Keep DNS-pinning remediation as a parallel MCP security blocker.
+- No hosted CI added; curriculum and `workflow-platform/` prototype untouched; no production-readiness claim.
+
+
 ## Quality-gate record — 2026-12-19 (complete diagnostic-record redaction)
 
 - Re-inspected the current diagnostic serializer and tests. The previous serializer redacted only `metadata`; stage, outcome, provider_id and model_id were serialized unchanged. These fields can be populated from adapter configuration and could accidentally contain URL userinfo or credential-like strings.
