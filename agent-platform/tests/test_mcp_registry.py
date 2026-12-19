@@ -224,3 +224,39 @@ def test_catalog_argument_validation_does_not_mutate_model_arguments():
     validated = catalog.validate_arguments("local", "read_item", arguments)
     assert validated == arguments
     assert validated is not arguments
+
+
+@pytest.mark.asyncio
+async def test_registry_accepts_stateless_http_config_without_legacy_handshake():
+    from agent_platform.mcp.stateless_http import StatelessHTTPConfig
+
+    observed = []
+
+    class StatelessManager(FakeConnection):
+        async def __aenter__(self):
+            observed.append("entered")
+            return self
+
+    modern_config = StatelessHTTPConfig(
+        server_id="modern-http",
+        endpoint="https://mcp.example.test/mcp",
+        allowed_hosts=frozenset({"mcp.example.test"}),
+    )
+    manager = StatelessManager()
+    registry = MCPServerRegistry(
+        CatalogCache(),
+        connection_factory=lambda supplied: (
+            observed.append(type(supplied).__name__) or manager
+        ),
+    )
+    await registry.register(
+        modern_config, risk_overrides={"list_items": "read"}
+    )
+
+    tools = await registry.connect("modern-http")
+
+    assert tools[0]["name"] == "list_items"
+    assert observed == ["StatelessHTTPConfig", "entered"]
+    assert (await registry.status("modern-http")) is ServerState.CONNECTED
+    await registry.disconnect("modern-http")
+    assert manager.closed
