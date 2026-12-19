@@ -27,7 +27,7 @@ separate from `MCPHTTPConnection`, which remains the SDK-v1 session adapter.
 
 This is not yet a complete MCP 2026-07-28 client. It now implements a validated `server/discover` request and exposes the advertised
 protocol versions, capabilities, server identity and cache metadata to the caller.
-It does not yet implement protocol-version negotiation, Multi Round-Trip Requests,
+It provides `negotiate_protocol()` for deterministic selection among versions implemented by this adapter (currently only `2026-07-28`), and fails closed when the server advertises no compatible version. This does not negotiate legacy initialization-based versions; callers must route those servers to the separate SDK-v1 transport. It does not yet implement Multi Round-Trip Requests,
 resources/prompts, subscriptions, OAuth, or registry lifecycle integration. Matching progress notifications are validated even without an async
 `progress_handler`; when supplied, the callback receives notification parameters
 without the opaque progress token. Matching progress values must be finite and
@@ -102,3 +102,15 @@ intersection.
 ## Specification wire-shape correction — 2026-12-19
 
 The discovery response uses `supportedVersions` (not `supportedVersions`). Server identity is carried in `_meta.io.modelcontextprotocol/serverInfo`, not a top-level `serverInfo` property. The parser and fixture tests now match the published 2026-07-28 wire format. This remains discovery validation only; protocol negotiation and registry activation are not implemented.
+
+
+## Protocol selection
+
+Call `await connection.negotiate_protocol()` after opening the connection and
+before listing tools or invoking operations. The adapter's supported-version
+preference list is explicit and contains only versions whose wire semantics it
+implements. Discovery advertising an older version is not treated as proof of
+compatibility: the adapter fails closed rather than sending stateless requests
+to an initialization-based server. Legacy servers must use the separate SDK-v1
+transport. The negotiated version is used consistently in request `_meta`
+and the `MCP-Protocol-Version` header.
