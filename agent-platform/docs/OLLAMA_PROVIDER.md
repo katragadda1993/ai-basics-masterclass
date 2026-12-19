@@ -1,61 +1,42 @@
 # Local Ollama provider
 
-The native provider supports Ollama `POST /api/chat` in both non-streaming and
-bounded NDJSON streaming modes.
-
-## Non-streaming
-
-`OllamaChatProvider.chat(...)` supports exact model IDs, ordinary messages,
-optional tool schemas, strict tool-call normalization and sanitized transport
-errors.
-
-## Streaming
-
-`stream_chat(...)` in `agent_platform.ollama_streaming` consumes one JSON
-object per non-empty line. It accumulates assistant content and native tool
-calls, then normalizes the completed turn through the same provider-neutral
-contract. It enforces configurable chunk, per-line byte and total byte limits.
-Malformed JSON, malformed tool arguments, HTTP errors, timeouts and a stream
-without a final `done: true` chunk fail closed.
-
-This is streaming transport consumption, not incremental UI delivery: the
-function returns after the complete turn has been assembled. It does not execute
-tools or continue the model conversation after tool results.
+The first concrete provider adapter uses Ollama's native `POST /api/chat` API
+with `stream: false`. It supports exact model IDs, ordinary messages, optional
+tool schemas, strict tool-call normalization and sanitized transport errors.
 
 ## Security boundary
 
-The endpoint policy is plain HTTP to a literal loopback IP address only.
-Hostnames (including `localhost`), remote endpoints, URL credentials, query
-strings and fragments are rejected. Remote organizational and commercial
-providers need separate explicitly configured adapters and outbound-data
-disclosure.
+The default and only accepted endpoint policy is plain HTTP to a literal loopback
+IP address. Hostnames (including `localhost`), remote endpoints, URL credentials,
+query strings and fragments are rejected. This prevents this adapter from silently
+becoming a cloud egress path. Remote organizational and commercial providers need
+separate explicitly configured adapters and outbound-data disclosure.
 
-The adapter does not execute tools. Its normalized calls must be sent through
-the existing schema/grant/approval/audit invocation gate. Ollama tool-call
-arguments are objects; the adapter serializes them into the strict
-provider-neutral Chat Completions contract. Synthetic call IDs are stable only
-within one response and must not be confused with provider-issued IDs.
+The adapter does not execute tools. Its normalized calls must be sent through the
+existing schema/grant/approval/audit invocation gate. Ollama tool-call arguments
+are objects; this adapter serializes them into the strict provider-neutral
+Chat Completions contract. Synthetic call IDs are stable only within one response
+and must not be confused with provider-issued IDs.
 
 ## Example
 
 ```python
-turn = await stream_chat(
-    config=OllamaConfig(),
+provider = OllamaChatProvider()
+turn = await provider.chat(
     model="qwen3",
     messages=[{"role": "user", "content": "Summarize the repository."}],
 )
 ```
 
-Focused tests:
+Streaming assembly, Responses API support, active capability probes and a live
+Ollama smoke test are not included in this slice. See the official API reference:
+https://docs.ollama.com/api/chat
 
-```bash
-pytest -q tests/test_ollama_provider.py tests/test_ollama_streaming.py
-```
 
-Tests use HTTPX MockTransport and do not require Ollama. They have been authored
-but not executed in this environment. A live Ollama smoke test is still pending.
+## Bounded NDJSON streaming
 
-Official references:
-- https://docs.ollama.com/api/chat
-- https://docs.ollama.com/capabilities/streaming
-- https://docs.ollama.com/capabilities/tool-calling
+`agent_platform.ollama_streaming.stream_chat` consumes Ollama's native newline-delimited JSON stream and returns a normalized assistant turn. It enforces chunk, line-byte and total-byte limits, rejects malformed JSON and incomplete streams, and sanitizes HTTP failures. It does not execute tools or expose incremental UI events; normalized tool calls must still pass through the shared authorization gate.
+
+Run focused mocked tests with `pytest -q tests/test_ollama_provider.py tests/test_ollama_streaming.py`. Runtime execution and a live Ollama smoke test remain pending.
+
+Official references: https://docs.ollama.com/capabilities/streaming and https://docs.ollama.com/api/chat
