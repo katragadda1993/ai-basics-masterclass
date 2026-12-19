@@ -91,6 +91,15 @@ class MCPServerRegistry:
                 manager = self._factory(entry.config)
                 connection: MCPConnectionProtocol = await manager.__aenter__()
                 entered = True
+                # Stateless transports must complete explicit protocol discovery
+                # and version selection before the first capability-dependent call.
+                # Legacy SDK connections intentionally have no such hook and retain
+                # their initialize/initialized handshake inside the SDK manager.
+                negotiate = getattr(connection, "negotiate_protocol", None)
+                if callable(negotiate):
+                    selected_version = await negotiate()
+                    if not isinstance(selected_version, str) or not selected_version:
+                        raise RuntimeError("MCP protocol negotiation returned no version")
                 tools = await connection.list_tools()
                 self.catalog.update(server_id, tools, risk_overrides=entry.risk_overrides)
             except BaseException as original:
