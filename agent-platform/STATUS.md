@@ -71,3 +71,16 @@
 - Benchmark impact: no model or coding benchmark run. This adds security regression coverage without claiming a runtime security improvement.
 - Next: implement a DNS-pinned connection backend or adopt a separately tested SDK transport hook; then run the full quality gate in a real checkout.
 - No hosted CI added; no curriculum/prototype changes; no production-readiness claim.
+
+
+## Quality-gate record — 2026-12-19 (MCP SSE total-stream budget)
+
+- Re-inspected the stateless MCP transport, existing SSE tests, provider capability profile and latest implementation matrix. Individual SSE data events were bounded, but total stream bytes were not. An endpoint could therefore keep a request alive with unbounded keepalive comments, empty events or unrelated notifications until the request deadline.
+- The stateless transport now applies the configured response-byte budget to the complete SSE stream as well as individual event data. The existing hard request deadline remains the independent time bound.
+- Added regression tests for comment/keepalive floods and unrelated notification floods. Both must fail closed once the total stream budget is exceeded.
+- Alternatives considered: rely on timeout only (rejected: permits excess bandwidth/CPU during the timeout window); bound data events only (existing gap: comments and unrelated events bypass); bound all received SSE line bytes plus retain the deadline (selected). The parser still uses HTTPX line iteration, so a single enormous line may be allocated by the HTTP stack before the post-yield byte check; lower-level chunk framing remains a future hardening item.
+- Changed paths: `agent-platform/agent_platform/mcp/stateless_http.py`, `agent-platform/tests/test_mcp_stateless_http.py`, `agent-platform/STATUS.md`, `agent-platform/IMPLEMENTATION-MATRIX.md`.
+- GitHub source/test writes succeeded. Runtime pytest, Ruff, mypy and live MCP interoperability were not executed in this session; no test pass count is claimed.
+- Benchmark impact: no coding or Linux kernel benchmark executed. This improves bounded-resource behavior of the MCP HTTP transport; no model quality, task success, latency or token savings are claimed.
+- Next: enforce a pre-allocation SSE line/chunk budget and connection-time DNS resolution pinning, then wire provider contract tests into an executable coding workflow.
+- No hosted CI added; curriculum and `workflow-platform/` prototype untouched; no production-readiness claim.
