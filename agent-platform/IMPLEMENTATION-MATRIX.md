@@ -49,3 +49,5 @@ Do not infer deployment readiness from the presence of the package core.
 |---|---|---|
 | Bounded Chat Completions stream chunk assembly | implemented | `assemble_chat_completion_stream` assembles fragmented assistant content and multiple tool calls by index, validates stable IDs and finish reason, enforces chunk/content/argument/tool-call-count budgets, and reuses strict JSON argument normalization. Unit tests authored; runtime execution pending. |
 | SSE framing / provider streaming integration | planned | The assembler accepts decoded JSON chunks only. HTTP/SSE decoding, cancellation and provider adapter wiring remain separate work. |
+
+| Linux kernel/driver benchmark v1 | implemented | Ten fixed tasks with acceptance criteria and weighted scoring, pinned to upstream linux-stable v6.18.68 commit `a3c82e3f4eda6662daba4bc5b67b4078cc76aa60`; task execution and baseline results not yet run |
