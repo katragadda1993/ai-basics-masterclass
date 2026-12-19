@@ -42,3 +42,10 @@ Do not infer deployment readiness from the presence of the package core.
 | Cross-origin redirect non-following tests | implemented | Added mocked 301/302/303/307/308 coverage for the stateless 2026-07-28 client; verifies only one request is sent and request credentials/body are not replayed to the redirect target. Authored but not runtime-executed. |
 
 | MCP stateless SSE total-stream and line budgets | implemented | Decoded chunks are byte-budgeted before application buffering; each unterminated line is bounded before UTF-8 decoding, with event and total-stream limits retained. Regression test authored but not runtime-executed; HTTPX still allocates each yielded network/decompression chunk before application checks. |
+
+## Provider streaming contract — 2026-12-19
+
+| Capability | Status | Evidence / limitation |
+|---|---|---|
+| Bounded Chat Completions stream chunk assembly | implemented | `assemble_chat_completion_stream` assembles fragmented assistant content and multiple tool calls by index, validates stable IDs and finish reason, enforces chunk/content/argument budgets, and reuses strict JSON argument normalization. Unit tests authored; runtime execution pending. |
+| SSE framing / provider streaming integration | planned | The assembler accepts decoded JSON chunks only. HTTP/SSE decoding, cancellation and provider adapter wiring remain separate work. |
