@@ -71,14 +71,26 @@ def validate_endpoint(config: StatelessHTTPConfig) -> str:
     allowed = {item.rstrip(".").lower() for item in config.allowed_hosts}
     if host not in allowed:
         raise ValueError("endpoint host is not explicitly allowlisted")
+    import ipaddress
+    try:
+        address = ipaddress.ip_address(host)
+    except ValueError:
+        address = None
+    if address is not None:
+        effective = (
+            address.ipv4_mapped
+            if isinstance(address, ipaddress.IPv6Address) and address.ipv4_mapped is not None
+            else address
+        )
+        if (
+            effective.is_link_local or effective.is_multicast
+            or effective.is_unspecified or effective.is_reserved
+            or (effective.is_loopback and parsed.scheme != "http")
+        ):
+            raise ValueError("endpoint resolves to a prohibited special-use IP literal")
     if parsed.scheme == "http":
-        import ipaddress
-        try:
-            address = ipaddress.ip_address(host)
-        except ValueError as exc:
-            raise ValueError("cleartext HTTP is allowed only for literal loopback IPs") from exc
-        if not address.is_loopback:
-            raise ValueError("cleartext HTTP is allowed only for loopback")
+        if address is None or not address.is_loopback:
+            raise ValueError("cleartext HTTP is allowed only for literal loopback IPs")
     for key, value in config.headers.items():
         if not isinstance(key, str) or not isinstance(value, str) or not key or any(
             char in key + value for char in "\r\n"
