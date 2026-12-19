@@ -282,7 +282,7 @@ async def test_legacy_connection_keeps_two_argument_call_contract(tmp_path):
 
 @pytest.mark.asyncio
 async def test_write_fails_closed_when_audit_sink_is_missing(tmp_path):
-    gate, connection, catalog = setup(tmp_path)
+    gate, connection, _ = setup(tmp_path)
     gate.audit = None
     ticket = gate.prepare("alice-session", "local", "write_item", {"value": "safe"})
     assert ticket and gate.approvals.approve(ticket, "alice")
