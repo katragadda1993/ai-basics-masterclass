@@ -112,3 +112,128 @@ def associate_tool_results(
     if set(associated) != expected:
         raise ProviderProtocolError("one result is required for every tool call")
     return tuple(associated[call.call_id] for call in calls)
+
+def assemble_chat_completion_stream(
+    chunks: list[Mapping[str, Any]],
+    *,
+    max_chunks: int = 4096,
+    max_content_chars: int = 1_000_000,
+    max_argument_chars: int = 256_000,
+) -> NormalizedAssistantTurn:
+    """Assemble decoded Chat Completions stream chunks into one strict turn.
+
+    This function deliberately consumes already-decoded JSON chunk objects; it
+    does not parse SSE framing or execute tools. Chunk, content and argument
+    budgets prevent unbounded accumulation. Tool-call indices are transport
+    ordering hints; the final result is sorted by index and validated through
+    the same non-streaming contract.
+    """
+    for name, limit in (
+        ("max_chunks", max_chunks),
+        ("max_content_chars", max_content_chars),
+        ("max_argument_chars", max_argument_chars),
+    ):
+        if isinstance(limit, bool) or not isinstance(limit, int) or limit <= 0:
+            raise ValueError(f"{name} must be a positive integer")
+    if not isinstance(chunks, list) or len(chunks) > max_chunks:
+        raise ProviderProtocolError("stream chunk limit exceeded or chunks are invalid")
+
+    content_parts: list[str] = []
+    content_size = 0
+    calls: dict[int, dict[str, Any]] = {}
+    finish_reason: str | None = None
+    saw_finish = False
+
+    for chunk in chunks:
+        if not isinstance(chunk, Mapping):
+            raise ProviderProtocolError("stream chunk must be an object")
+        choices = chunk.get("choices")
+        if not isinstance(choices, list) or len(choices) != 1:
+            raise ProviderProtocolError("each stream chunk must contain exactly one choice")
+        choice = choices[0]
+        if not isinstance(choice, Mapping) or choice.get("index", 0) != 0:
+            raise ProviderProtocolError("stream choice index must be zero")
+        if saw_finish:
+            raise ProviderProtocolError("stream contains data after finish_reason")
+        delta = choice.get("delta")
+        if not isinstance(delta, Mapping):
+            raise ProviderProtocolError("stream delta must be an object")
+        role = delta.get("role")
+        if role is not None and role != "assistant":
+            raise ProviderProtocolError("stream delta role must be assistant")
+        text = delta.get("content")
+        if text is not None:
+            if not isinstance(text, str):
+                raise ProviderProtocolError("stream content delta must be text")
+            content_size += len(text)
+            if content_size > max_content_chars:
+                raise ProviderProtocolError("stream content limit exceeded")
+            content_parts.append(text)
+
+        raw_calls = delta.get("tool_calls", [])
+        if not isinstance(raw_calls, list):
+            raise ProviderProtocolError("stream tool_calls delta must be a list")
+        for raw in raw_calls:
+            if not isinstance(raw, Mapping):
+                raise ProviderProtocolError("stream tool call delta must be an object")
+            index = raw.get("index")
+            if isinstance(index, bool) or not isinstance(index, int) or index < 0:
+                raise ProviderProtocolError("stream tool call index must be non-negative")
+            state = calls.setdefault(index, {"id": None, "type": None, "name": "", "arguments": ""})
+            call_id = raw.get("id")
+            if call_id is not None:
+                if not isinstance(call_id, str) or not call_id.strip():
+                    raise ProviderProtocolError("stream tool call ID is invalid")
+                if state["id"] is not None and state["id"] != call_id:
+                    raise ProviderProtocolError("stream tool call ID changed")
+                state["id"] = call_id
+            call_type = raw.get("type")
+            if call_type is not None:
+                if call_type != "function" or state["type"] not in (None, call_type):
+                    raise ProviderProtocolError("stream tool call type is invalid")
+                state["type"] = call_type
+            function = raw.get("function", {})
+            if not isinstance(function, Mapping):
+                raise ProviderProtocolError("stream function delta must be an object")
+            name = function.get("name", "")
+            arguments = function.get("arguments", "")
+            if not isinstance(name, str) or not isinstance(arguments, str):
+                raise ProviderProtocolError("stream function fragments must be text")
+            state["name"] += name
+            state["arguments"] += arguments
+            if len(state["arguments"]) > max_argument_chars:
+                raise ProviderProtocolError("stream tool argument limit exceeded")
+
+        reason = choice.get("finish_reason")
+        if reason is not None:
+            if not isinstance(reason, str) or not reason:
+                raise ProviderProtocolError("stream finish_reason is invalid")
+            finish_reason = reason
+            saw_finish = True
+
+    if not saw_finish:
+        raise ProviderProtocolError("stream ended without finish_reason")
+    assembled_calls = []
+    for index in sorted(calls):
+        state = calls[index]
+        if not state["id"] or not state["name"] or state["type"] != "function":
+            raise ProviderProtocolError("stream ended with an incomplete tool call")
+        assembled_calls.append({
+            "id": state["id"],
+            "type": "function",
+            "function": {
+                "name": state["name"],
+                "arguments": state["arguments"],
+            },
+        })
+    return normalize_chat_completion({
+        "choices": [{
+            "message": {
+                "role": "assistant",
+                "content": "".join(content_parts) or None,
+                "tool_calls": assembled_calls,
+            },
+            "finish_reason": finish_reason,
+        }]
+    })
+
