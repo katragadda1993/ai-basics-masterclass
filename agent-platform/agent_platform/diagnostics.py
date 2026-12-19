@@ -104,20 +104,50 @@ class DiagnosticTrace:
         return data
 
 
+# Error-code matching precedes stage matching: a model gateway can fail because
+# of provider framing, tool schemas, retrieval, or orchestration, not only model
+# reasoning. Codes are stable identifiers; exception text is never inspected.
+_ERROR_RULES: tuple[tuple[tuple[str, ...], FailureClass], ...] = (
+    (("tool_call_id_missing", "tool_result_mismatch", "invalid_delta",
+      "finish_reason_invalid", "response_shape_invalid", "provider_protocol",
+      "http_status", "stream_assembly_error", "provider_error_mapping"),
+     FailureClass.PROVIDER_PROTOCOL),
+    (("context_length_exceeded", "context_truncated", "token_limit"),
+     FailureClass.CONTEXT_TRUNCATION),
+    (("tool_arguments_invalid", "tool_schema_invalid", "arguments_parse_error"),
+     FailureClass.TOOL_SCHEMA),
+    (("retrieval_miss", "symbol_lookup_failed", "index_unavailable"),
+     FailureClass.RETRIEVAL),
+    (("checkpoint_conflict", "state_transition_invalid", "duplicate_run"),
+     FailureClass.ORCHESTRATION_STATE),
+    (("command_failed", "subprocess_timeout", "sandbox_denied"),
+     FailureClass.EXECUTION),
+    (("test_failure", "assertion_failed", "validation_failed"),
+     FailureClass.VALIDATION),
+    (("model_refusal", "reasoning_failed", "model_output_invalid"),
+     FailureClass.MODEL_REASONING),
+)
+
+_STAGE_RULES: tuple[tuple[tuple[str, ...], FailureClass], ...] = (
+    (("provider", "protocol", "http_status", "invalid_delta"), FailureClass.PROVIDER_PROTOCOL),
+    (("context", "token_limit", "truncated"), FailureClass.CONTEXT_TRUNCATION),
+    (("retrieval", "index", "symbol_lookup"), FailureClass.RETRIEVAL),
+    (("schema", "arguments_invalid", "tool_validation"), FailureClass.TOOL_SCHEMA),
+    (("state", "checkpoint", "orchestration"), FailureClass.ORCHESTRATION_STATE),
+    (("execution", "subprocess", "command"), FailureClass.EXECUTION),
+    (("validation", "test_failure", "assertion"), FailureClass.VALIDATION),
+    (("model", "reasoning", "refusal"), FailureClass.MODEL_REASONING),
+)
+
+
 def classify_failure(stage: str, error_code: str | None = None) -> FailureClass:
-    """Classify from stable stage/error identifiers, never free-form exception text."""
-    key = f"{stage}:{error_code or ''}".lower()
-    rules = (
-        (("provider", "protocol", "http_status", "invalid_delta"), FailureClass.PROVIDER_PROTOCOL),
-        (("context", "token_limit", "truncated"), FailureClass.CONTEXT_TRUNCATION),
-        (("retrieval", "index", "symbol_lookup"), FailureClass.RETRIEVAL),
-        (("schema", "arguments_invalid", "tool_validation"), FailureClass.TOOL_SCHEMA),
-        (("state", "checkpoint", "orchestration"), FailureClass.ORCHESTRATION_STATE),
-        (("execution", "subprocess", "command"), FailureClass.EXECUTION),
-        (("validation", "test_failure", "assertion"), FailureClass.VALIDATION),
-        (("model", "reasoning", "refusal"), FailureClass.MODEL_REASONING),
-    )
-    for needles, category in rules:
+    """Classify by explicit error code first, then by stage, never exception text."""
+    error = (error_code or "").lower()
+    for needles, category in _ERROR_RULES:
+        if any(item in error for item in needles):
+            return category
+    key = stage.lower()
+    for needles, category in _STAGE_RULES:
         if any(item in key for item in needles):
             return category
     return FailureClass.UNKNOWN
