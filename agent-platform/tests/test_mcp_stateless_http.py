@@ -606,3 +606,25 @@ async def test_sse_rejects_oversized_raw_chunk_before_line_buffering():
     ) as conn:
         with pytest.raises(ValueError, match="SSE stream exceeded"):
             await conn.request("tools/list")
+
+
+def test_dns_endpoint_requires_connection_time_egress_boundary():
+    with pytest.raises(ValueError, match="trusted egress proxy"):
+        validate_endpoint(cfg(endpoint="https://mcp.example.test"))
+    assert validate_endpoint(cfg(
+        endpoint="https://mcp.example.test",
+        egress_proxy="http://127.0.0.1:3128",
+    )) == "https://mcp.example.test"
+
+
+def test_egress_proxy_rejects_credentials_and_untrusted_cleartext_proxy():
+    with pytest.raises(ValueError, match="without credentials"):
+        validate_endpoint(cfg(
+            endpoint="https://mcp.example.test",
+            egress_proxy="http://user:secret@127.0.0.1:3128",
+        ))
+    with pytest.raises(ValueError, match="literal loopback"):
+        validate_endpoint(cfg(
+            endpoint="https://mcp.example.test",
+            egress_proxy="http://192.0.2.10:3128",
+        ))
