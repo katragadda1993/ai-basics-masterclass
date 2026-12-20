@@ -17,8 +17,9 @@ def config(**overrides):
     return MCPHTTPServerConfig(**values)
 
 
-def test_accepts_explicit_https_host_grant():
-    assert validate_http_endpoint(config()) == "https://mcp.example.test/mcp"
+def test_rejects_dns_name_even_with_exact_host_grant_without_pinned_egress():
+    with pytest.raises(ValueError, match="connection-time DNS pinning"):
+        validate_http_endpoint(config())
 
 
 @pytest.mark.parametrize("endpoint", [
@@ -98,12 +99,18 @@ def test_secret_headers_are_not_exposed_in_config_repr():
 
 
 def test_http_adapter_satisfies_transport_neutral_contract():
-    connection = MCPHTTPConnection(config())
+    connection = MCPHTTPConnection(config(
+        endpoint="https://10.20.30.40/mcp",
+        allowed_hosts=frozenset({"10.20.30.40"}),
+    ))
     assert isinstance(connection, MCPConnectionProtocol)
 
 
-def test_accepts_endpoint_without_explicit_path():
-    assert validate_http_endpoint(config(endpoint="https://mcp.example.test")) == "https://mcp.example.test"
+def test_accepts_allowlisted_private_ip_endpoint_without_explicit_path():
+    endpoint = "https://10.20.30.40"
+    assert validate_http_endpoint(config(
+        endpoint=endpoint, allowed_hosts=frozenset({"10.20.30.40"})
+    )) == endpoint
 
 
 def test_http_client_declares_its_actual_legacy_protocol_version():
