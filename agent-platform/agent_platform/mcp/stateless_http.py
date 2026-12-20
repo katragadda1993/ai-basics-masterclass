@@ -156,6 +156,7 @@ class StatelessMCPHTTPConnection:
             transport=self._transport,
             timeout=httpx.Timeout(self.config.timeout_seconds),
             follow_redirects=False,
+            trust_env=False,
             proxy=self.config.egress_proxy,
         )
         return self
