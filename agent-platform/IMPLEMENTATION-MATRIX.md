@@ -6,7 +6,7 @@ Status meanings: implemented means source exists; tested means tests have actual
 |---|---|---|
 | Python package metadata | implemented | Direct dependencies pinned; no transitive lockfile yet |
 | MCP stdio subprocess client | experimental | Official SDK adapter; allowlisted command, bounded argv, timeout and workspace cwd containment; runtime tests not run |
-| MCP Streamable HTTP client | experimental | Official SDK v1 transport; exact host allowlist, HTTPS except literal loopback, URL credential/query/fragment rejection, bounded timeouts; DNS resolution pinning and egress enforcement remain outstanding |
+| MCP Streamable HTTP client | experimental | Official SDK v1 transport; literal IP destinations only, exact host allowlist, HTTPS except literal loopback, URL credential/query/fragment rejection, bounded timeouts. DNS-name endpoints fail closed because this adapter has no enforced connection-time pinning hook; use the separate stateless adapter with trusted egress proxy for remote DNS names |
 | MCP server lifecycle registry | experimental | Injectable policy-enforcing factory; stdio and HTTP config union; stateless connections negotiated before tool discovery; no durable config or reconnect supervisor |
 | Privacy-safe diagnostic trace schema | implemented | Bounded recursive redaction in the primary schema; secondary trace serializer now redacts every free-form field and validates optional metadata; regression tests authored, not runtime-verified |
 | Diagnostic failure classification | implemented | Stable error-code precedence; tests authored, not runtime-verified |
