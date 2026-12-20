@@ -56,3 +56,34 @@ This is a supply-chain review and operator baseline. No package installation, si
 - [Official MCP servers releases](https://github.com/modelcontextprotocol/servers/releases) — v2.9.0, 2026-12-18; v2.8.0, 2026-12-11.
 - [MCP Streamable HTTP 2026-07-28](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/docs/specification/2026-07-28/basic/transports/streamable-http.mdx) — Origin validation, localhost binding, authentication and transport requirements.
 - [MCP security best practices](https://modelcontextprotocol.org/docs/2026-07-28/tutorials/security/security_best_practices) — DNS rebinding, redirect-target validation and egress controls.
+
+
+## Remote DNS rebinding boundary — host implementation
+
+The stateless 2026-07-28 HTTP adapter now refuses DNS-name endpoints unless an
+operator supplies `egress_proxy`. The adapter routes requests through that
+proxy and disables redirects. The proxy is a trusted security component: it
+must resolve each destination at connection time, reject loopback/private/
+link-local/metadata/special-use destinations unless explicitly authorized,
+and repeat validation for every CONNECT and redirect. A proxy that merely
+forwards traffic without destination enforcement does not satisfy this
+contract.
+
+Example configuration (the proxy must already be installed and hardened):
+
+```python
+StatelessHTTPConfig(
+    server_id="remote-docs",
+    endpoint="https://mcp.example.org/mcp",
+    allowed_hosts=frozenset({"mcp.example.org"}),
+    egress_proxy="http://127.0.0.1:3128",
+)
+```
+
+The adapter rejects proxy URLs containing credentials, query strings or
+fragments; cleartext proxy URLs must use a literal loopback address. Proxy
+credentials should be supplied through the deployment's secret resolver, not
+embedded in the URL. This is a fail-closed integration boundary, not a claim
+that the product ships or configures a hardened proxy. The SDK-v1 adapter is
+not covered by this new proxy setting and remains subject to its existing
+deployment egress restrictions.
