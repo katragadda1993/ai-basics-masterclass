@@ -66,3 +66,10 @@ No capability is marked tested unless its command has actually run. The product 
 | Stateless HTTP DNS endpoint proxy enforcement | implemented | DNS-name endpoints require an explicit trusted egress proxy; HTTPX routes requests through it and disables redirects. The proxy must enforce connection-time resolved-IP policy and redirect checks. Proxy deployment/configuration and live tests remain outstanding. |
 | DNS rebinding regression tests | implemented | Tests cover fail-closed DNS endpoints, explicit loopback proxy acceptance, proxy credential rejection and non-loopback cleartext proxy rejection. Runtime execution remains pending. |
 | SDK-v1 remote DNS rebinding protection | planned | The SDK-v1 adapter does not expose the new proxy setting; continue to restrict it to deployment-enforced egress until a compatible transport hook is implemented. |
+
+## MCP server release re-check — 2026-12-20
+
+| Capability | Status | Evidence / limitation |
+|---|---|---|
+| Reviewed upstream MCP server package pins | implemented | Re-checked signed `modelcontextprotocol/servers` v2.9.0 release (commit `27190e1`, 2026-12-18); new deployments now pin filesystem 2.5.0, fetch 2026.12.18 and git 2026.12.18. This is a reviewed operator baseline only; packages are not bundled, installed or runtime-tested. |
+
