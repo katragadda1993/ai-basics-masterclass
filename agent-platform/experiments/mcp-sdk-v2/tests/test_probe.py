@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
+import pytest
+
 from probe import schema_fingerprint, validate_catalog_schemas
 
 
@@ -41,13 +43,25 @@ def test_annotations_change_invalidates_catalog():
     )
 
 
-def test_unknown_objects_do_not_use_unstable_or_secret_bearing_repr():
+def test_unknown_objects_fail_closed_without_exposing_repr():
     class Opaque:
         def __repr__(self):
             return "Bearer super-secret-token"
 
-    assert schema_fingerprint([tool(annotations=Opaque())]) == schema_fingerprint(
-        [tool(annotations=Opaque())]
+    with pytest.raises(ValueError, match="unsupported non-JSON value") as error:
+        schema_fingerprint([tool(annotations=Opaque())])
+    assert "super-secret-token" not in str(error.value)
+
+
+def test_explicit_model_dump_is_normalized_for_fingerprinting():
+    class CatalogModel:
+        def model_dump(self, *, mode, exclude_none):
+            assert mode == "json"
+            assert exclude_none is True
+            return {"readOnlyHint": True}
+
+    assert schema_fingerprint([tool(annotations=CatalogModel())]) == schema_fingerprint(
+        [tool(annotations={"readOnlyHint": True})]
     )
 
 
@@ -78,28 +92,20 @@ def test_absent_output_schema_is_supported():
 
 
 def test_non_finite_catalog_number_is_rejected():
-    import pytest
-
     with pytest.raises(ValueError, match="non-finite"):
         schema_fingerprint([tool(annotations={"weight": float("nan")})])
 
 
 def test_non_string_catalog_object_key_is_rejected():
-    import pytest
-
     with pytest.raises(ValueError, match="keys must be strings"):
         schema_fingerprint([tool(annotations={1: "ambiguous"})])
 
 
 def test_duplicate_tool_names_are_rejected():
-    import pytest
-
     with pytest.raises(ValueError, match="duplicate tool names"):
         schema_fingerprint([tool(name="lookup"), tool(name="lookup")])
 
 
 def test_empty_tool_name_is_rejected():
-    import pytest
-
     with pytest.raises(ValueError, match="non-empty strings"):
         schema_fingerprint([tool(name="")])
