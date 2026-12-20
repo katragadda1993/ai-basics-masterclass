@@ -96,3 +96,33 @@ def test_catalog_cache_invalidates_when_schema_or_risk_changes():
     assert not cache.update("local", [original])
     assert cache.update("local", [original], risk_overrides={"lookup": "read"})
     assert cache.find("local", "lookup")["_risk"] == "read"
+
+
+
+def test_catalog_rejects_excessively_deep_schema_before_jsonschema_validation():
+    schema = {"type": "object"}
+    cursor = schema
+    for _ in range(70):
+        child = {"type": "object"}
+        cursor["properties"] = {"nested": child}
+        cursor = child
+
+    with pytest.raises(ValueError, match="maximum nesting depth"):
+        CatalogCache().update("untrusted-server", [tool(schema=schema)])
+
+
+def test_catalog_rejects_oversized_schema_before_schema_validation():
+    schema = {
+        "type": "object",
+        "description": "x" * 140_000,
+        "properties": {"query": {"type": "string"}},
+    }
+    with pytest.raises(ValueError, match="per-tool size limit"):
+        CatalogCache().update("untrusted-server", [tool(schema=schema)])
+
+
+def test_catalog_rejects_non_json_schema_values_without_recursion_error():
+    schema = {"type": "object", "properties": {"query": {"type": "string"}}}
+    schema["unexpected"] = object()
+    with pytest.raises(ValueError, match="not a bounded JSON value"):
+        CatalogCache().update("untrusted-server", [tool(schema=schema)])
