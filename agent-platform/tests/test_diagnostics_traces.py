@@ -58,6 +58,8 @@ def test_trace_preserves_safe_metadata_and_failure_category():
     ("config_version", 1),
     ("failure_category", "provider_protocol"),
     ("cache_hit", "yes"),
+    ("error_summary", {"unexpected": "object"}),
+    ("error_code", 7),
 ])
 def test_trace_rejects_invalid_optional_metadata(field, value):
     with pytest.raises(ValueError):
