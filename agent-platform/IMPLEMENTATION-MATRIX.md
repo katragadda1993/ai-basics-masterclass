@@ -123,3 +123,11 @@ conformance evidence.
 |---|---|---|
 | Reject external references in untrusted tool input schemas | implemented | Catalog normalization rejects schema $id and non-fragment $ref/$dynamicRef values before jsonschema validation; in-document #/$defs references remain supported. Regression tests authored, not runtime-executed. |
 | Upstream SDK output-schema SSRF advisory floor | implemented | Production mcp==1.30.0 and isolated v2 mcp==2.4.0 meet GHSA-rwrf-2pqf-9j8j fixed versions (v1.30.0 / v2.2.0). This does not substitute for runtime verification. |
+
+## Provider tool-result identifier hardening — 2026-12-21
+
+| Capability | Status | Evidence / limitation |
+|---|---|---|
+| Runtime validation of normalized tool-call IDs | implemented | associate_tool_results now validates tuple shape, normalized call objects and non-empty string call IDs before set/dict operations. |
+| Runtime validation of tool-result IDs and container | implemented | Malformed, unhashable, empty and non-string result IDs and non-list result containers raise ProviderProtocolError instead of leaking raw TypeError. |
+| Provider identifier regression cases | implemented | Added 13 negative parameter cases covering malformed result IDs, malformed normalized call IDs and invalid result container. Repository test execution remains pending in this connector-only run. |
