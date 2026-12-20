@@ -38,8 +38,11 @@ def validate_http_endpoint(config: MCPHTTPServerConfig) -> str:
     RFC1918/ULA addresses remain usable for explicitly allowlisted enterprise
     services. Link-local, multicast, unspecified, reserved and HTTPS loopback
     literals are rejected even if accidentally added to the host allowlist.
-    DNS names still require deployment-level egress controls and connection-time
-    address pinning to fully prevent rebinding.
+    This SDK-v1 adapter has no enforced egress-proxy hook. DNS-name endpoints
+    are therefore rejected rather than relying on an operator's host allowlist,
+    which cannot prevent DNS rebinding. Use the separate stateless adapter with
+    a trusted egress proxy for remote DNS names; literal private IPs remain
+    available only when explicitly allowlisted and protected by network policy.
     """
     if not config.server_id or len(config.server_id) > 128:
         raise ValueError("invalid server ID")
@@ -67,6 +70,12 @@ def validate_http_endpoint(config: MCPHTTPServerConfig) -> str:
         address = ipaddress.ip_address(host)
     except ValueError:
         address = None
+    if address is None:
+        raise ValueError(
+            "SDK-v1 MCP HTTP adapter rejects DNS-name endpoints because it cannot "
+            "enforce connection-time DNS pinning; use the stateless adapter with "
+            "a trusted egress proxy"
+        )
     if address is not None:
         effective_address = (
             address.ipv4_mapped
