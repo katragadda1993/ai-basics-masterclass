@@ -9,26 +9,40 @@ from jsonschema import Draft202012Validator
 
 
 def _reject_external_schema_references(value: Any, *, path: str = "$") -> None:
-    """Reject schema-directed network/file retrieval from untrusted MCP catalogs.
+    """Reject external references and bound traversal of untrusted JSON schemas.
 
     Local fragment references (for example #/$defs/query) remain supported.
-    External $ref/$dynamicRef and schema $id values are rejected because
-    jsonschema's resolver may otherwise retrieve remote resources or local files.
+    Iterative traversal avoids Python recursion exhaustion on hostile nesting.
     """
-    if isinstance(value, dict):
-        if "$id" in value:
-            raise ValueError(f"external schema identifiers are not allowed at {path}")
-        for keyword in ("$ref", "$dynamicRef"):
-            reference = value.get(keyword)
-            if reference is not None and (
-                not isinstance(reference, str) or not reference.startswith("#")
-            ):
-                raise ValueError(f"external schema reference is not allowed at {path}.{keyword}")
-        for key, child in value.items():
-            _reject_external_schema_references(child, path=f"{path}.{key}")
-    elif isinstance(value, list):
-        for index, child in enumerate(value):
-            _reject_external_schema_references(child, path=f"{path}[{index}]")
+    pending: list[tuple[Any, str, int]] = [(value, path, 0)]
+    visited = 0
+    while pending:
+        current, current_path, depth = pending.pop()
+        visited += 1
+        if depth > 64:
+            raise ValueError("MCP schema exceeded the maximum nesting depth")
+        if visited > 20_000:
+            raise ValueError("MCP schema exceeded the maximum node count")
+        if isinstance(current, dict):
+            if "$id" in current:
+                raise ValueError(f"external schema identifiers are not allowed at {current_path}")
+            for keyword in ("$ref", "$dynamicRef"):
+                reference = current.get(keyword)
+                if reference is not None and (
+                    not isinstance(reference, str) or not reference.startswith("#")
+                ):
+                    raise ValueError(
+                        f"external schema reference is not allowed at {current_path}.{keyword}"
+                    )
+            pending.extend(
+                (child, f"{current_path}.{key}", depth + 1)
+                for key, child in current.items()
+            )
+        elif isinstance(current, list):
+            pending.extend(
+                (child, f"{current_path}[{index}]", depth + 1)
+                for index, child in enumerate(current)
+            )
 
 
 class CatalogCache:
@@ -79,6 +93,16 @@ class CatalogCache:
             schema = row.get("inputSchema")
             if not isinstance(schema, dict):
                 raise ValueError(f"tool {name!r} has no object input schema")
+            # Enforce byte limits before schema traversal/validation: schema validators
+            # can be expensive, so untrusted catalogs must be bounded first.
+            try:
+                encoded = json.dumps(
+                    row, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False
+                ).encode("utf-8")
+            except (TypeError, ValueError, RecursionError) as exc:
+                raise ValueError(f"tool {name!r} is not a bounded JSON value") from exc
+            if len(encoded) > self.max_tool_bytes:
+                raise ValueError(f"MCP tool {name!r} exceeded the per-tool size limit")
             _reject_external_schema_references(schema, path=f"tool[{name}].inputSchema")
             try:
                 Draft202012Validator.check_schema(schema)
@@ -89,7 +113,9 @@ class CatalogCache:
             row["_risk"] = overrides.get(name, "write")
             if row["_risk"] not in {"read", "write", "consequential"}:
                 raise ValueError(f"invalid operator risk classification for {name!r}")
-            encoded = json.dumps(row, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False).encode("utf-8")
+            encoded = json.dumps(
+                row, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False
+            ).encode("utf-8")
             if len(encoded) > self.max_tool_bytes:
                 raise ValueError(f"MCP tool {name!r} exceeded the per-tool size limit")
             total_bytes += len(encoded)
