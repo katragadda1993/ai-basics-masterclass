@@ -20,6 +20,12 @@ The current repository's SDK-v1 adapter is intentionally pinned to protocol `202
 
 The separate stateless adapter is an experimental compatibility bridge. It is not a substitute for the full current SDK. In particular, the repository still needs complete discovery/version negotiation, subscription lifecycle, resource and prompt APIs, OAuth lifecycle, and integration through the production registry/connection factory before it can claim broad 2026-07-28 support.
 
+## Current upstream SDK status (checked 2026-12-20)
+
+The official Python SDK documentation now identifies **v2 as the stable release line**. The v2 client probes `server/discover` and can fall back to the legacy `initialize` handshake for older peers; therefore the application should use the SDK's negotiated client rather than maintain a hand-written protocol-version guess. SDK package version and negotiated MCP protocol version remain separate concepts. The upstream roadmap also notes that the Tasks extension and a small number of optional OAuth mechanisms are not yet implemented in v2, so those capabilities must remain explicitly unavailable until independently verified.
+
+References: [Python SDK v2 installation and compatibility](https://py.sdk.modelcontextprotocol.io/v2/), [What's new in v2](https://py.sdk.modelcontextprotocol.io/whats-new/), [SDK roadmap and known gaps](https://github.com/modelcontextprotocol/python-sdk/blob/main/ROADMAP.md).
+
 ## Migration alternatives considered
 
 1. **Upgrade the entire host to Python SDK v2 immediately.** This offers one current implementation, but is a high-blast-radius migration: v2 changes the client entry point, transport factory name, stream tuple shape and HTTP client dependency/API. It could regress the existing approval and transport lifecycle boundary if combined with unrelated changes.
