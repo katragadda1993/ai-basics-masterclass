@@ -36,6 +36,45 @@ def test_catalog_rejects_invalid_or_non_object_argument_schemas(schema):
         CatalogCache().update("local", [tool(schema=schema)])
 
 
+@pytest.mark.parametrize(
+    "reference",
+    [
+        "https://attacker.example/schema.json",
+        "http://127.0.0.1:8080/private-schema",
+        "file:///etc/passwd",
+    ],
+)
+@pytest.mark.parametrize("keyword", ["$ref", "$dynamicRef"])
+def test_catalog_rejects_external_schema_references(reference, keyword):
+    schema = {
+        "type": "object",
+        "properties": {"query": {keyword: reference}},
+    }
+    with pytest.raises(ValueError, match="external schema reference"):
+        CatalogCache().update("untrusted-server", [tool(schema=schema)])
+
+
+def test_catalog_allows_in_document_schema_references():
+    schema = {
+        "type": "object",
+        "$defs": {"query": {"type": "string"}},
+        "properties": {"query": {"$ref": "#/$defs/query"}},
+    }
+    cache = CatalogCache()
+    assert cache.update("local", [tool(schema=schema)])
+    assert cache.validate_arguments("local", "lookup", {"query": "safe"}) == {"query": "safe"}
+
+
+def test_catalog_rejects_schema_identifiers_that_enable_external_resolution():
+    schema = {
+        "$id": "https://attacker.example/schema.json",
+        "type": "object",
+        "properties": {"query": {"type": "string"}},
+    }
+    with pytest.raises(ValueError, match="external schema identifiers"):
+        CatalogCache().update("untrusted-server", [tool(schema=schema)])
+
+
 def test_catalog_rejects_risk_override_for_nonexistent_tool():
     with pytest.raises(ValueError, match="unknown tools"):
         CatalogCache().update("local", [tool()], risk_overrides={"delete_all": "read"})
