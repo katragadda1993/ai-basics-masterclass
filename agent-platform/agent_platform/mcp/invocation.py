@@ -123,15 +123,27 @@ class MCPInvocationGate:
                 timeout=self.tool_timeout_seconds,
             )
         except TimeoutError:
-            await self._record("timed_out", server_id, tool_name, risk)
+            await self._record(
+                "timed_out", server_id, tool_name, risk,
+                side_effect_status="unknown" if risk != "read" else "not_applicable",
+            )
             raise
         except asyncio.CancelledError:
-            await self._record("cancelled", server_id, tool_name, risk)
+            await self._record(
+                "cancelled", server_id, tool_name, risk,
+                side_effect_status="unknown" if risk != "read" else "not_applicable",
+            )
             raise
         except Exception:
-            await self._record("failed", server_id, tool_name, risk)
+            await self._record(
+                "failed", server_id, tool_name, risk,
+                side_effect_status="unknown" if risk != "read" else "not_applicable",
+            )
             raise
-        await self._record("succeeded", server_id, tool_name, risk)
+        await self._record(
+            "succeeded", server_id, tool_name, risk,
+            side_effect_status="completed" if risk != "read" else "not_applicable",
+        )
         return result
 
     async def _record(
@@ -142,6 +154,7 @@ class MCPInvocationGate:
         risk: str,
         *,
         required: bool = False,
+        side_effect_status: str | None = None,
     ) -> None:
         if self.audit is None:
             if required:
@@ -153,6 +166,8 @@ class MCPInvocationGate:
             "tool_name": tool_name,
             "risk": risk,
         }
+        if side_effect_status is not None:
+            event["side_effect_status"] = side_effect_status
         try:
             await self.audit(event)
         except asyncio.CancelledError:
