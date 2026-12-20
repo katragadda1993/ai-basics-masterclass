@@ -15,11 +15,33 @@ from jsonschema import Draft202012Validator
 from mcp import Client, StdioServerParameters
 
 
+def _catalog_value(value: Any) -> Any:
+    """Convert SDK/Pydantic catalog values to deterministic JSON data.
+
+    Unknown objects are represented by type only: repr() can contain secrets
+    or unstable memory addresses and must never enter a catalog fingerprint.
+    """
+    if value is None or isinstance(value, (str, int, float, bool)):
+        return value
+    if isinstance(value, dict):
+        return {str(key): _catalog_value(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_catalog_value(item) for item in value]
+    model_dump = getattr(value, "model_dump", None)
+    if callable(model_dump):
+        return _catalog_value(model_dump(mode="json", exclude_none=True))
+    return {"unsupported_type": type(value).__qualname__}
+
+
 def schema_fingerprint(tools: list[Any]) -> str:
+    """Fingerprint every model-visible/dispatch-relevant tool catalog field."""
     catalog = [
         {
             "name": tool.name,
-            "input_schema": tool.input_schema,
+            "description": getattr(tool, "description", None),
+            "input_schema": _catalog_value(tool.input_schema),
+            "output_schema": _catalog_value(getattr(tool, "output_schema", None)),
+            "annotations": _catalog_value(getattr(tool, "annotations", None)),
         }
         for tool in sorted(tools, key=lambda item: item.name)
     ]
