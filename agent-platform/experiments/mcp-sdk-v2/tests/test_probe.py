@@ -74,3 +74,32 @@ def test_absent_output_schema_is_supported():
     item = tool()
     del item.output_schema
     assert validate_catalog_schemas([item]) == []
+
+
+
+def test_non_finite_catalog_number_is_rejected():
+    import pytest
+
+    with pytest.raises(ValueError, match="non-finite"):
+        schema_fingerprint([tool(annotations={"weight": float("nan")})])
+
+
+def test_non_string_catalog_object_key_is_rejected():
+    import pytest
+
+    with pytest.raises(ValueError, match="keys must be strings"):
+        schema_fingerprint([tool(annotations={1: "ambiguous"})])
+
+
+def test_duplicate_tool_names_are_rejected():
+    import pytest
+
+    with pytest.raises(ValueError, match="duplicate tool names"):
+        schema_fingerprint([tool(name="lookup"), tool(name="lookup")])
+
+
+def test_empty_tool_name_is_rejected():
+    import pytest
+
+    with pytest.raises(ValueError, match="non-empty strings"):
+        schema_fingerprint([tool(name="")])
