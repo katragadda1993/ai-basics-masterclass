@@ -1,0 +1,62 @@
+# MCP Python SDK v2 compatibility probe
+
+This is an isolated experiment. It does not replace the product's SDK-v1
+adapter or modify the production dependency graph.
+
+## Install
+
+From this directory, use a separate virtual environment and lock the exact
+transitive dependency graph before running:
+
+```bash
+uv lock
+uv sync
+```
+
+The direct SDK pin is `mcp==2.4.0`. SDK v2 uses `httpx2`, not the v1
+`httpx` transport types. Do not pass an `httpx.AsyncClient` into this SDK.
+
+## Run
+
+Read-only Streamable HTTP discovery:
+
+```bash
+uv run python probe.py --endpoint http://127.0.0.1:8000/mcp
+```
+
+Read-only stdio discovery:
+
+```bash
+uv run python probe.py --command uv --arg run --arg mcp-server-everything
+```
+
+The probe negotiates through the SDK's `Client`, lists tools and the
+resources/prompts advertised by the server, validates every tool input schema
+as JSON Schema Draft 2020-12, and prints a deterministic schema fingerprint.
+It never invokes a tool. Tool descriptions and endpoint credentials are never
+printed. Exception messages are suppressed because they can contain sensitive
+endpoint details.
+
+Exit codes: 0 success, 1 connection/protocol failure, 2 invalid CLI input,
+3 timeout, 4 one or more invalid tool schemas.
+
+## Security boundary
+
+- Run only against a server you intentionally trust.
+- Stdio launches a subprocess with the SDK's environment allow-list; add no
+  secrets to command arguments.
+- Remote endpoints still require an enforced egress policy. A hostname
+  allowlist alone is not DNS-rebinding protection.
+- This probe does not implement OAuth, write grants, approval tickets,
+  cancellation of individual tool calls, or production reconnect policy.
+
+## Acceptance criteria for the experiment
+
+- Negotiates the server protocol and records the negotiated version.
+- Lists tool/resource/prompt catalogs without invoking tools.
+- Rejects invalid JSON Schemas with a non-zero exit code.
+- Produces a stable fingerprint for the same normalized tool catalog.
+- Fails closed on timeout or transport errors without printing exception text.
+
+This experiment is not evidence that the production host has migrated or that
+any configured GitHub server is connected.
