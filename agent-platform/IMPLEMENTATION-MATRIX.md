@@ -46,7 +46,7 @@ No capability is marked tested unless its command has actually run. The product 
 | Capability | Status | Evidence / limitation |
 |---|---|---|
 | Explicit MCP protocol compatibility contract | implemented | `docs/MCP_PROTOCOL_COMPATIBILITY.md` documents the 2025-11-25 SDK-v1 adapter versus the experimental 2026-07-28 stateless adapter, migration alternatives and release gates. |
-| Python SDK v2 / current 2026-07-28 client integration | planned | Upstream v2.4.0 (2026-12-18) is current stable; v2 API and `httpx2` migration not integrated. Keep the v1.30.0 pin explicit until a dedicated port and contract suite; do not claim current-SDK conformance. |
+| Python SDK v2 / current 2026-07-28 client integration | experimental | Isolated read-only probe under `experiments/mcp-sdk-v2/` pins `mcp==2.4.0`, negotiates via `Client`, lists catalogs and validates tool schemas. Not integrated into production; lockfile generation and runtime tests pending. |
 | DNS-rebinding-safe remote MCP egress | planned | Host allowlisting alone is insufficient; connection-time DNS pinning or an enforced egress proxy/firewall remains required before remote untrusted endpoints are safe. |
 
 
@@ -73,3 +73,17 @@ No capability is marked tested unless its command has actually run. The product 
 |---|---|---|
 | Reviewed upstream MCP server package pins | implemented | Re-checked signed `modelcontextprotocol/servers` v2.9.0 release (commit `27190e1`, 2026-12-18); new deployments now pin filesystem 2.5.0, fetch 2026.12.18 and git 2026.12.18. This is a reviewed operator baseline only; packages are not bundled, installed or runtime-tested. |
 
+
+
+## MCP SDK v2 compatibility spike — 2026-12-20
+
+| Capability | Status | Evidence / limitation |
+|---|---|---|
+| Isolated MCP Python SDK v2.4.0 probe | experimental | `experiments/mcp-sdk-v2/probe.py` supports Streamable HTTP and stdio, reports negotiated protocol/capabilities, validates discovered tool schemas and emits a deterministic catalog fingerprint. |
+| SDK v2 production registry integration | planned | The production registry remains on the explicitly pinned SDK-v1 adapter. No dual-runtime production routing is enabled. |
+| SDK v2 transitive lockfile | planned | The isolated `pyproject.toml` pins direct dependencies; `uv.lock` has not been generated because no dependency-resolution/runtime environment was available in this run. |
+| SDK v2 protocol and security acceptance suite | planned | No SDK v2 probe execution, fixture negotiation, malformed-schema, timeout or egress tests have run yet. |
+
+The probe is discovery-only and never calls tools. It suppresses exception text to
+avoid leaking endpoint credentials. Do not treat its existence as migration or
+conformance evidence.
