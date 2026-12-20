@@ -117,12 +117,14 @@ async def test_untrusted_operator_id_is_not_accepted_as_credential(tmp_path):
 
 
 @pytest.mark.asyncio
-async def test_tool_timeout_cancels_call_and_records_timeout(tmp_path):
+async def test_tool_timeout_cancels_call_and_records_unknown_write_outcome(tmp_path):
     import asyncio
 
     events = []
     gate, conn, _ = setup(tmp_path, audit=lambda event: _append_event(events, event))
     gate.tool_timeout_seconds = 0.01
+    ticket = gate.prepare("alice-session", "local", "write_item", {"value": "once"})
+    assert ticket and gate.approvals.approve(ticket, "alice")
     cancelled = asyncio.Event()
 
     async def slow_call(name, arguments):
@@ -134,9 +136,26 @@ async def test_tool_timeout_cancels_call_and_records_timeout(tmp_path):
 
     conn.call_tool = slow_call
     with pytest.raises(TimeoutError):
-        await gate.invoke("alice-session", "local", "read_item", {"id": 1})
+        await gate.invoke(
+            "alice-session", "local", "write_item", {"value": "once"},
+            approval_ticket=ticket,
+        )
     assert cancelled.is_set()
-    assert events[-1]["outcome"] == "timed_out"
+    assert events[-1] == {
+        "outcome": "timed_out",
+        "server_id": "local",
+        "tool_name": "write_item",
+        "risk": "write",
+        "side_effect_status": "unknown",
+    }
+    # The approval was consumed before dispatch. Never auto-replay a write
+    # whose remote side effect may have completed before the timeout.
+    with pytest.raises(PermissionError, match="valid, unexpired approval"):
+        await gate.invoke(
+            "alice-session", "local", "write_item", {"value": "once"},
+            approval_ticket=ticket,
+        )
+    assert conn.calls == []
 
 
 async def _append_event(events, event):
