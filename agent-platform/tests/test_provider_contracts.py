@@ -1,7 +1,8 @@
 import pytest
 
 from agent_platform.provider_contracts import (
-    ProviderProtocolError, associate_tool_results, normalize_chat_completion,
+    NormalizedToolCall, ProviderProtocolError, associate_tool_results,
+    normalize_chat_completion,
 )
 
 
@@ -62,6 +63,28 @@ def test_rejects_missing_foreign_or_duplicate_tool_results(results):
     turn = normalize_chat_completion(response([call(), call("call-2", "read", "{}")]))
     with pytest.raises(ProviderProtocolError):
         associate_tool_results(turn.tool_calls, results)
+
+
+@pytest.mark.parametrize("call_id", [None, "", [], {}, 7, True])
+def test_rejects_malformed_tool_result_ids_as_protocol_errors(call_id):
+    turn = normalize_chat_completion(response([call()]))
+    with pytest.raises(ProviderProtocolError, match="call ID"):
+        associate_tool_results(turn.tool_calls, [
+            {"tool_call_id": call_id, "content": "untrusted result"},
+        ])
+
+
+@pytest.mark.parametrize("call_id", [None, "", [], {}, 7, True])
+def test_rejects_malformed_normalized_call_ids_as_protocol_errors(call_id):
+    malformed = (NormalizedToolCall(call_id, "lookup", {}),)
+    with pytest.raises(ProviderProtocolError, match="call ID"):
+        associate_tool_results(malformed, [])
+
+
+def test_rejects_non_list_tool_results_as_protocol_error():
+    turn = normalize_chat_completion(response([call()]))
+    with pytest.raises(ProviderProtocolError, match="tool results must be a list"):
+        associate_tool_results(turn.tool_calls, ())
 
 from agent_platform.provider_contracts import assemble_chat_completion_stream
 
