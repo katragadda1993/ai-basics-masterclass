@@ -33,7 +33,10 @@ uv run python probe.py --command uv --arg run --arg mcp-server-everything
 The probe negotiates through the SDK's `Client`, lists tools and the
 resources/prompts advertised by the server, validates every advertised tool
 input schema and (when present) output schema as JSON Schema Draft 2020-12,
-and prints a deterministic schema fingerprint. Invalid-schema diagnostics
+and prints a deterministic schema fingerprint. Fingerprinting fails closed on
+non-finite numbers, non-string object keys, empty tool names and duplicate tool
+names rather than silently coercing ambiguous values into cache identity.
+Invalid-schema diagnostics
 identify the tool and schema direction but never echo schema contents.
 It never invokes a tool. Tool descriptions and endpoint credentials are never
 printed. Exception messages are suppressed because they can contain sensitive
