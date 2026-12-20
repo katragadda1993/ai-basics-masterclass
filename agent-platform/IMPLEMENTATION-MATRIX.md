@@ -79,7 +79,7 @@ No capability is marked tested unless its command has actually run. The product 
 
 | Capability | Status | Evidence / limitation |
 |---|---|---|
-| Isolated MCP Python SDK v2.4.0 probe | experimental | `experiments/mcp-sdk-v2/probe.py` supports Streamable HTTP and stdio, reports negotiated protocol/capabilities, validates discovered tool schemas and emits a deterministic catalog fingerprint. |
+| Isolated MCP Python SDK v2.4.0 probe | experimental | `experiments/mcp-sdk-v2/probe.py` supports Streamable HTTP and stdio, reports negotiated protocol/capabilities, validates advertised input and output JSON Schemas, and emits a deterministic catalog fingerprint. Schema-direction regression tests authored; runtime execution remains pending. |
 | SDK v2 production registry integration | planned | The production registry remains on the explicitly pinned SDK-v1 adapter. No dual-runtime production routing is enabled. |
 | SDK v2 transitive lockfile | planned | The isolated `pyproject.toml` pins direct dependencies; `uv.lock` has not been generated because no dependency-resolution/runtime environment was available in this run. |
 | SDK v2 protocol and security acceptance suite | planned | No SDK v2 probe execution, fixture negotiation, malformed-schema, timeout or egress tests have run yet. |
