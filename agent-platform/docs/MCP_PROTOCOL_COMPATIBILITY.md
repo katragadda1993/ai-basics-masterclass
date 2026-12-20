@@ -12,6 +12,12 @@
 | stdio SDK adapter | SDK v1 / legacy handshake | Experimental | Lifecycle and tool access only; no demonstrated 2026 stateless stdio negotiation. |
 | Current upstream Python SDK v2 | `2026-07-28` era | Not integrated | Migration requires the v2 client API and its `httpx2` transport dependency. |
 
+## SDK-v1 DNS egress boundary (2026-12-20)
+
+The SDK-v1 HTTP adapter now rejects every DNS-name endpoint, even when its hostname is explicitly allowlisted. A hostname allowlist does not bind the resolved destination address and is not a DNS-rebinding defense. The pinned SDK-v1 transport currently has no application-enforced connection-time DNS pinning hook, so accepting a remote hostname would overstate the security boundary.
+
+Literal IP endpoints remain subject to the existing exact-host and special-use address checks. Literal loopback HTTP is retained for local fixtures; explicitly allowlisted private HTTPS IP endpoints remain possible but still require deployment network policy. For remote DNS-name endpoints, use the separate experimental stateless adapter only with a trusted egress proxy that enforces resolved-IP and redirect policy. This is a deliberate availability trade-off: the SDK-v1 adapter cannot currently connect to ordinary remote DNS hosts.
+
 ## Why the distinction matters
 
 The official MCP `2026-07-28` revision removes the protocol-level initialize handshake and HTTP session IDs for Streamable HTTP. Requests carry protocol/client metadata per request, and servers expose `server/discover` for capability/version discovery. The modern Streamable HTTP transport uses POST requests; request-scoped SSE is closed to cancel that request. The previous standalone GET event stream and session DELETE lifecycle do not apply to this revision.
