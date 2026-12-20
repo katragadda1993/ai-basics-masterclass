@@ -87,3 +87,10 @@ No capability is marked tested unless its command has actually run. The product 
 The probe is discovery-only and never calls tools. It suppresses exception text to
 avoid leaking endpoint credentials. Do not treat its existence as migration or
 conformance evidence.
+
+
+## MCP SDK v2 catalog fingerprint hardening — 2026-12-20
+
+| Capability | Status | Evidence / limitation |
+|---|---|---|
+| Strict canonical catalog fingerprint input | implemented | The isolated SDK v2 probe rejects non-finite numbers, non-string object keys, empty tool names and duplicate tool names instead of coercing ambiguous data into cache identity. Four regression tests authored; runtime execution remains pending. |
