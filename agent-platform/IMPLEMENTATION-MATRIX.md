@@ -39,3 +39,12 @@ Status meanings: implemented means source exists; tested means tests have actual
 | Linux kernel/driver benchmark v1 | implemented | Ten fixed tasks pinned to upstream Linux commit 10d1066aa67c856816581a4c474dc57db092078e; campaign execution and baseline remain outstanding |
 
 No capability is marked tested unless its command has actually run. The product is not release-ready.
+
+
+## MCP compatibility review — 2026-12-20
+
+| Capability | Status | Evidence / limitation |
+|---|---|---|
+| Explicit MCP protocol compatibility contract | implemented | `docs/MCP_PROTOCOL_COMPATIBILITY.md` documents the 2025-11-25 SDK-v1 adapter versus the experimental 2026-07-28 stateless adapter, migration alternatives and release gates. |
+| Python SDK v2 / current 2026-07-28 client integration | planned | Upstream v2 API and `httpx2` migration not integrated; do not claim current-SDK conformance. |
+| DNS-rebinding-safe remote MCP egress | planned | Host allowlisting alone is insufficient; connection-time DNS pinning or an enforced egress proxy/firewall remains required before remote untrusted endpoints are safe. |
