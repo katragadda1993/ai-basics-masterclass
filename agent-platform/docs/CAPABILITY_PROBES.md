@@ -21,3 +21,9 @@ pytest -q tests/test_capability_probe.py tests/test_provider_capabilities.py
 ```
 
 This is probe orchestration, not a claim that any provider has been tested.
+
+Runner configuration is fail-closed: concurrency must be an actual integer
+(not a Boolean, float, or numeric string) in the supported range. Deadlines must
+be numeric, non-Boolean values in the supported range; NaN and infinity are
+rejected. This avoids silently coercing malformed operator configuration into
+runtime semaphore or timeout behavior.
