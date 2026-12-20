@@ -10,8 +10,8 @@ from agent_platform.mcp.http_client import MCPHTTPConnection, MCPHTTPServerConfi
 def config(**overrides):
     values = {
         "server_id": "remote-docs",
-        "endpoint": "https://mcp.example.test/mcp",
-        "allowed_hosts": frozenset({"mcp.example.test"}),
+        "endpoint": "https://10.20.30.40/mcp",
+        "allowed_hosts": frozenset({"10.20.30.40"}),
     }
     values.update(overrides)
     return MCPHTTPServerConfig(**values)
@@ -19,7 +19,10 @@ def config(**overrides):
 
 def test_rejects_dns_name_even_with_exact_host_grant_without_pinned_egress():
     with pytest.raises(ValueError, match="connection-time DNS pinning"):
-        validate_http_endpoint(config())
+        validate_http_endpoint(config(
+            endpoint="https://mcp.example.test/mcp",
+            allowed_hosts=frozenset({"mcp.example.test"}),
+        ))
 
 
 @pytest.mark.parametrize("endpoint", [
