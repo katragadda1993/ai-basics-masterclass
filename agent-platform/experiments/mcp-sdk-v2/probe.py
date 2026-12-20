@@ -11,7 +11,7 @@ import json
 import sys
 from typing import Any
 
-from jsonschema import Draft202012Validator
+from jsonschema import Draft202012Validator, SchemaError
 from mcp import Client, StdioServerParameters
 
 
@@ -62,10 +62,20 @@ async def inspect(args: argparse.Namespace) -> dict[str, Any]:
             tools = tools_result.tools
             invalid: list[dict[str, str]] = []
             for tool in tools:
-                try:
-                    Draft202012Validator.check_schema(tool.input_schema)
-                except Exception as exc:  # schema validation errors are data, not probe crashes
-                    invalid.append({"tool": tool.name, "error": type(exc).__name__})
+                schemas = [("input", tool.input_schema)]
+                output_schema = getattr(tool, "output_schema", None)
+                if output_schema is not None:
+                    schemas.append(("output", output_schema))
+                for schema_kind, schema in schemas:
+                    try:
+                        Draft202012Validator.check_schema(schema)
+                    except SchemaError as exc:
+                        # Report only a stable class name, never schema or exception text.
+                        invalid.append({
+                            "tool": tool.name,
+                            "schema": schema_kind,
+                            "error": type(exc).__name__,
+                        })
 
             capabilities = client.server_capabilities
             resources = await client.list_resources() if capabilities.resources else None
