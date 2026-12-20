@@ -8,7 +8,7 @@ Status meanings: implemented means source exists; tested means tests have actual
 | MCP stdio subprocess client | experimental | Official SDK adapter; allowlisted command, bounded argv, timeout and workspace cwd containment; runtime tests not run |
 | MCP Streamable HTTP client | experimental | Official SDK v1 transport; exact host allowlist, HTTPS except literal loopback, URL credential/query/fragment rejection, bounded timeouts; DNS resolution pinning and egress enforcement remain outstanding |
 | MCP server lifecycle registry | experimental | Injectable policy-enforcing factory; stdio and HTTP config union; stateless connections negotiated before tool discovery; no durable config or reconnect supervisor |
-| Privacy-safe diagnostic trace schema | implemented | Bounded recursive redaction; tests authored, not runtime-verified |
+| Privacy-safe diagnostic trace schema | implemented | Bounded recursive redaction in the primary schema; secondary trace serializer now redacts every free-form field and validates optional metadata; regression tests authored, not runtime-verified |
 | Diagnostic failure classification | implemented | Stable error-code precedence; tests authored, not runtime-verified |
 | MCP catalog cache | implemented | Deterministic digest; schema normalization and deep-copy isolation |
 | MCP dispatch audit outage semantics | implemented | Preserves result/error if post-outcome audit callback fails; durable transactional audit not yet available |
