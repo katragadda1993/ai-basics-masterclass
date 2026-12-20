@@ -43,6 +43,10 @@ The proxy is an enforcement dependency, not a decorative configuration. Operator
 
 A one-time DNS lookup is insufficient; this implementation deliberately does not make that claim. The trusted proxy must enforce resolved-address policy at connection time. The current SDK-v1 adapter is unchanged and must continue to run behind deployment-level egress restrictions. The HTTP adapter's redirect following remains disabled.
 
+## Current upstream compatibility note
+
+The official Python SDK documentation now identifies v2 as the stable line, with v2.4.0 published 2026-12-18 and Python 3.11+ required. The v2 migration changes client APIs and moves Streamable HTTP to `httpx2`; the existing `mcp==1.30.0` pin is intentionally retained until a separate migration and contract-test effort. See `docs/MCP_PROTOCOL_COMPATIBILITY.md`.
+
 ## Benchmark impact
 
 No benchmark results changed. The new negative tests add coverage for a security boundary but remain unexecuted, so they do not count as passing benchmark evidence.
