@@ -61,3 +61,12 @@ Treat server descriptions, annotations, resources and tool output as untrusted. 
 - [Python SDK client transports](https://github.com/modelcontextprotocol/python-sdk/blob/main/docs/client/transports.md)
 - [Python SDK migration notes](https://github.com/modelcontextprotocol/python-sdk/blob/main/docs/migration.md)
 - [Python SDK cross-origin redirect security advisory](https://github.com/modelcontextprotocol/python-sdk/security/advisories/GHSA-5h93-6whr-6q8j)
+
+## Upstream SDK status reviewed 2026-12-20
+
+The official Python SDK documentation identifies v2 as the current stable line, with Python 3.11+ and the 2026-07-28 protocol revision. The published v2.4.0 release is dated 2026-12-18. SDK v1 remains a maintenance line for critical fixes, but is not the current feature line. The v2 migration is not a safe dependency-only bump: the documented migration changes client APIs and moves Streamable HTTP transport to `httpx2`. Keep the existing `mcp==1.30.0` adapter pinned to its explicitly documented legacy protocol until a dedicated port and contract suite are complete; do not resolve to v2 implicitly.
+
+References:
+- [Official Python SDK installation and v2 status](https://github.com/modelcontextprotocol/python-sdk/blob/main/docs/get-started/installation.md)
+- [Official v1-to-v2 migration guide](https://github.com/modelcontextprotocol/python-sdk/blob/main/docs/migration.md)
+- [SDK v2 What's New](https://github.com/modelcontextprotocol/python-sdk/blob/main/docs/whats-new.md)
