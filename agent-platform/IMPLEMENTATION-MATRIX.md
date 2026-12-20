@@ -57,3 +57,12 @@ No capability is marked tested unless its command has actually run. The product 
 | Reviewed third-party MCP server version floors | implemented | `docs/MCP_SERVER_SUPPLY_CHAIN.md` records upstream release-note-based floors for filesystem 2.5.0, fetch 2026.12.11 and git 2026.12.18. This is an operator baseline only; packages were not installed or runtime-tested. |
 | Official GitHub MCP server configured | planned | No official GitHub MCP server credentials/configuration are asserted; the local GitHub-shaped fixture remains test-only. |
 | Remote MCP DNS pinning / enforced egress | planned | Hostname allowlisting does not prevent DNS rebinding; an enforced egress proxy or connection-time pinned resolver is still required. |
+
+
+## Remote MCP egress hardening — 2026-12-20
+
+| Capability | Status | Evidence / limitation |
+|---|---|---|
+| Stateless HTTP DNS endpoint proxy enforcement | implemented | DNS-name endpoints require an explicit trusted egress proxy; HTTPX routes requests through it and disables redirects. The proxy must enforce connection-time resolved-IP policy and redirect checks. Proxy deployment/configuration and live tests remain outstanding. |
+| DNS rebinding regression tests | implemented | Tests cover fail-closed DNS endpoints, explicit loopback proxy acceptance, proxy credential rejection and non-loopback cleartext proxy rejection. Runtime execution remains pending. |
+| SDK-v1 remote DNS rebinding protection | planned | The SDK-v1 adapter does not expose the new proxy setting; continue to restrict it to deployment-enforced egress until a compatible transport hook is implemented. |
