@@ -116,3 +116,10 @@ conformance evidence.
 |---|---|---|
 | Python MCP SDK cross-origin redirect advisory floor | implemented | Production mcp==1.30.0 and isolated SDK v2 mcp==2.4.0 satisfy GHSA-5h93-6whr-6q8j fixed versions. A manifest regression test prevents downgrade below 1.30.0 / 2.2.0. Test authored, not runtime-executed. |
 | Runtime redirect/credential-leak transport regression | planned | SDK advisory states patched versions restrict cross-origin redirects. This repository still lacks an end-to-end redirecting MCP server test proving no custom header/body reaches a second origin. |
+
+## MCP JSON Schema reference SSRF hardening — 2026-12-20
+
+| Capability | Status | Evidence / limitation |
+|---|---|---|
+| Reject external references in untrusted tool input schemas | implemented | Catalog normalization rejects schema $id and non-fragment $ref/$dynamicRef values before jsonschema validation; in-document #/$defs references remain supported. Regression tests authored, not runtime-executed. |
+| Upstream SDK output-schema SSRF advisory floor | implemented | Production mcp==1.30.0 and isolated v2 mcp==2.4.0 meet GHSA-rwrf-2pqf-9j8j fixed versions (v1.30.0 / v2.2.0). This does not substitute for runtime verification. |
