@@ -48,3 +48,12 @@ No capability is marked tested unless its command has actually run. The product 
 | Explicit MCP protocol compatibility contract | implemented | `docs/MCP_PROTOCOL_COMPATIBILITY.md` documents the 2025-11-25 SDK-v1 adapter versus the experimental 2026-07-28 stateless adapter, migration alternatives and release gates. |
 | Python SDK v2 / current 2026-07-28 client integration | planned | Upstream v2 API and `httpx2` migration not integrated; do not claim current-SDK conformance. |
 | DNS-rebinding-safe remote MCP egress | planned | Host allowlisting alone is insufficient; connection-time DNS pinning or an enforced egress proxy/firewall remains required before remote untrusted endpoints are safe. |
+
+
+## MCP third-party server supply-chain review — 2026-12-20
+
+| Capability | Status | Evidence / limitation |
+|---|---|---|
+| Reviewed third-party MCP server version floors | implemented | `docs/MCP_SERVER_SUPPLY_CHAIN.md` records upstream release-note-based floors for filesystem 2.5.0, fetch 2026.12.11 and git 2026.12.18. This is an operator baseline only; packages were not installed or runtime-tested. |
+| Official GitHub MCP server configured | planned | No official GitHub MCP server credentials/configuration are asserted; the local GitHub-shaped fixture remains test-only. |
+| Remote MCP DNS pinning / enforced egress | planned | Hostname allowlisting does not prevent DNS rebinding; an enforced egress proxy or connection-time pinned resolver is still required. |
