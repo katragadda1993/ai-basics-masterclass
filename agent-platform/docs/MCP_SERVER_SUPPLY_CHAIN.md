@@ -62,7 +62,9 @@ This is a supply-chain review and operator baseline. No package installation, si
 
 The stateless 2026-07-28 HTTP adapter now refuses DNS-name endpoints unless an
 operator supplies `egress_proxy`. The adapter routes requests through that
-proxy and disables redirects. The proxy is a trusted security component: it
+proxy, disables redirects, and disables ambient proxy/environment discovery
+(`trust_env=False`) so deployment environment variables cannot silently
+change the egress path. The proxy is a trusted security component: it
 must resolve each destination at connection time, reject loopback/private/
 link-local/metadata/special-use destinations unless explicitly authorized,
 and repeat validation for every CONNECT and redirect. A proxy that merely
