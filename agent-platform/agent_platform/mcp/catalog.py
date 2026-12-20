@@ -8,6 +8,29 @@ from typing import Any
 from jsonschema import Draft202012Validator
 
 
+def _reject_external_schema_references(value: Any, *, path: str = "$") -> None:
+    """Reject schema-directed network/file retrieval from untrusted MCP catalogs.
+
+    Local fragment references (for example #/$defs/query) remain supported.
+    External $ref/$dynamicRef and schema $id values are rejected because
+    jsonschema's resolver may otherwise retrieve remote resources or local files.
+    """
+    if isinstance(value, dict):
+        if "$id" in value:
+            raise ValueError(f"external schema identifiers are not allowed at {path}")
+        for keyword in ("$ref", "$dynamicRef"):
+            reference = value.get(keyword)
+            if reference is not None and (
+                not isinstance(reference, str) or not reference.startswith("#")
+            ):
+                raise ValueError(f"external schema reference is not allowed at {path}.{keyword}")
+        for key, child in value.items():
+            _reject_external_schema_references(child, path=f"{path}.{key}")
+    elif isinstance(value, list):
+        for index, child in enumerate(value):
+            _reject_external_schema_references(child, path=f"{path}[{index}]")
+
+
 class CatalogCache:
     """Bounded deterministic cache for untrusted MCP tool catalogs.
 
@@ -56,6 +79,7 @@ class CatalogCache:
             schema = row.get("inputSchema")
             if not isinstance(schema, dict):
                 raise ValueError(f"tool {name!r} has no object input schema")
+            _reject_external_schema_references(schema, path=f"tool[{name}].inputSchema")
             try:
                 Draft202012Validator.check_schema(schema)
             except Exception as exc:
