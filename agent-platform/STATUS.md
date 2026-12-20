@@ -237,3 +237,18 @@
 - Next: execute the focused probe tests and generate uv.lock in a real checkout; then add mock SDK v2 server negotiation tests before considering production dual-stack routing.
 - No hosted CI added; curriculum and `workflow-platform/` prototype untouched; no production-readiness claim.
 
+
+
+## Quality-gate record — 2026-12-20 (MCP input/output schema validation)
+
+- Re-inspected the current repository, latest SDK v2 probe, test fixture and implementation matrix. The probe validated input JSON Schemas but did not validate advertised output schemas.
+- Extracted a reusable catalog validation helper and extended validation to output schemas when present. Invalid metadata reports only tool name, schema direction and exception class; schema bodies and exception text are not reflected.
+- Added four regression tests: both schemas valid, malformed output schema, malformed input schema, and absent output schema compatibility. Together with the existing five fingerprint tests, nine test cases are authored in this isolated probe suite.
+- Alternatives: input-only validation (rejected); reflecting validator messages (rejected due to attacker-controlled schema data); direction-tagged, redacted validation results (selected).
+- Changed paths: agent-platform/experiments/mcp-sdk-v2/probe.py, agent-platform/experiments/mcp-sdk-v2/tests/test_probe.py, agent-platform/experiments/mcp-sdk-v2/README.md, agent-platform/IMPLEMENTATION-MATRIX.md, agent-platform/SESSION-37.md, agent-platform/STATUS.md.
+- Commits: 3defe139a1caf289e7bce67fc4a29e6ee8e0f3e9; 15e53375f9b633282e249f44aca99cc7be8a8a65; dbb09af12dc64902a807549bdc72f09e85fb1824; f0f33a91f995c02210abc6fb967e850f5048731c; e67817190c6baef699e06261f54c15a9246505ea; c4309913411366ad616d3f108beeb74f71b9248f.
+- Verification: GitHub writes succeeded. Local pytest, Ruff, mypy, uv lock/sync and live MCP fixture tests were not run because no local checkout/runtime is exposed. No automated pass count is claimed.
+- Benchmark impact: improves validation coverage for discovered tool contracts; no coding benchmark or token/cost/latency improvement measured.
+- Remaining risks: SDK v2 remains an isolated read-only experiment. The transitive lockfile, mock-server protocol negotiation, production grant/approval/audit integration and DNS-safe remote egress still need implementation and runtime verification. No GitHub MCP credentials/server are configured.
+- Next milestone: execute this isolated test suite and generate uv.lock in a real checkout, then add local mock-server protocol negotiation, timeout and reconnect tests.
+- No hosted CI added; curriculum and workflow-platform prototype untouched; no production-readiness claim.
