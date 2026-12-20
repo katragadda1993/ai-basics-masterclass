@@ -8,6 +8,7 @@ import argparse
 import asyncio
 import hashlib
 import json
+import math
 import sys
 from typing import Any
 
@@ -21,10 +22,16 @@ def _catalog_value(value: Any) -> Any:
     Unknown objects are represented by type only: repr() can contain secrets
     or unstable memory addresses and must never enter a catalog fingerprint.
     """
-    if value is None or isinstance(value, (str, int, float, bool)):
+    if value is None or isinstance(value, (str, int, bool)):
+        return value
+    if isinstance(value, float):
+        if not math.isfinite(value):
+            raise ValueError("catalog contains a non-finite number")
         return value
     if isinstance(value, dict):
-        return {str(key): _catalog_value(item) for key, item in value.items()}
+        if any(not isinstance(key, str) for key in value):
+            raise ValueError("catalog object keys must be strings")
+        return {key: _catalog_value(item) for key, item in value.items()}
     if isinstance(value, (list, tuple)):
         return [_catalog_value(item) for item in value]
     model_dump = getattr(value, "model_dump", None)
@@ -55,6 +62,11 @@ def validate_catalog_schemas(tools: list[Any]) -> list[dict[str, str]]:
 
 def schema_fingerprint(tools: list[Any]) -> str:
     """Fingerprint every model-visible/dispatch-relevant tool catalog field."""
+    names = [tool.name for tool in tools]
+    if any(not isinstance(name, str) or not name for name in names):
+        raise ValueError("catalog tool names must be non-empty strings")
+    if len(set(names)) != len(names):
+        raise ValueError("catalog contains duplicate tool names")
     catalog = [
         {
             "name": tool.name,
@@ -65,7 +77,7 @@ def schema_fingerprint(tools: list[Any]) -> str:
         }
         for tool in sorted(tools, key=lambda item: item.name)
     ]
-    encoded = json.dumps(catalog, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    encoded = json.dumps(catalog, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False)
     return hashlib.sha256(encoded.encode("utf-8")).hexdigest()
 
 
