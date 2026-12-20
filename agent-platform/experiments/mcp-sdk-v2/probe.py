@@ -19,8 +19,9 @@ from mcp import Client, StdioServerParameters
 def _catalog_value(value: Any) -> Any:
     """Convert SDK/Pydantic catalog values to deterministic JSON data.
 
-    Unknown objects are represented by type only: repr() can contain secrets
-    or unstable memory addresses and must never enter a catalog fingerprint.
+    Unknown objects are rejected: type-only placeholders can collide when two
+    opaque values have different semantics, while repr() can leak secrets or
+    unstable memory addresses. SDK models must be normalized explicitly.
     """
     if value is None or isinstance(value, (str, int, bool)):
         return value
@@ -37,7 +38,7 @@ def _catalog_value(value: Any) -> Any:
     model_dump = getattr(value, "model_dump", None)
     if callable(model_dump):
         return _catalog_value(model_dump(mode="json", exclude_none=True))
-    return {"unsupported_type": type(value).__qualname__}
+    raise ValueError("catalog contains an unsupported non-JSON value")
 
 
 def validate_catalog_schemas(tools: list[Any]) -> list[dict[str, str]]:
