@@ -222,3 +222,18 @@
 - Remaining risks: streaming and streaming tool deltas are not wired; capability probes remain adapter-supplied and have not been executed against a model; the adapter is not yet connected to a task engine or UI. The MCP SDK-v1 DNS hostname resolution/pinning and egress policy remain high-priority security work.
 - Next milestone: add bounded Ollama streaming chunk assembly and cancellation tests, then connect normalized calls to the shared invocation gate without bypassing approval checks. Preserve local-only behavior and do not claim live compatibility until a user-run smoke test passes.
 - No hosted CI added; curriculum and `workflow-platform/` prototype untouched; no production-readiness claim.
+
+## Quality-gate record — 2026-12-20 (MCP catalog fingerprint completeness)
+
+- Re-inspected the SDK v2 discovery probe, current implementation matrix and latest MCP upstream release/security notes. The existing digest covered only tool name and input schema. It would not invalidate cached tool metadata after a description, output schema or annotation/permission-hint change.
+- Expanded deterministic fingerprint input to include description, input schema, output schema and annotations. Added JSON/Pydantic normalization; unknown object representations are never serialized, avoiding unstable addresses or accidental secret-bearing repr strings.
+- Added focused tests for order independence, description/output-schema/annotation invalidation and opaque-object redaction behavior.
+- Alternatives: hash only input schemas (rejected: misses changed model instructions/output contract/permission hints); hash repr() of SDK objects (rejected: unstable and may leak); hash normalized contract fields (selected).
+- Changed paths: `agent-platform/experiments/mcp-sdk-v2/probe.py`, `agent-platform/experiments/mcp-sdk-v2/tests/test_probe.py`, `agent-platform/experiments/mcp-sdk-v2/docs/CATALOG_FINGERPRINT.md`, `agent-platform/IMPLEMENTATION-MATRIX.md`, `agent-platform/STATUS.md`.
+- Verification: GitHub file writes and read-back only. pytest, uv lock/sync, Ruff and mypy were not run because no local checkout/runtime is exposed. No automated pass count is claimed.
+- Benchmark impact: prevents a cache key from remaining stable when model-visible descriptions, output schemas or read-only hints change. No benchmark campaign or token/correctness gain measured.
+- Remaining risks: this remains an isolated SDK v2 discovery experiment, not production cache invalidation or permission enforcement. Unknown SDK object types collapse to type identity; if an SDK adds a semantically relevant non-JSON field, the adapter must explicitly normalize it. No GitHub MCP credentials/server are configured by this change.
+- Current upstream check (2026-12-20): official Python SDK v2 docs identify v2 as the stable line implementing MCP 2026-07-28 and support stdio, Streamable HTTP and SSE; official servers v2.9.0 release (2026-12-18) fixes filesystem server through 2.4.3 and Git server through 2026.12.11. New deployments should use filesystem 2.5.0 and Git 2026.12.18. Sources: https://py.sdk.modelcontextprotocol.io/v2/ ; https://github.com/modelcontextprotocol/servers/releases.
+- Next: execute the focused probe tests and generate uv.lock in a real checkout; then add mock SDK v2 server negotiation tests before considering production dual-stack routing.
+- No hosted CI added; curriculum and `workflow-platform/` prototype untouched; no production-readiness claim.
+
