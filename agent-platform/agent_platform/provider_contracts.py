@@ -93,14 +93,27 @@ def associate_tool_results(
     results: list[Mapping[str, Any]],
 ) -> tuple[NormalizedToolResult, ...]:
     """Associate results by exact call ID; reject missing, duplicate or foreign IDs."""
+    # Public dataclasses and type hints do not enforce runtime types. Validate
+    # untrusted identifiers before set/dict membership to prevent raw TypeError.
+    if not isinstance(calls, tuple):
+        raise ProviderProtocolError("tool calls must be a tuple")
+    for call in calls:
+        if not isinstance(call, NormalizedToolCall):
+            raise ProviderProtocolError("tool call must be normalized")
+        if not isinstance(call.call_id, str) or not call.call_id.strip():
+            raise ProviderProtocolError("tool call ID must be non-empty text")
     expected = {call.call_id for call in calls}
     if len(expected) != len(calls):
         raise ProviderProtocolError("normalized tool call IDs are not unique")
+    if not isinstance(results, list):
+        raise ProviderProtocolError("tool results must be a list")
     associated: dict[str, NormalizedToolResult] = {}
     for result in results:
         if not isinstance(result, Mapping):
             raise ProviderProtocolError("tool result must be an object")
         call_id, content = result.get("tool_call_id"), result.get("content")
+        if not isinstance(call_id, str) or not call_id.strip():
+            raise ProviderProtocolError("tool result call ID must be non-empty text")
         if call_id not in expected or call_id in associated:
             raise ProviderProtocolError("tool result has unknown or duplicate call ID")
         if not isinstance(content, str):
