@@ -75,11 +75,27 @@ class DiagnosticTrace:
                 raise ValueError(f"{name} must be a non-negative integer")
         if self.error_summary is not None:
             object.__setattr__(self, "error_summary", sanitize_error(self.error_summary))
-        if self.error_code is not None:
-            object.__setattr__(self, "error_code", sanitize_error(self.error_code, limit=80))
+        for name in ("provider_id", "model_id", "api_protocol", "prompt_version", "config_version"):
+            value = getattr(self, name)
+            if value is not None and (not isinstance(value, str) or len(value) > 256):
+                raise ValueError(f"{name} must be a string of at most 256 chars")
+        if self.failure_category is not None and not isinstance(self.failure_category, FailureCategory):
+            raise ValueError("failure_category must be a FailureCategory")
+        if self.cache_hit is not None and not isinstance(self.cache_hit, bool):
+            raise ValueError("cache_hit must be a boolean")
+        if not isinstance(self.tool_call_count, int) or isinstance(self.tool_call_count, bool):
+            raise ValueError("tool_call_count must be an integer")
+        if not isinstance(self.human_interventions, int) or isinstance(self.human_interventions, bool):
+            raise ValueError("human_interventions must be an integer")
 
     def to_record(self) -> dict[str, Any]:
+        # Every free-form field is untrusted: adapters may accidentally place
+        # endpoint URLs, credentials, or prompt-derived content in identifiers.
+        # Sanitize the complete record, not just exception summaries.
         record = asdict(self)
+        for key, value in tuple(record.items()):
+            if isinstance(value, str):
+                record[key] = sanitize_error(value, limit=256)
         if self.failure_category is not None:
             record["failure_category"] = self.failure_category.value
         return record
