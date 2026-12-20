@@ -101,3 +101,10 @@ conformance evidence.
 | Capability | Status | Evidence / limitation |
 |---|---|---|
 | Fail-closed opaque catalog normalization | implemented | SDK/Pydantic values must normalize through JSON primitives, containers or explicit `model_dump`; unsupported objects are rejected rather than represented by type-only placeholders that can collide. Regression tests authored; runtime execution pending. |
+
+
+## MCP ambiguous write outcomes — 2026-12-20
+
+| Capability | Status | Evidence / limitation |
+|---|---|---|
+| Unknown side-effect audit status on write timeout/cancellation/transport error | implemented | Invocation events now distinguish remote outcome uncertainty from confirmed completion. Approval remains consumed before dispatch; automatic write retries are prohibited. Regression test authored; runtime execution pending. |
