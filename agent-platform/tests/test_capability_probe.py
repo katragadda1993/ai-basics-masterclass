@@ -95,6 +95,12 @@ async def test_invalid_probe_return_is_unknown_not_truthy():
     {"timeout_seconds": 61},
     {"max_concurrency": 0},
     {"max_concurrency": True},
+    {"max_concurrency": 1.5},
+    {"max_concurrency": "2"},
+    {"timeout_seconds": True},
+    {"timeout_seconds": False},
+    {"timeout_seconds": "1"},
+    {"timeout_seconds": float("nan")},
 ])
 def test_runner_rejects_unsafe_limits(kwargs):
     with pytest.raises(ValueError):
