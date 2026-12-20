@@ -74,7 +74,11 @@ class DiagnosticTrace:
             if value is not None and (isinstance(value, bool) or not isinstance(value, int) or value < 0):
                 raise ValueError(f"{name} must be a non-negative integer")
         if self.error_summary is not None:
+            if not isinstance(self.error_summary, str):
+                raise ValueError("error_summary must be a string")
             object.__setattr__(self, "error_summary", sanitize_error(self.error_summary))
+        if self.error_code is not None and not isinstance(self.error_code, str):
+            raise ValueError("error_code must be a string")
         for name in ("provider_id", "model_id", "api_protocol", "prompt_version", "config_version"):
             value = getattr(self, name)
             if value is not None and (not isinstance(value, str) or len(value) > 256):
