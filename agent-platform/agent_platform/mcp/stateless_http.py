@@ -49,6 +49,9 @@ class StatelessHTTPConfig:
     max_response_bytes: int = 1_048_576
     client_name: str = "local-agent-platform"
     client_version: str = "0.1.0"
+    # A trusted egress proxy must resolve and enforce destination IP policy at connect time.
+    # DNS-name endpoints are rejected without this boundary to prevent rebinding.
+    egress_proxy: str | None = None
 
 
 def validate_endpoint(config: StatelessHTTPConfig) -> str:
@@ -91,6 +94,26 @@ def validate_endpoint(config: StatelessHTTPConfig) -> str:
     if parsed.scheme == "http":
         if address is None or not address.is_loopback:
             raise ValueError("cleartext HTTP is allowed only for literal loopback IPs")
+    if address is None and not config.egress_proxy:
+        raise ValueError(
+            "DNS-name MCP endpoints require a trusted egress proxy that pins and "
+            "filters resolved destination IPs at connection time"
+        )
+    if config.egress_proxy is not None:
+        proxy = urlsplit(config.egress_proxy)
+        if (
+            proxy.scheme not in {"http", "https"} or not proxy.hostname
+            or proxy.username is not None or proxy.password is not None
+            or proxy.query or proxy.fragment
+        ):
+            raise ValueError("egress_proxy must be an absolute HTTP(S) URL without credentials")
+        if proxy.scheme == "http":
+            try:
+                proxy_ip = ipaddress.ip_address(proxy.hostname)
+            except ValueError as exc:
+                raise ValueError("cleartext egress proxy must use a literal loopback IP") from exc
+            if not proxy_ip.is_loopback:
+                raise ValueError("cleartext egress proxy must use a literal loopback IP")
     # Transport-owned headers must have one authoritative value. Allowing a
     # configured Host/Content-Length/MCP header to coexist with the values
     # generated below can create request-smuggling or routing ambiguity.
@@ -133,6 +156,7 @@ class StatelessMCPHTTPConnection:
             transport=self._transport,
             timeout=httpx.Timeout(self.config.timeout_seconds),
             follow_redirects=False,
+            proxy=self.config.egress_proxy,
         )
         return self
 
