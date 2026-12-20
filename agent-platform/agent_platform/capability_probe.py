@@ -38,9 +38,17 @@ class CapabilityProbeRunner:
     """Run independent feature probes with bounded concurrency and deadlines."""
 
     def __init__(self, *, timeout_seconds: float = 8.0, max_concurrency: int = 3) -> None:
-        if not 0 < timeout_seconds <= 60:
-            raise ValueError("timeout_seconds must be in (0, 60]")
-        if isinstance(max_concurrency, bool) or not 1 <= max_concurrency <= 16:
+        if (
+            isinstance(timeout_seconds, bool)
+            or not isinstance(timeout_seconds, (int, float))
+            or not 0 < timeout_seconds <= 60
+        ):
+            raise ValueError("timeout_seconds must be a finite number in (0, 60]")
+        if (
+            isinstance(max_concurrency, bool)
+            or not isinstance(max_concurrency, int)
+            or not 1 <= max_concurrency <= 16
+        ):
             raise ValueError("max_concurrency must be an integer in [1, 16]")
         self.timeout_seconds = timeout_seconds
         self.max_concurrency = max_concurrency
