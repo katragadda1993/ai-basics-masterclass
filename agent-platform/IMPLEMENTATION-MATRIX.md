@@ -94,3 +94,10 @@ conformance evidence.
 | Capability | Status | Evidence / limitation |
 |---|---|---|
 | Strict canonical catalog fingerprint input | implemented | The isolated SDK v2 probe rejects non-finite numbers, non-string object keys, empty tool names and duplicate tool names instead of coercing ambiguous data into cache identity. Four regression tests authored; runtime execution remains pending. |
+
+
+## MCP SDK v2 opaque catalog values — 2026-12-20
+
+| Capability | Status | Evidence / limitation |
+|---|---|---|
+| Fail-closed opaque catalog normalization | implemented | SDK/Pydantic values must normalize through JSON primitives, containers or explicit `model_dump`; unsupported objects are rejected rather than represented by type-only placeholders that can collide. Regression tests authored; runtime execution pending. |
