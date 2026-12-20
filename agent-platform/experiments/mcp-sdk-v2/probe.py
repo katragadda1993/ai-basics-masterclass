@@ -33,6 +33,26 @@ def _catalog_value(value: Any) -> Any:
     return {"unsupported_type": type(value).__qualname__}
 
 
+def validate_catalog_schemas(tools: list[Any]) -> list[dict[str, str]]:
+    """Validate advertised input and output JSON Schemas without echoing schema data."""
+    invalid: list[dict[str, str]] = []
+    for tool in tools:
+        schemas = [("input", tool.input_schema)]
+        output_schema = getattr(tool, "output_schema", None)
+        if output_schema is not None:
+            schemas.append(("output", output_schema))
+        for schema_kind, schema in schemas:
+            try:
+                Draft202012Validator.check_schema(schema)
+            except SchemaError as exc:
+                invalid.append({
+                    "tool": tool.name,
+                    "schema": schema_kind,
+                    "error": type(exc).__name__,
+                })
+    return invalid
+
+
 def schema_fingerprint(tools: list[Any]) -> str:
     """Fingerprint every model-visible/dispatch-relevant tool catalog field."""
     catalog = [
@@ -60,22 +80,7 @@ async def inspect(args: argparse.Namespace) -> dict[str, Any]:
         async with Client(server) as client:
             tools_result = await client.list_tools()
             tools = tools_result.tools
-            invalid: list[dict[str, str]] = []
-            for tool in tools:
-                schemas = [("input", tool.input_schema)]
-                output_schema = getattr(tool, "output_schema", None)
-                if output_schema is not None:
-                    schemas.append(("output", output_schema))
-                for schema_kind, schema in schemas:
-                    try:
-                        Draft202012Validator.check_schema(schema)
-                    except SchemaError as exc:
-                        # Report only a stable class name, never schema or exception text.
-                        invalid.append({
-                            "tool": tool.name,
-                            "schema": schema_kind,
-                            "error": type(exc).__name__,
-                        })
+            invalid = validate_catalog_schemas(tools)
 
             capabilities = client.server_capabilities
             resources = await client.list_resources() if capabilities.resources else None
