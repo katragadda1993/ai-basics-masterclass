@@ -126,3 +126,32 @@ def test_catalog_rejects_non_json_schema_values_without_recursion_error():
     schema["unexpected"] = object()
     with pytest.raises(ValueError, match="not a bounded JSON value"):
         CatalogCache().update("untrusted-server", [tool(schema=schema)])
+
+
+@pytest.mark.parametrize(
+    "reference",
+    [
+        "https://attacker.example/schema.json",
+        "http://127.0.0.1:8080/private-schema",
+        "file:///etc/passwd",
+    ],
+)
+def test_external_schema_reference_rejection_happens_without_io(monkeypatch, reference):
+    """A hostile catalog must be rejected before any network or file resolver runs."""
+    import builtins
+    import socket
+    import urllib.request
+
+    def forbidden_io(*args, **kwargs):
+        raise AssertionError("schema validation attempted external I/O")
+
+    monkeypatch.setattr(urllib.request, "urlopen", forbidden_io)
+    monkeypatch.setattr(socket, "create_connection", forbidden_io)
+    monkeypatch.setattr(builtins, "open", forbidden_io)
+
+    schema = {
+        "type": "object",
+        "properties": {"payload": {"$ref": reference}},
+    }
+    with pytest.raises(ValueError, match="external schema reference"):
+        CatalogCache().update("hostile-server", [tool(schema=schema)])
