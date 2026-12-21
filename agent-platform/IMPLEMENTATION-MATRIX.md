@@ -253,3 +253,15 @@ No provider or model has been live-probed in this session.
 | Capability | Status | Evidence / limitation |
 |---|---|---|
 | Non-finite numeric redaction | implemented | Diagnostic serialization replaces NaN and positive/negative infinity with a stable marker so records remain valid strict JSON. Regression test authored; runtime execution pending. |
+
+
+## Session 57 — Consequential MCP risk floor
+
+| Capability | Status | Evidence / limitation |
+|---|---|---|
+| High-impact tool-name risk floor | implemented | Catalog normalization raises known high-impact action names (publish, merge, deploy, delete, send, permission/grant, purchase, release, transfer, push and PR creation) to consequential risk even when a server or operator override labels them read/write. |
+| Risk-floor regression tests | authored; runtime pending | tests/test_mcp_consequential_risk_floor.py covers 9 high-impact names, default classification, allowed upward classification, and unknown-tool write fallback. |
+| Semantic classification of arbitrary custom tools | planned | Name heuristics cannot understand every vendor-specific action. Unknown tools remain write by default; operators must explicitly review descriptions and assign risk. |
+| MCP transport integration and live GitHub credentials | not claimed | Fixture-based GitHub protocol tests are distinct from connecting a user's actual GitHub account. |
+
+The risk floor is deliberately conservative and independent of untrusted server descriptions. It does not replace operator review or grants; it prevents common consequential actions from being accidentally downgraded to read-only by catalog overrides.
