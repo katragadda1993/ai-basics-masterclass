@@ -265,3 +265,15 @@ No provider or model has been live-probed in this session.
 | MCP transport integration and live GitHub credentials | not claimed | Fixture-based GitHub protocol tests are distinct from connecting a user's actual GitHub account. |
 
 The risk floor is deliberately conservative and independent of untrusted server descriptions. It does not replace operator review or grants; it prevents common consequential actions from being accidentally downgraded to read-only by catalog overrides.
+
+
+## Session 58 — Ollama capability metadata adapter
+
+| Capability | Status | Evidence / limitation |
+|---|---|---|
+| Ollama `/api/show` capability normalization | implemented | Pure adapter accepts exact model metadata, reports tool calling only from explicit `capabilities: ["tools"]`, and leaves unprobed protocol features unknown. |
+| Ollama context-limit metadata | implemented | Accepts one positive integer `*.context_length`; absent remains unknown and malformed/ambiguous metadata fails closed. |
+| Ollama capability regression suite | authored; runtime pending | Covers explicit supported/unsupported/unknown states, malformed metadata, ambiguous context limits and invalid model identifiers. |
+| Live Ollama capability probing | planned | No Ollama endpoint was contacted; model metadata does not prove agent-loop interoperability. |
+
+The adapter does not transmit prompts or repository data and does not infer streaming, structured outputs, cancellation, token accounting, parallel tool calls or reasoning controls. Run `pytest -q tests/test_ollama_capability_probe.py` in a local checkout.
