@@ -171,7 +171,7 @@ async def test_tools_list_follows_cursor_and_rejects_repeated_cursor():
     async def handler(request: httpx.Request):
         body = json.loads(request.content)
         calls.append(body["params"])
-        result = {"tools": [{"name": "one"}], "nextCursor": "next"} if len(calls) == 1 else {"tools": [{"name": "two"}]}
+        result = {"tools": [{"name": "one"}], "nextCursor": "next", "ttlMs": 1000, "cacheScope": "private"} if len(calls) == 1 else {"tools": [{"name": "two"}], "ttlMs": 1000, "cacheScope": "private"}
         return httpx.Response(200, json={"jsonrpc": "2.0", "id": body["id"], "result": result})
 
     async with StatelessMCPHTTPConnection(cfg(), transport=httpx.MockTransport(handler)) as conn:
@@ -405,7 +405,7 @@ async def test_protocol_negotiation_selects_only_implemented_version():
                 "capabilities": {}, "ttlMs": 0, "cacheScope": "private",
             }
         else:
-            result = {"tools": []}
+            result = {"tools": [], "ttlMs": 1000, "cacheScope": "private"}
         return httpx.Response(200, json={
             "jsonrpc": "2.0", "id": body["id"], "result": result,
         })
@@ -444,6 +444,7 @@ async def test_tools_list_rejects_page_larger_than_local_bound():
         body = json.loads(request.content)
         return httpx.Response(200, json={
             "jsonrpc": "2.0", "id": body["id"], "result": {
+                "ttlMs": 1000, "cacheScope": "private",
                 "tools": [
                     {"name": "one", "inputSchema": {"type": "object"}},
                     {"name": "two", "inputSchema": {"type": "object"}},
@@ -485,6 +486,7 @@ async def test_tools_list_enforces_aggregate_bytes_and_page_count():
         body = json.loads(request.content)
         return httpx.Response(200, json={
             "jsonrpc": "2.0", "id": body["id"], "result": {
+                "ttlMs": 1000, "cacheScope": "private",
                 "tools": [{
                     "name": "large", "description": "x" * 100,
                     "inputSchema": {"type": "object"},
@@ -502,6 +504,7 @@ async def test_tools_list_enforces_aggregate_bytes_and_page_count():
         body = json.loads(request.content)
         return httpx.Response(200, json={
             "jsonrpc": "2.0", "id": body["id"], "result": {
+                "ttlMs": 1000, "cacheScope": "private",
                 "tools": [], "nextCursor": f"page-{body['id']}",
             },
         })
@@ -519,6 +522,7 @@ async def test_tools_list_rejects_oversized_pagination_cursor():
         body = json.loads(request.content)
         return httpx.Response(200, json={
             "jsonrpc": "2.0", "id": body["id"], "result": {
+                "ttlMs": 1000, "cacheScope": "private",
                 "tools": [], "nextCursor": "x" * 4097,
             },
         })
