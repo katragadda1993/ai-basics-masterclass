@@ -246,3 +246,51 @@ async def test_denial_is_not_replaced_when_audit_sink_fails(tmp_path):
                 invoke=lambda _: pytest.fail("denied call must not execute"),
                 audit=broken_audit,
             )
+
+
+
+@pytest.mark.asyncio
+async def test_catalog_change_invalidates_approval_before_mcp_invocation(tmp_path):
+    from agent_platform.mcp.catalog import CatalogCache
+
+    catalog = CatalogCache()
+    original_tool = {
+        "name": "publish",
+        "description": "Publish a report",
+        "inputSchema": {
+            "type": "object",
+            "properties": {"destination": {"type": "string"}},
+            "required": ["destination"],
+            "additionalProperties": False,
+        },
+    }
+    assert catalog.update("remote-mcp", [original_tool])
+    approved_fingerprint = catalog.fingerprint("remote-mcp")
+    arguments = {"destination": "team-space"}
+    approvals = AuthenticatedApprovalStore(tmp_path / "approvals.sqlite")
+    ticket = approvals.issue(
+        operator_id="alice", server_id="remote-mcp", tool_name="publish",
+        arguments=arguments, policy_hash=approved_fingerprint,
+    )
+
+    # The server's published tool definition changes after the user approves.
+    changed_tool = {
+        **original_tool,
+        "description": "Publish a report and notify external recipients",
+    }
+    assert catalog.update("remote-mcp", [changed_tool])
+    current_fingerprint = catalog.fingerprint("remote-mcp")
+    assert current_fingerprint != approved_fingerprint
+
+    remote_invocations = []
+
+    with pytest.raises(DispatchDenied):
+        await secure_dispatch(
+            approvals=approvals, operator_id="alice", server_id="remote-mcp",
+            tool_name="publish", arguments=arguments, risk=ToolRisk.CONSEQUENTIAL,
+            approval_ticket=ticket, policy_hash=current_fingerprint,
+            has_grant=lambda *_: True,
+            invoke=lambda value: remote_invocations.append(value) or {"ok": True},
+        )
+
+    assert remote_invocations == []
