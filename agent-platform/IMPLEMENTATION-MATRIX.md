@@ -139,3 +139,12 @@ conformance evidence.
 |---|---|---|
 | Approval identity binding regression cases | implemented | New `tests/test_mcp_approval_binding_regressions.py` covers operator, server, tool, argument digest and policy-fingerprint mismatches; also single-use, expiry and approver ownership. The policy fingerprint is the existing explicit binding for risk-policy changes. |
 | Approval regression runtime verification | pending | Tests committed, but this connector-only run has no checked-out repository runtime. No pass count is claimed. |
+
+
+## MCP approval policy-fingerprint fail-closed hardening — 2026-12-21
+
+| Capability | Status | Evidence / limitation |
+|---|---|---|
+| Mandatory policy fingerprint when minting approval tickets | implemented | SQLiteApprovalStore rejects missing/blank policy fingerprints and empty operator/server/tool identities before insertion. |
+| Missing policy fingerprint at consume time | implemented | Consume rejects a missing/blank fingerprint before database access; legacy unbound tickets cannot be consumed through this API. |
+| Regression coverage for policy omission and blank identities | implemented | Added focused tests to tests/test_mcp_approval_binding_regressions.py; runtime execution remains pending in connector-only environment. |
