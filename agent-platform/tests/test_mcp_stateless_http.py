@@ -634,3 +634,43 @@ def test_egress_proxy_rejects_credentials_and_untrusted_cleartext_proxy():
             endpoint="https://mcp.example.test",
             egress_proxy="http://192.0.2.10:3128",
         ))
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("metadata", [
+    {},
+    {"ttlMs": -1, "cacheScope": "private"},
+    {"ttlMs": True, "cacheScope": "private"},
+    {"ttlMs": 1000, "cacheScope": "shared"},
+    {"ttlMs": 1000, "cacheScope": None},
+])
+async def test_tools_list_requires_valid_2026_cache_metadata(metadata):
+    async def handler(request: httpx.Request):
+        body = json.loads(request.content)
+        return httpx.Response(200, json={
+            "jsonrpc": "2.0", "id": body["id"],
+            "result": {"tools": [], **metadata},
+        })
+
+    async with StatelessMCPHTTPConnection(
+        cfg(), transport=httpx.MockTransport(handler)
+    ) as conn:
+        with pytest.raises(ValueError, match="cache metadata"):
+            await conn.list_tools()
+
+
+@pytest.mark.asyncio
+async def test_tools_list_accepts_zero_ttl_private_cache_metadata():
+    async def handler(request: httpx.Request):
+        body = json.loads(request.content)
+        return httpx.Response(200, json={
+            "jsonrpc": "2.0", "id": body["id"],
+            "result": {
+                "tools": [], "ttlMs": 0, "cacheScope": "private",
+            },
+        })
+
+    async with StatelessMCPHTTPConnection(
+        cfg(), transport=httpx.MockTransport(handler)
+    ) as conn:
+        assert await conn.list_tools() == []
