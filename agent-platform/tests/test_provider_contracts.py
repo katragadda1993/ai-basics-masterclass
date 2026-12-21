@@ -249,3 +249,75 @@ def test_responses_api_enforces_argument_and_call_count_limits():
         normalize_responses_api(responses([
             item, {**item, "call_id": "fc_2"}
         ]), max_tool_calls=1)
+
+
+from agent_platform.provider_contracts import assemble_responses_stream
+
+
+def test_responses_stream_assembles_text_and_multiple_tool_calls():
+    final = responses([
+        {"type": "message", "role": "assistant", "status": "completed",
+         "content": [{"type": "output_text", "text": "Inspecting files."}]},
+        {"type": "function_call", "status": "completed", "call_id": "fc_a",
+         "name": "read_file", "arguments": '{"path":"README.md"}'},
+        {"type": "function_call", "status": "completed", "call_id": "fc_b",
+         "name": "list_files", "arguments": '{}'},
+    ])
+    turn = assemble_responses_stream([
+        {"type": "response.created"},
+        {"type": "response.output_text.delta", "output_index": 0,
+         "content_index": 0, "delta": "Inspecting "},
+        {"type": "response.output_text.delta", "output_index": 0,
+         "content_index": 0, "delta": "files."},
+        {"type": "response.function_call_arguments.delta", "output_index": 1,
+         "delta": '{"path":'},
+        {"type": "response.function_call_arguments.delta", "output_index": 1,
+         "delta": '"README.md"}'},
+        {"type": "response.function_call_arguments.delta", "output_index": 2,
+         "delta": '{}'},
+        {"type": "response.completed", "response": final},
+    ])
+    assert turn.content == "Inspecting files."
+    assert [(call.call_id, call.name) for call in turn.tool_calls] == [
+        ("fc_a", "read_file"), ("fc_b", "list_files")
+    ]
+
+
+def test_responses_stream_rejects_mismatched_or_missing_deltas():
+    final = responses([
+        {"type": "function_call", "status": "completed", "call_id": "fc_a",
+         "name": "read_file", "arguments": '{"path":"README.md"}'},
+    ])
+    with pytest.raises(ProviderProtocolError, match="do not match"):
+        assemble_responses_stream([
+            {"type": "response.function_call_arguments.delta", "output_index": 0,
+             "delta": '{"path":"wrong"}'},
+            {"type": "response.completed", "response": final},
+        ])
+    with pytest.raises(ProviderProtocolError, match="before response.completed"):
+        assemble_responses_stream([{"type": "response.created"}])
+
+
+def test_responses_stream_rejects_failure_unknown_and_post_terminal_events():
+    with pytest.raises(ProviderProtocolError, match="terminated"):
+        assemble_responses_stream([{"type": "response.failed"}])
+    with pytest.raises(ProviderProtocolError, match="unsupported"):
+        assemble_responses_stream([{"type": "response.unknown"}])
+    with pytest.raises(ProviderProtocolError, match="after terminal"):
+        assemble_responses_stream([
+            {"type": "response.completed", "response": responses([])},
+            {"type": "response.created"},
+        ])
+
+
+def test_responses_stream_enforces_event_and_argument_budgets():
+    with pytest.raises(ValueError, match="max_events"):
+        assemble_responses_stream([], max_events=0)
+    with pytest.raises(ProviderProtocolError, match="event limit"):
+        assemble_responses_stream([{"type": "response.created"}], max_events=0)
+    with pytest.raises(ProviderProtocolError, match="argument limit"):
+        assemble_responses_stream([
+            {"type": "response.function_call_arguments.delta",
+             "output_index": 0, "delta": "12345"},
+            {"type": "response.completed", "response": responses([])},
+        ], max_argument_chars=4)
