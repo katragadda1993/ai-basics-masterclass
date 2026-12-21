@@ -268,3 +268,19 @@
 - Remaining risks: SDK v2 remains an isolated read-only experiment. The transitive lockfile, mock-server protocol negotiation, production grant/approval/audit integration and DNS-safe remote egress still need implementation and runtime verification. No GitHub MCP credentials/server are configured.
 - Next milestone: execute this isolated test suite and generate uv.lock in a real checkout, then add local mock-server protocol negotiation, timeout and reconnect tests.
 - No hosted CI added; curriculum and workflow-platform prototype untouched; no production-readiness claim.
+
+
+## Quality-gate record — 2026-12-21 (Responses API stream assembly)
+
+- Re-inspected the provider normalizers, existing Chat Completions stream assembler, provider tests, compatibility notes and status matrix. Completed Responses API payload normalization existed, but there was no decoded Responses SSE event contract, leaving a gap between streaming events and safe dispatch.
+- Added `assemble_responses_stream`: bounded decoded event processing, required terminal `response.completed`, authoritative completed-envelope normalization, and exact delta-to-final-output consistency checks for text and function arguments. Failed/incomplete/unknown/post-terminal events are rejected. No tool execution is performed.
+- Added incremental argument-size accounting to avoid repeated full-fragment summation on every delta (which would become quadratic for highly fragmented malicious input).
+- Added regression tests for text and multiple function-call deltas, mismatched/missing deltas, failed/unknown/post-terminal events, and event/argument limits.
+- Alternatives: dispatch from `function_call_arguments.done` alone (rejected: it can precede terminal completion and does not validate the complete response); trust only the final envelope (rejected: drops stream integrity checks); require a completed envelope and cross-check bounded deltas before normalization (selected).
+- Changed paths: `agent-platform/agent_platform/provider_contracts.py`, `agent-platform/tests/test_provider_contracts.py`, `agent-platform/docs/PROVIDER_CONTRACTS.md`, `agent-platform/IMPLEMENTATION-MATRIX.md`, `agent-platform/STATUS.md`.
+- Commits: stream assembler `c9aa0ac80ea20a0728e55dc54315fa261babd74c`; linear argument accounting `b8f70828b6031c458984b2518dc68020fa213826`; tests `95e92305d02bfe67100205c836e747c0cfea46e7`; test correction `982d3f7874c8f8de71d3d059acb4e5c3d722c32d`; documentation, matrix and status updates follow.
+- Verification: GitHub updates and subsequent read-back only. No local checkout/runtime is exposed through the repository connector; pytest, Ruff, mypy, package installation and live SSE transport tests were not run. No pass count is claimed.
+- Benchmark impact: no general coding or Linux kernel benchmark executed. This adds a fail-closed streaming protocol contract; no model-quality, latency, token-cost or task-success improvement is claimed.
+- Remaining risks: the function accepts decoded event objects, not raw SSE bytes; transport-level framing, UTF-8, event-size, timeouts and cancellation remain to be verified. Provider-specific event variants may require adapters. Delta cross-checking expects complete delta coverage for every final text/function argument item and should be validated against real SDK/provider fixtures.
+- Next milestone: run the provider contract tests in a real checkout, add official-provider fixture captures with secrets removed, then wire the stream contract into a provider transport and add an optional user-run capability probe. Keep MCP approval and DNS-safe egress remediation ahead of broad integrations.
+- No hosted CI added; curriculum and `workflow-platform/` prototype untouched; no production-readiness claim.
