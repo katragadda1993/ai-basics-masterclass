@@ -152,3 +152,20 @@ async def test_loopback_fetch_rejects_unbounded_timeout(timeout) -> None:
 
     with pytest.raises(ValueError):
         await fetch_ollama_capability_profile(model_id="model", timeout_seconds=timeout)
+
+
+@pytest.mark.asyncio
+async def test_loopback_fetch_formats_ipv6_literal_correctly() -> None:
+    import httpx
+
+    from agent_platform.ollama_capability_probe import fetch_ollama_capability_profile
+
+    transport = httpx.MockTransport(
+        lambda request: httpx.Response(
+            200, json={"capabilities": ["completion"]}
+        )
+    )
+    profile = await fetch_ollama_capability_profile(
+        model_id="model", base_url="http://[::1]:11434", transport=transport
+    )
+    assert profile.model_id == "model"
