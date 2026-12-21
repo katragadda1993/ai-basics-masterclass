@@ -1,3 +1,17 @@
+## Quality-gate record — 2026-12-21 (MCP invocation deadline configuration)
+
+- Re-inspected the latest invocation gate, approval tests and implementation matrix. The invocation timeout rejected values less than or equal to zero but accepted NaN, infinity, booleans and arbitrarily large finite values. NaN bypasses a simple less-than check; extreme deadlines can effectively disable the intended bound.
+- Hardened constructor validation: timeout must be a non-Boolean int/float, finite, strictly positive and at most 300 seconds. The existing 60-second default remains unchanged; timeout/cancellation audit behavior and the "unknown" side-effect outcome for interrupted writes are unchanged.
+- Added regression cases for zero, negative, NaN, positive/negative infinity, Boolean and string values, plus acceptance of the documented 300-second upper bound.
+- Alternatives: keep positivity-only validation (rejected: NaN/infinity bypass or neutralize the bound); allow unbounded finite deadlines (rejected: configuration can defeat bounded execution); enforce finite positive deadlines with a 300-second cap (selected).
+- Changed paths: `agent-platform/agent_platform/mcp/invocation.py`, `agent-platform/tests/test_mcp_invocation.py`, `agent-platform/IMPLEMENTATION-MATRIX.md`, `agent-platform/STATUS.md`.
+- Commits: source `a6b701535f1922694e2160e7e11823f4f465a390`; test `d22955df7911b7e24fa2b010f74bc9dbb952f47b`; matrix `cb357aaf8d5f738e8e913d9921b7f36f9ea4c9f9`; status update follows.
+- Verification: GitHub fetch/update/read-back only. No local checkout or Python runtime was available through the connected repository interface; pytest, Ruff, mypy and integration tests were not run. No pass count is claimed.
+- Benchmark impact: no benchmark executed. The change prevents configuration values from bypassing the invocation deadline; no model-quality, task-success, token, latency or cost improvement is claimed.
+- Remaining risks: this is configuration validation, not proof of hard real-time cancellation for every MCP transport. Remote write outcomes can remain unknown after timeout/cancellation; approval stays consumed and automatic replay remains prohibited.
+- Next milestone: execute the focused invocation tests in a real checkout, then continue with a real MCP transport fixture proving approval/timeout behavior end-to-end. Keep provider protocol tests and current MCP compatibility work in scope.
+- No hosted CI added; curriculum and `workflow-platform/` prototype untouched; no production-readiness claim.
+
 ## Quality-gate record — 2026-12-21 (Responses stream orphan-delta rejection)
 
 - Re-inspected the latest provider stream assembler, its regression tests, provider documentation and capability matrix. Found that forward comparison checked deltas only while walking completed output items. Extra text or function-argument deltas at indices absent from the completed response were silently ignored.
