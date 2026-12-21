@@ -1,0 +1,85 @@
+"""Regression tests for MCP approval identity and policy binding.
+
+These tests exercise the durable ticket store directly; they do not contact
+remote MCP servers or execute tools.
+"""
+from agent_platform.mcp.approval_store import SQLiteApprovalStore
+
+
+def _approved_ticket(tmp_path, *, now=1_000.0):
+    store = SQLiteApprovalStore(str(tmp_path / "approvals.sqlite"), ttl_seconds=60)
+    ticket = store.issue(
+        "operator-a", "server-a", "publish_report",
+        {"destination": "workspace-a", "title": "Quarterly report"},
+        policy_hash="write-policy-v1", now=now,
+    )
+    assert store.approve(ticket, "operator-a", now=now + 1)
+    return store, ticket
+
+
+def test_approval_is_bound_to_operator_server_tool_arguments_and_policy(tmp_path):
+    store, ticket = _approved_ticket(tmp_path)
+    args = {"destination": "workspace-a", "title": "Quarterly report"}
+
+    # A ticket must not become a capability token for a different operation.
+    assert not store.consume(
+        ticket, "operator-b", "server-a", "publish_report", args,
+        policy_hash="write-policy-v1", now=1_002,
+    )
+    assert not store.consume(
+        ticket, "operator-a", "server-b", "publish_report", args,
+        policy_hash="write-policy-v1", now=1_002,
+    )
+    assert not store.consume(
+        ticket, "operator-a", "server-a", "delete_report", args,
+        policy_hash="write-policy-v1", now=1_002,
+    )
+    assert not store.consume(
+        ticket, "operator-a", "server-a", "publish_report",
+        {"destination": "workspace-b", "title": "Quarterly report"},
+        policy_hash="write-policy-v1", now=1_002,
+    )
+    # A changed policy fingerprint (including a changed risk classification)
+    # invalidates the old approval even if the operation payload is unchanged.
+    assert not store.consume(
+        ticket, "operator-a", "server-a", "publish_report", args,
+        policy_hash="consequential-policy-v2", now=1_002,
+    )
+
+    assert store.consume(
+        ticket, "operator-a", "server-a", "publish_report", args,
+        policy_hash="write-policy-v1", now=1_002,
+    )
+
+
+def test_approval_is_single_use_and_expiring(tmp_path):
+    store, ticket = _approved_ticket(tmp_path)
+    args = {"destination": "workspace-a", "title": "Quarterly report"}
+    assert store.consume(
+        ticket, "operator-a", "server-a", "publish_report", args,
+        policy_hash="write-policy-v1", now=1_002,
+    )
+    assert not store.consume(
+        ticket, "operator-a", "server-a", "publish_report", args,
+        policy_hash="write-policy-v1", now=1_003,
+    )
+
+    expired = store.issue(
+        "operator-a", "server-a", "publish_report", args,
+        policy_hash="write-policy-v1", now=2_000,
+    )
+    assert store.approve(expired, "operator-a", now=2_001)
+    assert not store.consume(
+        expired, "operator-a", "server-a", "publish_report", args,
+        policy_hash="write-policy-v1", now=2_061,
+    )
+
+
+def test_approval_cannot_be_approved_by_another_operator(tmp_path):
+    store = SQLiteApprovalStore(str(tmp_path / "approvals.sqlite"), ttl_seconds=60)
+    ticket = store.issue(
+        "operator-a", "server-a", "write_tool", {"value": 1},
+        policy_hash="policy-v1", now=10,
+    )
+    assert not store.approve(ticket, "operator-b", now=11)
+    assert store.approve(ticket, "operator-a", now=11)
