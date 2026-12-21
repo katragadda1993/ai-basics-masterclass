@@ -14,6 +14,7 @@ Status meanings: implemented means source exists; tested means tests have actual
 | MCP dispatch audit outage semantics | implemented | Preserves result/error if post-outcome audit callback fails; durable transactional audit not yet available |
 | MCP JSON Schema validation | implemented | Validation before dispatch; schema and argument isolation |
 | MCP read/write grants | experimental | Exact server/tool/risk grants; tools default to write |
+| MCP invocation timeout configuration | implemented | Constructor rejects booleans, non-numeric, non-finite, non-positive and over-300-second deadlines; timeout and cancellation remain audited; regression tests authored, not runtime-verified |
 | Durable approvals | experimental | SQLite WAL; identity, argument, catalog-fingerprint binding; expiry and single use |
 | Approval invalidation against live MCP catalog changes | implemented | Regression tests cover catalog mutation during async write-intent audit and during approval preparation; both require stale approval rejection and zero transport calls. Runtime execution pending |
 | Credential-free GitHub-shaped MCP fixture | implemented | Local fixture only; not official GitHub integration |
