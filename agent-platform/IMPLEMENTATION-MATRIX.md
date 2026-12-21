@@ -210,3 +210,15 @@ The fix closes a time-of-check/time-of-use window between argument validation an
 - **Tests added:** ambiguous JSON, non-standard constants, argument-size limit, call-count limit and invalid limit configuration.
 - **Verification:** GitHub source update/read-back only; runtime tests and static analysis were not available in this run.
 - **Security rationale:** permissive JSON decoders can silently reinterpret duplicate keys, and unbounded non-streaming arguments bypassed the streaming assembler's resource limits.
+
+
+## Session 54 — Responses API normalization
+
+| Capability | Status | Evidence / limitation |
+|---|---|---|
+| Responses API completed-turn normalization | implemented | normalize_responses_api() maps completed assistant text and function-call output items into the shared normalized turn contract. |
+| Strict argument parsing for Responses API | implemented | Rejects duplicate JSON keys, non-standard constants, malformed/non-object arguments, oversized arguments, excessive calls and duplicate call IDs. |
+| Responses API rejection-path tests | authored; runtime pending | Tests cover multi-call association, text extraction, malformed/incomplete output and configured limits. |
+| Provider capability probe and live compatibility | planned | Normalization is not proof that a provider supports the Responses API. Active provider probing and transport integration remain separate work. |
+
+The adapter deliberately rejects incomplete responses and refusal output rather than guessing whether any function call is safe to dispatch. It normalizes payloads only; it does not perform network I/O or invoke tools.
