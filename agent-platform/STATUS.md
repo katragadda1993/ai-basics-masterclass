@@ -1,3 +1,17 @@
+## Quality-gate record — 2026-12-21 (MCP connection lookup audit coverage)
+
+- Re-inspected the current MCP invocation gate, regression suite and implementation matrix. Found that `connection_for(server_id)` ran immediately before the guarded transport call. If the connection registry failed during startup, reconnect or lookup, the exception bypassed the invocation audit path entirely.
+- Moved connection resolution inside the existing guarded region. Lookup failures now produce a `failed` audit event with `side_effect_status="unknown"` for writes; approval remains consumed and is not replayable.
+- Added a regression test covering a failing connection lookup after a valid single-use write approval, expected audit ordering, unknown side-effect status and replay denial.
+- Alternatives: audit only after a transport object is returned (rejected: leaves registry failures invisible); classify lookup failure as no side effect (rejected: registry/transport code can fail after partial initialization and cannot prove the remote outcome); guard lookup and preserve conservative unknown status (selected).
+- Changed paths: `agent-platform/agent_platform/mcp/invocation.py`, `agent-platform/tests/test_mcp_invocation.py`, `agent-platform/IMPLEMENTATION-MATRIX.md`, `agent-platform/STATUS.md`.
+- Commits: implementation `60316c33f0f7e554ffa1b34e8f994e9ed1215dd9`; regression test `61f1914927db4b689dce44e9b0cebe7d4c469d26`; matrix `81fd851b25cf78932beb6da116b329af1ba5e01a`; status update follows.
+- Verification: GitHub source writes and subsequent read-back are available; no local checkout/runtime was exposed, so pytest, Ruff, mypy and end-to-end MCP integration tests were not run. No pass count is claimed.
+- Benchmark impact: no model or coding benchmark executed. This closes an audit visibility gap in MCP connection startup/reconnect failures; no task-success, token, latency or cost improvement is claimed.
+- Remaining risks: connector lookup exceptions are now audited, but a process crash between remote dispatch and outcome persistence can still leave the side-effect status unknown. The real transport lifecycle/reconnect integration tests remain outstanding.
+- Next milestone: run the focused invocation suite in a local checkout, then test connection lifecycle failure and reconnect against mock stdio and Streamable HTTP MCP servers.
+- No hosted CI added; curriculum and `workflow-platform/` prototype untouched; no production-readiness claim.
+
 ## Quality-gate record — 2026-12-21 (MCP invocation deadline configuration)
 
 - Re-inspected the latest invocation gate, approval tests and implementation matrix. The invocation timeout rejected values less than or equal to zero but accepted NaN, infinity, booleans and arbitrarily large finite values. NaN bypasses a simple less-than check; extreme deadlines can effectively disable the intended bound.
