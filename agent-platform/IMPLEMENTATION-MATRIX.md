@@ -33,7 +33,7 @@ Status meanings: implemented means source exists; tested means tests have actual
 | Repository-aware coding workflow / sandbox | planned | Not implemented |
 | Web UI / Docker Compose / VS Code extension | planned | Not implemented |
 | Quality gate / clean-install smoke test | planned | No local execution environment in this session |
-| Bounded Ollama NDJSON reader | implemented | Incremental byte-chunk framing; per-record and total-byte budgets enforced before buffering; tests authored, not runtime-verified |
+| Bounded Ollama NDJSON reader | implemented | Incremental byte-chunk framing; per-record and total-byte budgets enforced before buffering; tests authored, not runtime-verified |\n| Ollama native /api/show loopback fetch | implemented | Literal loopback IP only; proxy inheritance and redirects disabled; 15-second timeout cap; 256 KiB decoded response cap; HTTP contract tests authored, runtime execution pending |
 
 ## Benchmark manifests — 2026-12-20
 
