@@ -298,3 +298,17 @@
 - Remaining risks: the function accepts decoded event objects, not raw SSE bytes; transport-level framing, UTF-8, event-size, timeouts and cancellation remain to be verified. Provider-specific event variants may require adapters. Delta cross-checking expects complete delta coverage for every final text/function argument item and should be validated against real SDK/provider fixtures.
 - Next milestone: run the provider contract tests in a real checkout, add official-provider fixture captures with secrets removed, then wire the stream contract into a provider transport and add an optional user-run capability probe. Keep MCP approval and DNS-safe egress remediation ahead of broad integrations.
 - No hosted CI added; curriculum and `workflow-platform/` prototype untouched; no production-readiness claim.
+
+
+## Quality-gate record — 2026-12-21 (diagnostic strict-JSON hardening)
+
+- Re-inspected diagnostic serialization and tests. redact() preserved Python NaN and infinities as floats; Python's default JSON encoder emits non-standard NaN/Infinity, while strict JSON consumers reject them. This undermines the promise that diagnostic traces are portable JSON.
+- Updated redaction to preserve finite floats but replace non-finite floats with [non-finite-number], including nested metadata.
+- Added a regression test that serializes all three non-finite values with json.dumps(..., allow_nan=False) and verifies finite values remain numeric.
+- Alternatives: reject the whole trace (would lose useful diagnostic context); stringify every float (would change valid telemetry types); replace only non-finite floats with a stable marker (selected).
+- Changed paths: agent-platform/agent_platform/diagnostics.py, agent-platform/tests/test_diagnostics.py, agent-platform/IMPLEMENTATION-MATRIX.md, agent-platform/STATUS.md.
+- Verification: GitHub updates and read-back only. pytest, Ruff and mypy were not executed in this connector-only environment; no test pass count is claimed.
+- Benchmark impact: no benchmark executed; no task-success, token, latency or cost improvement claimed.
+- Remaining risks: diagnostic field-size limits and redaction pattern coverage still require adversarial tests; trace records are metadata-only by design.
+- Next milestone: connect provider stream contract to a mock provider and approval-gated tool dispatcher, then run the local quality gate.
+- No hosted CI added; curriculum and workflow-platform prototype untouched; no production-readiness claim.
