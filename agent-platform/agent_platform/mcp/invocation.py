@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import math
 import warnings
 from collections.abc import Awaitable, Callable
 from typing import Any, Protocol
@@ -32,8 +33,13 @@ class MCPInvocationGate:
         audit: AuditSink | None = None,
         tool_timeout_seconds: float = 60.0,
     ) -> None:
-        if tool_timeout_seconds <= 0:
-            raise ValueError("tool_timeout_seconds must be positive")
+        if (
+            isinstance(tool_timeout_seconds, bool)
+            or not isinstance(tool_timeout_seconds, (int, float))
+            or not math.isfinite(tool_timeout_seconds)
+            or not 0 < tool_timeout_seconds <= 300
+        ):
+            raise ValueError("tool_timeout_seconds must be finite and in (0, 300]")
         self.catalog = catalog
         self.approvals = approvals
         self.connection_for = connection_for
