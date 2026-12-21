@@ -167,3 +167,29 @@ def test_stream_enforces_tool_call_count_budget():
     with pytest.raises(ProviderProtocolError, match="tool call count limit"):
         assemble_chat_completion_stream(chunks, max_tool_calls=2)
 
+
+
+
+@pytest.mark.parametrize("arguments", [
+    '{"role":"reader","role":"admin"}',
+    '{"value":NaN}',
+    '{"value":Infinity}',
+])
+def test_rejects_ambiguous_or_nonstandard_json_arguments(arguments):
+    with pytest.raises(ProviderProtocolError):
+        normalize_chat_completion(response([call(arguments=arguments)]))
+
+
+def test_non_streaming_tool_arguments_have_resource_bounds():
+    with pytest.raises(ProviderProtocolError, match="argument limit"):
+        normalize_chat_completion(response([call(arguments='{"value":"too long"}')]),
+                                  max_argument_chars=8)
+    with pytest.raises(ProviderProtocolError, match="tool call count"):
+        normalize_chat_completion(response([call(), call("call-2")]),
+                                  max_tool_calls=1)
+
+
+@pytest.mark.parametrize("limit_name", ["max_argument_chars", "max_tool_calls"])
+def test_non_streaming_limits_must_be_positive_integers(limit_name):
+    with pytest.raises(ValueError, match=limit_name):
+        normalize_chat_completion(response([]), **{limit_name: 0})
