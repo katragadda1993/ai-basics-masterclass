@@ -450,3 +450,60 @@ def test_invocation_gate_accepts_maximum_documented_timeout(tmp_path):
     )
     assert gate.tool_timeout_seconds == 300
 
+@pytest.mark.asyncio
+async def test_connection_lookup_failure_is_audited_as_unknown_write(tmp_path):
+    events = []
+
+    def unavailable(_server):
+        raise RuntimeError("connector unavailable")
+
+    catalog = CatalogCache()
+    catalog.update(
+        "local",
+        [{
+            "name": "write_item",
+            "inputSchema": {
+                "type": "object",
+                "properties": {"value": {"type": "string"}},
+                "required": ["value"],
+                "additionalProperties": False,
+            },
+        }],
+        risk_overrides={"write_item": "write"},
+    )
+    gate = MCPInvocationGate(
+        catalog,
+        SQLiteApprovalStore(str(tmp_path / "lookup-failure.db")),
+        unavailable,
+        lambda *_args: True,
+        lambda credential: "alice" if credential == "alice-session" else None,
+        lambda event: _append_event(events, event),
+    )
+    ticket = gate.prepare(
+        "alice-session", "local", "write_item", {"value": "once"}
+    )
+    assert ticket and gate.approvals.approve(ticket, "alice")
+
+    with pytest.raises(RuntimeError, match="connector unavailable"):
+        await gate.invoke(
+            "alice-session",
+            "local",
+            "write_item",
+            {"value": "once"},
+            approval_ticket=ticket,
+        )
+
+    assert [event["outcome"] for event in events] == [
+        "write_authorized", "failed"
+    ]
+    assert events[-1]["side_effect_status"] == "unknown"
+    # The consumed approval is not replayable after an ambiguous dispatch failure.
+    with pytest.raises(PermissionError, match="valid, unexpired approval"):
+        await gate.invoke(
+            "alice-session",
+            "local",
+            "write_item",
+            {"value": "once"},
+            approval_ticket=ticket,
+        )
+
