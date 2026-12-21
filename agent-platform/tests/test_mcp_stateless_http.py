@@ -674,3 +674,43 @@ async def test_tools_list_accepts_zero_ttl_private_cache_metadata():
         cfg(), transport=httpx.MockTransport(handler)
     ) as conn:
         assert await conn.list_tools() == []
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("result_type", [None, "input_required", "unexpected"])
+async def test_discovery_rejects_missing_or_unimplemented_result_type(result_type):
+    async def handler(request: httpx.Request):
+        body = json.loads(request.content)
+        result = {
+            "supportedVersions": [PROTOCOL_VERSION],
+            "capabilities": {"tools": {}},
+            "ttlMs": 1000,
+            "cacheScope": "private",
+        }
+        if result_type is not None:
+            result["resultType"] = result_type
+        return httpx.Response(200, json={
+            "jsonrpc": "2.0", "id": body["id"], "result": result,
+        })
+
+    async with StatelessMCPHTTPConnection(cfg(), transport=httpx.MockTransport(handler)) as conn:
+        with pytest.raises(ValueError, match="resultType"):
+            await conn.discover()
+
+
+@pytest.mark.asyncio
+async def test_discovery_accepts_explicit_complete_result_type():
+    async def handler(request: httpx.Request):
+        body = json.loads(request.content)
+        return httpx.Response(200, json={
+            "jsonrpc": "2.0", "id": body["id"], "result": {
+                "resultType": "complete",
+                "supportedVersions": [PROTOCOL_VERSION],
+                "capabilities": {"tools": {}},
+                "ttlMs": 1000,
+                "cacheScope": "private",
+            },
+        })
+
+    async with StatelessMCPHTTPConnection(cfg(), transport=httpx.MockTransport(handler)) as conn:
+        assert (await conn.discover())["resultType"] == "complete"
