@@ -420,6 +420,11 @@ class StatelessMCPHTTPConnection:
         a stateful session.
         """
         result = await self.request("server/discover")
+        result_type = result.get("resultType")
+        # This adapter does not implement multi-round-trip input requests.
+        # A missing/unknown result type is not silently treated as complete.
+        if result_type != "complete":
+            raise ValueError("unsupported or missing server/discover resultType")
         versions = result.get("supportedVersions")
         capabilities = result.get("capabilities")
         metadata = result.get("_meta")
