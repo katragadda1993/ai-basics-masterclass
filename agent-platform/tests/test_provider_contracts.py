@@ -193,3 +193,59 @@ def test_non_streaming_tool_arguments_have_resource_bounds():
 def test_non_streaming_limits_must_be_positive_integers(limit_name):
     with pytest.raises(ValueError, match=limit_name):
         normalize_chat_completion(response([]), **{limit_name: 0})
+
+
+from agent_platform.provider_contracts import normalize_responses_api
+
+
+def responses(output, status="completed"):
+    return {"status": status, "output": output}
+
+
+def test_responses_api_normalizes_text_and_multiple_function_calls():
+    turn = normalize_responses_api(responses([
+        {"type": "message", "role": "assistant", "status": "completed",
+         "content": [{"type": "output_text", "text": "I will inspect this."}]},
+        {"type": "function_call", "status": "completed", "call_id": "fc_1",
+         "name": "read_file", "arguments": '{"path":"README.md"}'},
+        {"type": "function_call", "status": "completed", "call_id": "fc_2",
+         "name": "list_files", "arguments": '{}'},
+    ]))
+    assert turn.content == "I will inspect this."
+    assert turn.finish_reason == "tool_calls"
+    assert [(c.call_id, c.name) for c in turn.tool_calls] == [
+        ("fc_1", "read_file"), ("fc_2", "list_files")
+    ]
+    assert turn.tool_calls[0].arguments == {"path": "README.md"}
+
+
+@pytest.mark.parametrize("output", [
+    [{"type": "function_call", "call_id": "fc_1", "name": "read", "arguments": "{"}],
+    [{"type": "function_call", "call_id": "fc_1", "name": "read",
+      "arguments": '{"x":1,"x":2}'}],
+    [{"type": "function_call", "call_id": "fc_1", "name": "read",
+      "arguments": '{"x":NaN}'}],
+    [{"type": "function_call", "call_id": "fc_1", "name": "read", "arguments": "[]"}],
+])
+def test_responses_api_rejects_malformed_or_ambiguous_arguments(output):
+    with pytest.raises(ProviderProtocolError):
+        normalize_responses_api(responses(output))
+
+
+def test_responses_api_rejects_incomplete_response_and_duplicate_call_ids():
+    with pytest.raises(ProviderProtocolError, match="not completed"):
+        normalize_responses_api(responses([], status="in_progress"))
+    item = {"type": "function_call", "call_id": "fc_1", "name": "read", "arguments": "{}"}
+    with pytest.raises(ProviderProtocolError, match="duplicated"):
+        normalize_responses_api(responses([item, item]))
+
+
+def test_responses_api_enforces_argument_and_call_count_limits():
+    item = {"type": "function_call", "call_id": "fc_1", "name": "read",
+            "arguments": '{"path":"large"}'}
+    with pytest.raises(ProviderProtocolError, match="argument limit"):
+        normalize_responses_api(responses([item]), max_argument_chars=2)
+    with pytest.raises(ProviderProtocolError, match="call count"):
+        normalize_responses_api(responses([
+            item, {**item, "call_id": "fc_2"}
+        ]), max_tool_calls=1)
