@@ -428,3 +428,21 @@ async def test_catalog_snapshot_pairs_schema_and_fingerprint_atomically(tmp_path
     ) == {"value": "still-string"}
     assert catalog.validate_arguments("local", "write_item", {"value": 3}) == {"value": 3}
     assert conn.calls == []
+
+@pytest.mark.parametrize("timeout", [0, -1, float("nan"), float("inf"), -float("inf"), True, "10"])
+def test_invocation_gate_rejects_invalid_timeout_configuration(tmp_path, timeout):
+    catalog = CatalogCache()
+    approvals = SQLiteApprovalStore(str(tmp_path / "invalid-timeout.db"))
+    with pytest.raises(ValueError, match="finite and in"):
+        MCPInvocationGate(
+            catalog, approvals, lambda _server: None,
+            lambda *_args: True, lambda _credential: "alice",
+            tool_timeout_seconds=timeout,
+        )
+
+
+def test_invocation_gate_accepts_maximum_documented_timeout(tmp_path):
+    gate, _, _ = setup(tmp_path)
+    gate.tool_timeout_seconds = 300
+    assert gate.tool_timeout_seconds == 300
+
