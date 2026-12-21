@@ -54,14 +54,13 @@ class MCPInvocationGate:
         self, operator_credential: str, server_id: str, tool_name: str, arguments: Any
     ) -> str | None:
         operator_id = self._operator(operator_credential)
-        tool = self.catalog.find(server_id, tool_name)
-        if tool is None:
+        snapshot = self.catalog.snapshot(server_id, tool_name)
+        if snapshot is None:
             raise PermissionError("unknown tool")
-        # Snapshot the catalog policy before the awaited write-intent audit.
-        # Catalog discovery or operator policy may change while that I/O waits.
-        policy_hash = self.catalog.fingerprint(server_id)
+        # Fingerprint and schema are captured under one catalog lock.
+        policy_hash, tool = snapshot
         risk = tool["_risk"]
-        validated = self.catalog.validate_arguments(server_id, tool_name, arguments)
+        validated = self.catalog.validate_tool_arguments(tool, tool_name, arguments)
         if not self.grant_check(operator_id, server_id, tool_name, risk):
             raise PermissionError("operator has no grant for this tool and risk")
         if risk == "read":
@@ -84,13 +83,13 @@ class MCPInvocationGate:
         approval_ticket: str | None = None,
     ) -> Any:
         operator_id = self._operator(operator_credential)
-        tool = self.catalog.find(server_id, tool_name)
-        if tool is None:
+        snapshot = self.catalog.snapshot(server_id, tool_name)
+        if snapshot is None:
             raise PermissionError("unknown tool")
-        # Snapshot policy before the awaited write-intent audit.
-        policy_hash = self.catalog.fingerprint(server_id)
+        # Fingerprint and schema are captured under one catalog lock.
+        policy_hash, tool = snapshot
         risk = tool["_risk"]
-        validated = self.catalog.validate_arguments(server_id, tool_name, arguments)
+        validated = self.catalog.validate_tool_arguments(tool, tool_name, arguments)
         if not self.grant_check(operator_id, server_id, tool_name, risk):
             await self._record("denied", server_id, tool_name, risk)
             raise PermissionError("operator has no grant for this tool and risk")
@@ -106,17 +105,18 @@ class MCPInvocationGate:
             # Re-check the exact policy and schema after the awaited audit
             # write. Otherwise a catalog update during that await could cause
             # old-validated arguments to consume an approval under a new hash.
-            current_tool = self.catalog.find(server_id, tool_name)
+            current_snapshot = self.catalog.snapshot(server_id, tool_name)
+            current_tool = current_snapshot[1] if current_snapshot is not None else None
             if (
-                current_tool is None
-                or self.catalog.fingerprint(server_id) != policy_hash
+                current_snapshot is None
+                or current_snapshot[0] != policy_hash
                 or current_tool.get("_risk") != risk
             ):
                 await self._record("approval_denied", server_id, tool_name, risk)
                 raise PermissionError("catalog policy changed; a fresh approval is required")
             try:
-                current_arguments = self.catalog.validate_arguments(
-                    server_id, tool_name, arguments
+                current_arguments = self.catalog.validate_tool_arguments(
+                    current_tool, tool_name, arguments
                 )
             except ValueError:
                 await self._record("approval_denied", server_id, tool_name, risk)
