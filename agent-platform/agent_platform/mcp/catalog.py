@@ -46,6 +46,25 @@ def _reject_external_schema_references(value: Any, *, path: str = "$") -> None:
             )
 
 
+_CONSEQUENTIAL_ACTION_TOKENS = frozenset({
+    "approve", "deploy", "delete", "destroy", "disable", "grant", "merge",
+    "publish", "purchase", "release", "remove", "revoke", "send", "transfer",
+})
+
+
+def _requires_consequential_approval(tool_name: str) -> bool:
+    """Return whether a tool name signals a high-impact external side effect.
+
+    This is a conservative floor, not a complete classifier. Unknown tools
+    remain writes by default; operators should explicitly classify every tool.
+    """
+    tokens = set(tool_name.casefold().replace("-", "_").split("_"))
+    return bool(tokens & _CONSEQUENTIAL_ACTION_TOKENS) or any(
+        phrase in tool_name.casefold()
+        for phrase in ("create_pull_request", "open_pull_request", "push_changes")
+    )
+
+
 class CatalogCache:
     """Bounded deterministic cache for untrusted MCP tool catalogs.
 
@@ -113,9 +132,17 @@ class CatalogCache:
                 raise ValueError(f"tool {name!r} has an invalid input schema") from exc
             if schema.get("type") not in (None, "object"):
                 raise ValueError(f"tool {name!r} input schema must describe an object")
-            row["_risk"] = overrides.get(name, "write")
-            if row["_risk"] not in {"read", "write", "consequential"}:
+            requested_risk = overrides.get(name, "write")
+            if requested_risk not in {"read", "write", "consequential"}:
                 raise ValueError(f"invalid operator risk classification for {name!r}")
+            # Tool metadata is untrusted. A server may describe a mutating tool
+            # as read-only, and an operator override must not accidentally make
+            # externally consequential actions approval-free. Apply a conservative
+            # name-based minimum risk; operators may always raise, never lower it.
+            if _requires_consequential_approval(name):
+                row["_risk"] = "consequential"
+            else:
+                row["_risk"] = requested_risk
             encoded = json.dumps(
                 row, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False
             ).encode("utf-8")
