@@ -10,7 +10,8 @@ from agent_platform.mcp.authenticated_approval import (
 def issue(store, **overrides):
     values = dict(operator_id="alice", server_id="github",
                   tool_name="create_pull_request",
-                  arguments={"repo": "org/project", "title": "review"})
+                  arguments={"repo": "org/project", "title": "review"},
+                  policy_hash="policy-v1")
     values.update(overrides)
     return store.issue(**values)
 
@@ -18,7 +19,8 @@ def issue(store, **overrides):
 def consume(store, ticket, **overrides):
     values = dict(operator_id="alice", server_id="github",
                   tool_name="create_pull_request",
-                  arguments={"repo": "org/project", "title": "review"})
+                  arguments={"repo": "org/project", "title": "review"},
+                  policy_hash="policy-v1")
     values.update(overrides)
     store.consume(ticket, **values)
 
@@ -26,14 +28,14 @@ def consume(store, ticket, **overrides):
 def test_approval_is_bound_to_authenticated_operator_and_action(tmp_path):
     store = AuthenticatedApprovalStore(tmp_path / "approvals.sqlite")
     ticket = issue(store)
-    with pytest.raises(ApprovalDenied):
-        consume(store, ticket, operator_id="bob")
-    with pytest.raises(ApprovalDenied):
-        consume(store, ticket, tool_name="merge_pull_request")
-    with pytest.raises(ApprovalDenied):
-        consume(store, ticket, arguments={"repo": "org/project", "title": "changed"})
-    with pytest.raises(ApprovalDenied):
-        consume(store, ticket, server_id="other-server")
+    for change in (
+        {"operator_id": "bob"}, {"tool_name": "merge_pull_request"},
+        {"arguments": {"repo": "org/project", "title": "changed"}},
+        {"server_id": "other-server"},
+        {"policy_hash": "changed-policy"},
+    ):
+        with pytest.raises(ApprovalDenied):
+            consume(store, ticket, **change)
     consume(store, ticket)
 
 
@@ -57,9 +59,7 @@ def test_only_token_hash_is_persisted(tmp_path):
     path = tmp_path / "approvals.sqlite"
     ticket = issue(AuthenticatedApprovalStore(path))
     with sqlite3.connect(path) as db:
-        stored = db.execute(
-            "SELECT token_hash FROM authenticated_approvals"
-        ).fetchone()[0]
+        stored = db.execute("SELECT token_hash FROM authenticated_approvals").fetchone()[0]
     assert stored != ticket
     assert len(stored) == 64
 
@@ -67,14 +67,20 @@ def test_only_token_hash_is_persisted(tmp_path):
 @pytest.mark.parametrize("ttl", [0, -1, 3601])
 def test_ttl_is_bounded(tmp_path, ttl):
     with pytest.raises(ValueError):
-        issue(AuthenticatedApprovalStore(tmp_path / "approvals.sqlite"),
-              ttl_seconds=ttl)
+        issue(AuthenticatedApprovalStore(tmp_path / "approvals.sqlite"), ttl_seconds=ttl)
 
 
 def test_non_json_arguments_are_rejected(tmp_path):
     store = AuthenticatedApprovalStore(tmp_path / "approvals.sqlite")
     with pytest.raises(ValueError):
         issue(store, arguments={"invalid": float("nan")})
+
+
+def test_policy_fingerprint_is_required(tmp_path):
+    store = AuthenticatedApprovalStore(tmp_path / "approvals.sqlite")
+    with pytest.raises(ValueError, match="policy_hash"):
+        store.issue(operator_id="alice", server_id="github",
+                    tool_name="write", arguments={}, policy_hash="")
 
 
 def test_concurrent_consumers_cannot_both_use_one_ticket(tmp_path):
