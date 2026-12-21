@@ -26,3 +26,27 @@ Focused tests:
 ```bash
 pytest -q tests/test_ollama_capability_probe.py
 ```
+
+
+## Loopback HTTP discovery
+
+`fetch_ollama_capability_profile` fetches native `POST /api/show` metadata
+without sending prompts, repository content, tool output or credentials. It
+requires a literal loopback IP (for example `127.0.0.1`), rejects DNS names,
+HTTPS endpoints, URL credentials, query strings, fragments and non-root paths,
+disables environment proxy inheritance and redirects, bounds the request
+deadline to 15 seconds, and caps decoded response bytes at 256 KiB.
+
+This deliberately excludes remote Ollama endpoints and hostname-based
+`localhost`: DNS rebinding and ambient proxy configuration are not acceptable
+for a probe advertised as local-only. Configure a separate, explicitly
+consented provider profile for remote inference; do not reuse this helper.
+
+The HTTP adapter reports only metadata claims. It does not prove end-to-end
+tool execution, parallel calls, structured output, streaming, cancellation or
+token accounting. Those require independent protocol contract tests.
+
+Focused tests:
+```bash
+pytest -q tests/test_ollama_capability_probe.py
+```
