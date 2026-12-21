@@ -159,3 +159,8 @@ pytest -q tests/test_mock_provider.py tests/test_provider_contracts.py
 `agent_platform.ollama_streaming.stream_chat` consumes Ollama's native NDJSON response, enforces chunk/per-line/total-byte budgets, validates the final `done` marker, and normalizes assistant content and tool calls. It buffers the bounded complete turn; incremental UI delivery and tool-result continuation are not yet wired. Tool calls remain untrusted proposals and must pass through the shared grant/schema/approval/audit gate.
 
 Focused tests: `pytest -q tests/test_ollama_provider.py tests/test_ollama_streaming.py`. These MockTransport tests have been authored but not run in the GitHub connector environment.
+
+
+## Consequential MCP action classification
+
+The MCP catalog applies a conservative risk floor to common high-impact tool names: pull-request creation, merge, publish/release, deploy, delete/destroy, send, permission/grant/revoke, purchase, transfer and push operations are classified as consequential even if a tool server or a lower-risk override labels them otherwise. Consequential calls require a consequential grant and a fresh, exact-argument approval through the host. This is a defense-in-depth heuristic, not semantic understanding: custom tool names still require operator review and explicit risk classification. Unknown tools default to write, never read. See tests/test_mcp_consequential_risk_floor.py.
