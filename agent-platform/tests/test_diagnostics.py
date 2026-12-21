@@ -97,3 +97,16 @@ def test_specific_tool_schema_and_context_errors_override_generic_stage():
     assert classify_failure("model_gateway", "tool_arguments_invalid") is FailureClass.TOOL_SCHEMA
     assert classify_failure("model_gateway", "context_length_exceeded") is FailureClass.CONTEXT_TRUNCATION
     assert classify_failure("model_gateway", "model_refusal") is FailureClass.MODEL_REASONING
+
+
+def test_redaction_produces_strict_json_for_non_finite_numbers():
+    value = {
+        "nan": float("nan"),
+        "positive_infinity": float("inf"),
+        "negative_infinity": float("-inf"),
+        "finite": 1.25,
+    }
+    safe = redact(value)
+    encoded = json.dumps(safe, allow_nan=False)
+    assert "[non-finite-number]" in encoded
+    assert safe["finite"] == 1.25
