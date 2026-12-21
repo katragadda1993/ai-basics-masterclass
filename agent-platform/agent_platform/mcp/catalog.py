@@ -3,6 +3,7 @@ from __future__ import annotations
 import copy
 import hashlib
 import json
+import threading
 from typing import Any
 
 from jsonschema import Draft202012Validator
@@ -68,6 +69,8 @@ class CatalogCache:
         self.max_catalog_bytes = max_catalog_bytes
         self.max_tool_bytes = max_tool_bytes
         self._items: dict[str, tuple[str, list[dict[str, Any]]]] = {}
+        # Protect catalog replacement and authorization-relevant reads.
+        self._lock = threading.RLock()
 
     def _normalize(self, tools: Any, risk_overrides: dict[str, str] | None = None) -> list[dict[str, Any]]:
         if not isinstance(tools, (list, tuple)):
@@ -135,28 +138,48 @@ class CatalogCache:
         if len(encoded.encode("utf-8")) > self.max_catalog_bytes:
             raise ValueError("MCP tool catalog exceeded the aggregate size limit")
         digest = hashlib.sha256(encoded.encode()).hexdigest()
-        changed = server_id not in self._items or self._items[server_id][0] != digest
-        self._items[server_id] = (digest, rows)
-        return changed
+        with self._lock:
+            changed = server_id not in self._items or self._items[server_id][0] != digest
+            self._items[server_id] = (digest, rows)
+            return changed
 
     def fingerprint(self, server_id: str) -> str:
         """Return the current digest of schemas and operator-owned risk labels."""
-        try:
-            return self._items[server_id][0]
-        except KeyError as exc:
-            raise ValueError(f"unknown MCP server catalog {server_id!r}") from exc
+        with self._lock:
+            try:
+                return self._items[server_id][0]
+            except KeyError as exc:
+                raise ValueError(f"unknown MCP server catalog {server_id!r}") from exc
 
     def get(self, server_id: str) -> list[dict[str, Any]]:
-        return copy.deepcopy(self._items.get(server_id, ("", []))[1])
+        with self._lock:
+            return copy.deepcopy(self._items.get(server_id, ("", []))[1])
 
     def find(self, server_id: str, tool_name: str) -> dict[str, Any] | None:
-        return next((x for x in self.get(server_id) if x.get("name") == tool_name), None)
+        with self._lock:
+            return next((copy.deepcopy(x) for x in self._items.get(server_id, ("", []))[1] if x.get("name") == tool_name), None)
+
+    def snapshot(self, server_id: str, tool_name: str) -> tuple[str, dict[str, Any]] | None:
+        """Atomically capture a catalog fingerprint and detached tool definition."""
+        with self._lock:
+            item = self._items.get(server_id)
+            if item is None:
+                return None
+            tool = next((row for row in item[1] if row.get("name") == tool_name), None)
+            if tool is None:
+                return None
+            return item[0], copy.deepcopy(tool)
 
     def validate_arguments(self, server_id: str, tool_name: str, arguments: Any) -> dict[str, Any]:
         """Validate untrusted model-supplied arguments; this is not authorization."""
         tool = self.find(server_id, tool_name)
         if tool is None:
             raise ValueError(f"unknown MCP tool {tool_name!r} on server {server_id!r}")
+        return self.validate_tool_arguments(tool, tool_name, arguments)
+
+    @staticmethod
+    def validate_tool_arguments(tool: dict[str, Any], tool_name: str, arguments: Any) -> dict[str, Any]:
+        """Validate against a detached definition captured with its fingerprint."""
         if not isinstance(arguments, dict):
             raise ValueError("MCP tool arguments must be a JSON object")
         validator = Draft202012Validator(tool["inputSchema"])
