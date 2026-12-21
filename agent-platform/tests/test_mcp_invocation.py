@@ -329,6 +329,37 @@ async def test_write_fails_closed_when_audit_sink_errors(tmp_path):
     assert connection.calls == []
 
 
+def test_prepare_binds_approval_to_snapshot_before_store_callback(tmp_path):
+    gate, conn, catalog = setup(tmp_path)
+    original_issue = gate.approvals.issue
+
+    def mutate_then_issue(*args, **kwargs):
+        # Simulate another thread refreshing the catalog between the policy
+        # snapshot and approval persistence. The ticket must retain the
+        # original snapshot fingerprint, not silently adopt the new one.
+        catalog.update(
+            "local",
+            [
+                {"name": "read_item", "inputSchema": {"type": "object", "properties": {"id": {"type": "integer"}}, "required": ["id"], "additionalProperties": False}},
+                {"name": "write_item", "description": "Changed during approval preparation", "inputSchema": {"type": "object", "properties": {"value": {"type": "string"}}, "required": ["value"], "additionalProperties": False}},
+            ],
+            risk_overrides={"read_item": "read", "write_item": "write"},
+        )
+        return original_issue(*args, **kwargs)
+
+    gate.approvals.issue = mutate_then_issue
+    ticket = gate.prepare("alice-session", "local", "write_item", {"value": "safe"})
+    assert ticket and gate.approvals.approve(ticket, "alice")
+
+    with pytest.raises(PermissionError, match="valid, unexpired approval"):
+        import asyncio
+        asyncio.run(gate.invoke(
+            "alice-session", "local", "write_item", {"value": "safe"},
+            approval_ticket=ticket,
+        ))
+    assert conn.calls == []
+
+
 @pytest.mark.asyncio
 async def test_catalog_change_during_async_audit_cannot_reuse_approval(tmp_path):
     events = []
