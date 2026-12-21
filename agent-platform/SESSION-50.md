@@ -83,3 +83,8 @@ No general coding or Linux kernel benchmark campaign was run. This is a security
 ## Next milestone
 
 Run the regression suite in a clean environment, then add a local MCP subprocess test that changes the tool catalog while the write-intent audit is pending and proves that the server receives no call. Continue migrating all external tool dispatch through the authenticated invocation gate.
+
+
+## Read-back correction
+
+Final source read-back caught a placement error in the first edit: the policy snapshot had initially landed in the synchronous approval-preparation method rather than the asynchronous invocation method. A follow-up commit moved the snapshot to the start of `invoke()`, before the awaited audit. The final source read-back must be treated as authoritative; the fix now compares that invocation-time snapshot after the audit await. The new test specifically exercises this race. This correction was committed as `95d9b68b7ac51fcaea9d915486cc40c36bbd8944`.
