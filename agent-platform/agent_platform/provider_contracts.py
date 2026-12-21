@@ -35,8 +35,21 @@ class NormalizedToolResult:
     is_error: bool = False
 
 
-def normalize_chat_completion(payload: Mapping[str, Any]) -> NormalizedAssistantTurn:
-    """Normalize one Chat Completions choice without guessing missing fields."""
+def normalize_chat_completion(
+    payload: Mapping[str, Any],
+    *,
+    max_argument_chars: int = 256_000,
+    max_tool_calls: int = 128,
+) -> NormalizedAssistantTurn:
+    """Normalize one Chat Completions choice without guessing missing fields.
+
+    Bounds and strict JSON decoding prevent oversized or ambiguous model output
+    from crossing the tool-dispatch boundary.
+    """
+    for name, limit in (("max_argument_chars", max_argument_chars),
+                        ("max_tool_calls", max_tool_calls)):
+        if isinstance(limit, bool) or not isinstance(limit, int) or limit <= 0:
+            raise ValueError(f"{name} must be a positive integer")
     if not isinstance(payload, Mapping):
         raise ProviderProtocolError("completion must be an object")
     choices = payload.get("choices")
@@ -54,8 +67,22 @@ def normalize_chat_completion(payload: Mapping[str, Any]) -> NormalizedAssistant
     raw_calls = message.get("tool_calls", [])
     if not isinstance(raw_calls, list):
         raise ProviderProtocolError("tool_calls must be a list")
+    if len(raw_calls) > max_tool_calls:
+        raise ProviderProtocolError("tool call count limit exceeded")
     calls: list[NormalizedToolCall] = []
     seen: set[str] = set()
+
+    def reject_duplicate_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+        result: dict[str, Any] = {}
+        for key, value in pairs:
+            if key in result:
+                raise ProviderProtocolError("tool arguments contain duplicate JSON keys")
+            result[key] = value
+        return result
+
+    def reject_non_json_constant(value: str) -> None:
+        raise ProviderProtocolError(f"tool arguments contain invalid JSON constant: {value}")
+
     for raw in raw_calls:
         if not isinstance(raw, Mapping):
             raise ProviderProtocolError("tool call must be an object")
@@ -70,9 +97,17 @@ def normalize_chat_completion(payload: Mapping[str, Any]) -> NormalizedAssistant
         if not isinstance(name, str) or not name.strip():
             raise ProviderProtocolError("tool function name is missing")
         if isinstance(encoded, str):
+            if len(encoded) > max_argument_chars:
+                raise ProviderProtocolError("tool argument limit exceeded")
             try:
-                arguments = json.loads(encoded)
-            except json.JSONDecodeError as exc:
+                arguments = json.loads(
+                    encoded,
+                    object_pairs_hook=reject_duplicate_keys,
+                    parse_constant=reject_non_json_constant,
+                )
+            except ProviderProtocolError:
+                raise
+            except (json.JSONDecodeError, RecursionError) as exc:
                 raise ProviderProtocolError("tool arguments are malformed or truncated") from exc
         else:
             raise ProviderProtocolError("tool arguments must be JSON text")
