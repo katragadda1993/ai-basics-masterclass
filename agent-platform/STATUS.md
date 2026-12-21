@@ -312,3 +312,18 @@
 - Remaining risks: diagnostic field-size limits and redaction pattern coverage still require adversarial tests; trace records are metadata-only by design.
 - Next milestone: connect provider stream contract to a mock provider and approval-gated tool dispatcher, then run the local quality gate.
 - No hosted CI added; curriculum and workflow-platform prototype untouched; no production-readiness claim.
+
+
+## Quality-gate record — 2026-12-21 (mock tool executor deadlines and cancellation)
+
+- Re-inspected the latest provider stream assembler, mock provider loop, tests and implementation matrix. The deterministic mock tool loop had bounded rounds and call counts, but an executor could hang indefinitely and there was no explicit cancellation regression test.
+- Added a configurable per-tool executor deadline to MockChatCompletionProvider (default 30 seconds; accepted range greater than zero through 300 seconds). A timeout stops the scripted run with a sanitized ProviderProtocolError; caller cancellation propagates and cancels the in-flight executor.
+- Added regression coverage for timeout, cancellation propagation/cleanup, and invalid timeout values including booleans and non-finite floats.
+- Alternatives: no timeout (rejected: a stuck executor can hang the harness); retry after timeout (rejected: the operation's outcome can be ambiguous and replay can duplicate side effects); bounded one-shot execution with cancellation propagation (selected). The mock has no network side effects; production adapters must retain their own idempotency and unknown-outcome policy.
+- Changed paths: agent-platform/agent_platform/mock_provider.py, agent-platform/tests/test_mock_provider.py, agent-platform/IMPLEMENTATION-MATRIX.md, agent-platform/STATUS.md.
+- Commits: implementation 9afc530d6baf25aa85752bcf7869e1a19abc3243; tests 9f241e7f3cdbb9518829a4f0e0b29893f7c84e73; matrix commit recorded separately; status update follows.
+- Verification: GitHub writes and read-back only. No local checkout/runtime is available through the connected repository interface; pytest, Ruff, mypy and package smoke tests were not run. No automated pass count is claimed.
+- Benchmark impact: no general coding or Linux kernel benchmark executed. The mock harness now has deterministic timeout/cancellation behavior for future orchestration failure tests; no model quality, task-success, latency or token improvement is claimed.
+- Remaining risks: this is a mock orchestration harness, not a production task engine. Production provider transports still need raw SSE framing limits, deadlines, cancellation and restart recovery tests. MCP approval-boundary integration and remote DNS-safe egress remain separate blockers.
+- Next milestone: connect the real provider transport to the shared schema/grant/approval/audit dispatcher, then execute this test suite in a local Python 3.11+ checkout. Current public references: MCP 2026-07-28 Streamable HTTP uses request-scoped POST JSON/SSE and cancellation by closing the response stream; Ollama streaming requires accumulating tool-call chunks before continuing; OpenAI documents multi-step tool-call execution with bounded deadlines. See official references linked in the session report.
+- No hosted CI added; curriculum and workflow-platform prototype untouched; no production-readiness claim.
