@@ -141,8 +141,10 @@ class MCPInvocationGate:
                 await self._record("approval_denied", server_id, tool_name, risk)
                 raise PermissionError("a valid, unexpired approval is required")
 
-        connection = self.connection_for(server_id)
         try:
+            # Resolve the transport inside the guarded region: connector startup,
+            # reconnect and lookup failures must be visible in the audit trail.
+            connection = self.connection_for(server_id)
             schema_aware_call = getattr(connection, "call_tool_with_schema", None)
             if callable(schema_aware_call):
                 call = schema_aware_call(
