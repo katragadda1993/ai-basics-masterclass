@@ -25,6 +25,7 @@ Status meanings: implemented means source exists; tested means tests have actual
 | Authenticated approval inbox / CSRF | planned | No browser-facing consequential invocation |
 | Provider capability profile | implemented | Tri-state evidence and deterministic fingerprints; active network probes not implemented |
 | Chat Completions tool-call normalization | implemented | Strict single-choice assistant normalization |
+| Mock provider executor deadlines and cancellation | implemented | Configurable per-call timeout (default 30s, maximum 300s); timeout stops the scripted loop and caller cancellation propagates. Regression tests authored; runtime execution pending |
 | Tool-result association | implemented | Exact call-ID association and fail-closed validation |
 | Responses API / streaming event adapter | planned | No Responses parser or provider-neutral Responses streaming |
 | Repository-aware coding workflow / sandbox | planned | Not implemented |
