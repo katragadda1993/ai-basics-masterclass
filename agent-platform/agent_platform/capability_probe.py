@@ -63,8 +63,18 @@ class CapabilityProbeRunner:
         context_limit: int | None = None,
         output_limit: int | None = None,
     ) -> ProbeRun:
-        if not probes:
+        if not isinstance(probes, Mapping) or not probes:
             raise ValueError("at least one feature probe is required")
+        from agent_platform.provider_capabilities import SUPPORTED_FEATURES
+
+        invalid_names = [
+            name for name in probes
+            if not isinstance(name, str) or not name or name not in SUPPORTED_FEATURES
+        ]
+        if invalid_names:
+            raise ValueError("unknown or invalid capability probe names")
+        if any(not callable(probe) for probe in probes.values()):
+            raise ValueError("every capability probe must be callable")
         semaphore = asyncio.Semaphore(self.max_concurrency)
 
         async def execute(feature: str, probe: Probe) -> ProbeObservation:
