@@ -57,6 +57,10 @@ class MCPInvocationGate:
         tool = self.catalog.find(server_id, tool_name)
         if tool is None:
             raise PermissionError("unknown tool")
+        # Snapshot the catalog policy before any await. The audit sink below
+        # is external async work and may overlap with tool rediscovery or an
+        # operator policy update.
+        policy_hash = self.catalog.fingerprint(server_id)
         risk = tool["_risk"]
         validated = self.catalog.validate_arguments(server_id, tool_name, arguments)
         if not self.grant_check(operator_id, server_id, tool_name, risk):
@@ -98,13 +102,34 @@ class MCPInvocationGate:
             await self._record(
                 "write_authorized", server_id, tool_name, risk, required=True
             )
+            # Re-check the exact policy and schema after the awaited audit
+            # write. Otherwise a catalog update during that await could cause
+            # old-validated arguments to consume an approval under a new hash.
+            current_tool = self.catalog.find(server_id, tool_name)
+            if (
+                current_tool is None
+                or self.catalog.fingerprint(server_id) != policy_hash
+                or current_tool.get("_risk") != risk
+            ):
+                await self._record("approval_denied", server_id, tool_name, risk)
+                raise PermissionError("catalog policy changed; a fresh approval is required")
+            try:
+                current_arguments = self.catalog.validate_arguments(
+                    server_id, tool_name, arguments
+                )
+            except ValueError:
+                await self._record("approval_denied", server_id, tool_name, risk)
+                raise PermissionError("catalog schema changed; a fresh approval is required") from None
+            if current_arguments != validated:
+                await self._record("approval_denied", server_id, tool_name, risk)
+                raise PermissionError("catalog arguments changed; a fresh approval is required")
             if not self.approvals.consume(
                 approval_ticket,
                 operator_id,
                 server_id,
                 tool_name,
-                validated,
-                policy_hash=self.catalog.fingerprint(server_id),
+                current_arguments,
+                policy_hash=policy_hash,
             ):
                 await self._record("approval_denied", server_id, tool_name, risk)
                 raise PermissionError("a valid, unexpired approval is required")
