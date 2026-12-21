@@ -346,7 +346,7 @@ async def test_server_discover_rejects_missing_cache_metadata():
             "jsonrpc": "2.0", "id": body["id"], "result": {
                 "supportedVersions": ["2026-07-28"],
                 "capabilities": {}, "_meta": {"io.modelcontextprotocol/serverInfo": {"name": "fixture"}},
-                "cacheScope": "private",
+                "cacheScope": "private", "resultType": "complete",
             },
         })
 
@@ -363,7 +363,7 @@ async def test_server_discover_rejects_duplicate_or_invalid_versions():
             "jsonrpc": "2.0", "id": body["id"], "result": {
                 "supportedVersions": ["2026-07-28", "2026-07-28"],
                 "capabilities": {}, "_meta": {"io.modelcontextprotocol/serverInfo": {"name": "fixture"}},
-                "ttlMs": 0, "cacheScope": "public",
+                "ttlMs": 0, "cacheScope": "public", "resultType": "complete",
             },
         })
 
@@ -403,6 +403,7 @@ async def test_protocol_negotiation_selects_only_implemented_version():
             result = {
                 "supportedVersions": ["2025-11-25", "2026-07-28"],
                 "capabilities": {}, "ttlMs": 0, "cacheScope": "private",
+                "resultType": "complete",
             }
         else:
             result = {"tools": [], "ttlMs": 1000, "cacheScope": "private"}
@@ -427,6 +428,7 @@ async def test_protocol_negotiation_fails_closed_for_legacy_only_server():
             "jsonrpc": "2.0", "id": body["id"], "result": {
                 "supportedVersions": ["2025-11-25"],
                 "capabilities": {}, "ttlMs": 0, "cacheScope": "private",
+                "resultType": "complete",
             },
         })
 
