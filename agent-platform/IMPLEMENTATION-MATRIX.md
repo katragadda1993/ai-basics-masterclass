@@ -222,3 +222,15 @@ The fix closes a time-of-check/time-of-use window between argument validation an
 | Provider capability probe and live compatibility | planned | Normalization is not proof that a provider supports the Responses API. Active provider probing and transport integration remain separate work. |
 
 The adapter deliberately rejects incomplete responses and refusal output rather than guessing whether any function call is safe to dispatch. It normalizes payloads only; it does not perform network I/O or invoke tools.
+
+
+## Session 55 — Responses API streaming contract
+
+| Capability | Status | Evidence / limitation |
+|---|---|---|
+| Decoded Responses API stream assembly | implemented | `assemble_responses_stream()` bounds events and delta sizes, requires a completed envelope, and cross-checks text/function-argument deltas against normalized final output. |
+| Stream failure and mismatch rejection | authored; runtime pending | Tests cover missing completion, failed/unknown/post-terminal events, delta mismatch and resource limits. |
+| Raw SSE framing and live provider integration | planned | Transport must enforce byte/time/cancellation limits and decode SSE before calling the contract. |
+| Provider capability detection | planned | A parser contract does not prove endpoint/model compatibility. |
+
+No provider or model has been live-probed in this session.
