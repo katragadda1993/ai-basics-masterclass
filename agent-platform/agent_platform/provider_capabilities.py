@@ -25,6 +25,9 @@ _FEATURES = (
     "reasoning_controls",
 )
 
+# Public immutable feature vocabulary shared by probe adapters and profile validation.
+SUPPORTED_FEATURES = frozenset(_FEATURES)
+
 
 @dataclass(frozen=True, slots=True)
 class CapabilityProfile:
