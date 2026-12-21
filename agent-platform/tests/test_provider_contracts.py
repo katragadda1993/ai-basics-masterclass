@@ -323,3 +323,48 @@ def test_responses_stream_enforces_event_and_argument_budgets():
              "output_index": 0, "delta": "12345"},
             {"type": "response.completed", "response": responses([])},
         ], max_argument_chars=4)
+
+
+@pytest.mark.parametrize("events, message", [
+    (
+        [
+            {"type": "response.function_call_arguments.delta", "output_index": 4,
+             "delta": "{}"},
+            {"type": "response.completed", "response": responses([])},
+        ],
+        "unknown output item",
+    ),
+    (
+        [
+            {"type": "response.output_text.delta", "output_index": 2,
+             "content_index": 0, "delta": "orphan"},
+            {"type": "response.completed", "response": responses([])},
+        ],
+        "unknown output item",
+    ),
+    (
+        [
+            {"type": "response.function_call_arguments.delta", "output_index": 0,
+             "delta": "{}"},
+            {"type": "response.completed", "response": responses([
+                {"type": "message", "role": "assistant", "status": "completed",
+                 "content": [{"type": "output_text", "text": "{}"}]},
+            ])},
+        ],
+        "non-function output item",
+    ),
+    (
+        [
+            {"type": "response.output_text.delta", "output_index": 0,
+             "content_index": 1, "delta": "orphan"},
+            {"type": "response.completed", "response": responses([
+                {"type": "message", "role": "assistant", "status": "completed",
+                 "content": [{"type": "output_text", "text": "valid"}]},
+            ])},
+        ],
+        "unknown content part",
+    ),
+])
+def test_responses_stream_rejects_orphaned_or_wrong_kind_deltas(events, message):
+    with pytest.raises(ProviderProtocolError, match=message):
+        assemble_responses_stream(events)
