@@ -167,3 +167,12 @@ conformance evidence.
 | Dispatch-time policy fingerprint enforcement | implemented | Write and consequential dispatch requires a trusted current policy fingerprint; missing or changed fingerprints are denied before tool invocation. |
 | Policy-change zero-invocation regression | implemented | Added a counting-invoker regression proving a changed policy fingerprint results in zero remote invocations. Runtime tests remain pending. |
 | Full MCP approval lifecycle / authenticated UI | experimental | The durable ticket store and dispatch gate exist, but browser approval UI, CSRF protection, durable audit integration and complete end-to-end MCP server exercise remain outstanding. |
+
+
+## Catalog-derived MCP dispatch boundary — 2026-12-21
+
+| Capability | Status | Evidence / limitation |
+|---|---|---|
+| Catalog-derived dispatch API | implemented | `dispatch_catalog_tool()` derives the current risk classification and policy fingerprint from the trusted catalog, validates model arguments against the current schema, and then calls the existing one-use approval gate. Callers cannot provide risk or fingerprint values through this API. |
+| Catalog dispatch regression tests | implemented | New `tests/test_catalog_dispatch_boundary.py` covers stale approval after catalog change, invalid arguments blocked before invocation, and operator risk override enforcement. Tests authored; runtime execution pending. |
+| Production call-site migration | planned | Existing low-level `secure_dispatch()` remains available for trusted internal callers. Audit and migrate application invocation call sites to the catalog-derived API before enabling external tool dispatch. |
