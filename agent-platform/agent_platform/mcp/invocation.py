@@ -71,7 +71,7 @@ class MCPInvocationGate:
             server_id,
             tool_name,
             validated,
-            policy_hash=self.catalog.fingerprint(server_id),
+            policy_hash=policy_hash,
         )
 
     async def invoke(
