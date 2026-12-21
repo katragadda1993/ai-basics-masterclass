@@ -234,3 +234,12 @@ The adapter deliberately rejects incomplete responses and refusal output rather 
 | Provider capability detection | planned | A parser contract does not prove endpoint/model compatibility. |
 
 No provider or model has been live-probed in this session.
+
+
+## Session 56 — Responses stream reverse-index validation
+
+| Capability | Status | Evidence / limitation |
+|---|---|---|
+| Reverse validation of streamed Responses deltas | implemented | Every text/argument delta must map to the correct completed output item and content part; orphan and wrong-kind fragments fail closed. |
+| Orphan-delta negative regression cases | authored; runtime pending | Four cases cover unknown output/content indices and deltas attached to incompatible output types. Runtime pytest remains unexecuted. |
+
