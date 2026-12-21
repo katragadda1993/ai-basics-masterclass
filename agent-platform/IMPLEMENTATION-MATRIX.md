@@ -156,3 +156,13 @@ conformance evidence.
 |---|---|---|
 | Require `ttlMs` and `cacheScope` on stateless `tools/list` pages | implemented | The experimental 2026-07-28 HTTP adapter rejects missing, negative, boolean, or malformed TTL values and cache scopes other than `public` / `private`. |
 | Cache-metadata regression coverage | implemented | Tests cover missing metadata, invalid TTL, boolean TTL, invalid scope, null scope, and valid zero-TTL private results. Runtime execution remains pending; no conformance claim is made. |
+
+
+## MCP approval policy binding — 2026-12-21
+
+| Capability | Status | Evidence / limitation |
+|---|---|---|
+| Authenticated approval policy fingerprint persistence | implemented | authenticated_approvals now stores a policy fingerprint; existing databases are migrated additively and legacy unbound tickets fail closed. |
+| Dispatch-time policy fingerprint enforcement | implemented | Write and consequential dispatch requires a trusted current policy fingerprint; missing or changed fingerprints are denied before tool invocation. |
+| Policy-change zero-invocation regression | implemented | Added a counting-invoker regression proving a changed policy fingerprint results in zero remote invocations. Runtime tests remain pending. |
+| Full MCP approval lifecycle / authenticated UI | experimental | The durable ticket store and dispatch gate exist, but browser approval UI, CSRF protection, durable audit integration and complete end-to-end MCP server exercise remain outstanding. |
