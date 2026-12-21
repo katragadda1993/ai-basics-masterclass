@@ -87,6 +87,8 @@ class MCPInvocationGate:
         tool = self.catalog.find(server_id, tool_name)
         if tool is None:
             raise PermissionError("unknown tool")
+        # Snapshot policy before the awaited write-intent audit.
+        policy_hash = self.catalog.fingerprint(server_id)
         risk = tool["_risk"]
         validated = self.catalog.validate_arguments(server_id, tool_name, arguments)
         if not self.grant_check(operator_id, server_id, tool_name, risk):
