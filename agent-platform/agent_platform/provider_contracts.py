@@ -389,3 +389,123 @@ def normalize_responses_api(
         tuple(calls),
         "tool_calls" if calls else "stop",
     )
+
+
+def assemble_responses_stream(
+    events: list[Mapping[str, Any]],
+    *,
+    max_events: int = 8192,
+    max_content_chars: int = 1_000_000,
+    max_argument_chars: int = 256_000,
+    max_tool_calls: int = 128,
+) -> NormalizedAssistantTurn:
+    """Validate a decoded Responses SSE event sequence against its final envelope.
+
+    The final response.completed envelope is authoritative for dispatchable
+    calls. Deltas are bounded and checked against that envelope, so truncated,
+    reordered, or mismatched stream fragments cannot silently reach dispatch.
+    This function does not parse SSE framing or execute tools.
+    """
+    for name, limit in (
+        ("max_events", max_events),
+        ("max_content_chars", max_content_chars),
+        ("max_argument_chars", max_argument_chars),
+        ("max_tool_calls", max_tool_calls),
+    ):
+        if isinstance(limit, bool) or not isinstance(limit, int) or limit <= 0:
+            raise ValueError(f"{name} must be a positive integer")
+    if not isinstance(events, list) or len(events) > max_events:
+        raise ProviderProtocolError("Responses stream event limit exceeded or events are invalid")
+
+    text_deltas: dict[tuple[int, int], list[str]] = {}
+    argument_deltas: dict[int, list[str]] = {}
+    content_size = 0
+    argument_size = 0
+    completed: Mapping[str, Any] | None = None
+    saw_terminal = False
+
+    for event in events:
+        if not isinstance(event, Mapping):
+            raise ProviderProtocolError("Responses stream event must be an object")
+        event_type = event.get("type")
+        if saw_terminal:
+            raise ProviderProtocolError("Responses stream contains events after terminal event")
+        if event_type == "response.output_text.delta":
+            output_index, content_index = event.get("output_index"), event.get("content_index")
+            delta = event.get("delta")
+            if (isinstance(output_index, bool) or not isinstance(output_index, int) or output_index < 0
+                or isinstance(content_index, bool) or not isinstance(content_index, int) or content_index < 0):
+                raise ProviderProtocolError("Responses text delta indices are invalid")
+            if not isinstance(delta, str):
+                raise ProviderProtocolError("Responses text delta must be text")
+            content_size += len(delta)
+            if content_size > max_content_chars:
+                raise ProviderProtocolError("Responses stream content limit exceeded")
+            text_deltas.setdefault((output_index, content_index), []).append(delta)
+        elif event_type == "response.function_call_arguments.delta":
+            output_index, delta = event.get("output_index"), event.get("delta")
+            if isinstance(output_index, bool) or not isinstance(output_index, int) or output_index < 0:
+                raise ProviderProtocolError("Responses function-call output index is invalid")
+            if not isinstance(delta, str):
+                raise ProviderProtocolError("Responses function-call argument delta must be text")
+            argument_size += len(delta)
+            if argument_size > max_argument_chars * max_tool_calls:
+                raise ProviderProtocolError("Responses stream aggregate argument limit exceeded")
+            fragments = argument_deltas.setdefault(output_index, [])
+            fragments.append(delta)
+            if sum(map(len, fragments)) > max_argument_chars:
+                raise ProviderProtocolError("Responses stream tool argument limit exceeded")
+        elif event_type == "response.completed":
+            response = event.get("response")
+            if not isinstance(response, Mapping):
+                raise ProviderProtocolError("Responses completed event must contain a response")
+            completed = response
+            saw_terminal = True
+        elif event_type in {"response.failed", "response.incomplete", "error"}:
+            raise ProviderProtocolError("Responses stream terminated without a completed response")
+        elif event_type in {
+            "response.created", "response.in_progress", "response.output_item.added",
+            "response.content_part.added", "response.content_part.done",
+            "response.output_text.done", "response.function_call_arguments.done",
+            "response.output_item.done", "response.reasoning_summary_text.delta",
+            "response.reasoning_summary_text.done",
+        }:
+            # Metadata and non-dispatchable progress events are intentionally ignored.
+            continue
+        else:
+            raise ProviderProtocolError("unsupported Responses stream event type")
+
+    if completed is None:
+        raise ProviderProtocolError("Responses stream ended before response.completed")
+    turn = normalize_responses_api(
+        completed,
+        max_argument_chars=max_argument_chars,
+        max_tool_calls=max_tool_calls,
+    )
+
+    output = completed.get("output")
+    assert isinstance(output, list)  # guaranteed by normalize_responses_api
+    for output_index, item in enumerate(output):
+        if not isinstance(item, Mapping):
+            raise ProviderProtocolError("Responses completed output item is invalid")
+        if item.get("type") == "message":
+            content = item.get("content")
+            assert isinstance(content, list)
+            for content_index, part in enumerate(content):
+                if isinstance(part, Mapping) and part.get("type") == "output_text":
+                    expected = part.get("text")
+                    if not isinstance(expected, str):
+                        raise ProviderProtocolError("Responses completed text is invalid")
+                    actual = "".join(text_deltas.get((output_index, content_index), []))
+                    if actual != expected:
+                        raise ProviderProtocolError("Responses text deltas do not match completed output")
+        elif item.get("type") == "function_call":
+            expected = item.get("arguments")
+            if not isinstance(expected, str):
+                raise ProviderProtocolError("Responses completed function arguments are invalid")
+            actual = "".join(argument_deltas.get(output_index, []))
+            if actual != expected:
+                raise ProviderProtocolError("Responses argument deltas do not match completed output")
+    if len(argument_deltas) > max_tool_calls:
+        raise ProviderProtocolError("Responses stream tool call count limit exceeded")
+    return turn
