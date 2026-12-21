@@ -37,6 +37,22 @@ def test_explicit_missing_tools_capability_is_unsupported() -> None:
     assert profile.features["tool_calling"] is Support.UNSUPPORTED
 
 
+@pytest.mark.parametrize(
+    ("values", "expected"),
+    [
+        ([False], Support.UNSUPPORTED),
+        ([True], Support.SUPPORTED),
+        (["low", "high"], Support.SUPPORTED),
+        ([False, "medium"], Support.SUPPORTED),
+    ],
+)
+def test_ollama_thinking_values_distinguish_disabled_from_controls(values, expected) -> None:
+    profile = profile_from_ollama_show(
+        model_id="model", response={"thinking": {"values": values}},
+    )
+    assert profile.features["reasoning_controls"] is expected
+
+
 @pytest.mark.parametrize("response", [
     None,
     [],
