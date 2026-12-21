@@ -277,3 +277,12 @@ The risk floor is deliberately conservative and independent of untrusted server 
 | Live Ollama capability probing | planned | No Ollama endpoint was contacted; model metadata does not prove agent-loop interoperability. |
 
 The adapter does not transmit prompts or repository data and does not infer streaming, structured outputs, cancellation, token accounting, parallel tool calls or reasoning controls. Run `pytest -q tests/test_ollama_capability_probe.py` in a local checkout.
+
+
+## Ollama metadata discovery — 2026-12-22
+
+| Capability | Status | Evidence / limitation |
+|---|---|---|
+| Native `/api/show` loopback fetch | implemented | Literal IPv4/IPv6 loopback only; proxy inheritance and redirects disabled; 15-second timeout cap; 256 KiB decoded response cap. |
+| HTTP metadata contract tests | authored; runtime pending | Tests cover exact POST body, IPv4/IPv6 loopback, unsafe URL rejection, redirects, malformed JSON, response-size bound and timeout validation. |
+| Live model/tool-loop verification | planned | Metadata claims are not end-to-end provider compatibility evidence. |
