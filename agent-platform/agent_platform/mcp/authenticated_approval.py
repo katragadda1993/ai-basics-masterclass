@@ -1,8 +1,4 @@
-"""Operator-bound, one-use approval tickets for consequential tool dispatch.
-
-Authentication is deliberately external: callers must derive operator_id from
-an authenticated session, never from model output or an untrusted request body.
-"""
+"""Operator-bound, policy-bound, one-use approval tickets for tool dispatch."""
 from __future__ import annotations
 
 import hashlib
@@ -27,7 +23,7 @@ def _canonical_digest(value: Any) -> str:
 
 
 class AuthenticatedApprovalStore:
-    """Persist only token hashes; atomically consume exact-action approvals."""
+    """Persist only token hashes; atomically consume exact-action policy approvals."""
 
     def __init__(self, path: str | Path) -> None:
         self.path = str(path)
@@ -40,8 +36,16 @@ class AuthenticatedApprovalStore:
                 tool_name TEXT NOT NULL,
                 arguments_hash TEXT NOT NULL,
                 expires_at REAL NOT NULL,
-                consumed_at REAL
+                consumed_at REAL,
+                policy_hash TEXT
             )""")
+            columns = {row[1] for row in db.execute(
+                "PRAGMA table_info(authenticated_approvals)"
+            )}
+            if "policy_hash" not in columns:
+                db.execute(
+                    "ALTER TABLE authenticated_approvals ADD COLUMN policy_hash TEXT"
+                )
 
     @contextmanager
     def _connect(self) -> Iterator[sqlite3.Connection]:
@@ -54,11 +58,11 @@ class AuthenticatedApprovalStore:
             db.close()
 
     def issue(self, *, operator_id: str, server_id: str, tool_name: str,
-              arguments: Any, ttl_seconds: int = 300,
+              arguments: Any, policy_hash: str, ttl_seconds: int = 300,
               now: float | None = None) -> str:
         if not all(isinstance(x, str) and x.strip()
-                   for x in (operator_id, server_id, tool_name)):
-            raise ValueError("operator_id, server_id and tool_name are required")
+                   for x in (operator_id, server_id, tool_name, policy_hash)):
+            raise ValueError("operator_id, server_id, tool_name and policy_hash are required")
         if not 1 <= ttl_seconds <= 3600:
             raise ValueError("ttl_seconds must be between 1 and 3600")
         stamp = time.time() if now is None else now
@@ -66,17 +70,21 @@ class AuthenticatedApprovalStore:
         token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
         with self._connect() as db:
             db.execute(
-                "INSERT INTO authenticated_approvals VALUES(?,?,?,?,?,?,NULL)",
+                """INSERT INTO authenticated_approvals
+                   (token_hash,operator_id,server_id,tool_name,arguments_hash,
+                    expires_at,consumed_at,policy_hash)
+                   VALUES(?,?,?,?,?,?,NULL,?)""",
                 (token_hash, operator_id, server_id, tool_name,
-                 _canonical_digest(arguments), stamp + ttl_seconds),
+                 _canonical_digest(arguments), stamp + ttl_seconds, policy_hash),
             )
         return token
 
     def consume(self, token: str, *, operator_id: str, server_id: str,
-                tool_name: str, arguments: Any,
+                tool_name: str, arguments: Any, policy_hash: str,
                 now: float | None = None) -> None:
-        if not token or not all(isinstance(x, str) and x.strip()
-                                for x in (operator_id, server_id, tool_name)):
+        if (not isinstance(token, str) or not token
+                or not all(isinstance(x, str) and x.strip()
+                           for x in (operator_id, server_id, tool_name, policy_hash))):
             raise ApprovalDenied("approval denied")
         stamp = time.time() if now is None else now
         token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
@@ -85,7 +93,7 @@ class AuthenticatedApprovalStore:
             db.execute("BEGIN IMMEDIATE")
             row = db.execute(
                 """SELECT operator_id, server_id, tool_name, arguments_hash,
-                          expires_at, consumed_at
+                          expires_at, consumed_at, policy_hash
                    FROM authenticated_approvals WHERE token_hash=?""",
                 (token_hash,),
             ).fetchone()
@@ -96,6 +104,7 @@ class AuthenticatedApprovalStore:
                     hmac.compare_digest(row[1], server_id),
                     hmac.compare_digest(row[2], tool_name),
                     hmac.compare_digest(row[3], args_hash),
+                    isinstance(row[6], str) and hmac.compare_digest(row[6], policy_hash),
                 ))
             if not valid:
                 db.rollback()
