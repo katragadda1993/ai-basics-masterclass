@@ -95,3 +95,51 @@ async def test_mock_provider_requires_executor_result_object():
     provider = MockChatCompletionProvider([response([call("c-1", "read", {})])])
     with pytest.raises(ProviderProtocolError, match="result must be an object"):
         await provider.run(execute)
+
+
+@pytest.mark.asyncio
+async def test_mock_provider_bounds_tool_executor_timeout():
+    import asyncio
+
+    async def execute(name, arguments):
+        await asyncio.sleep(0.05)
+        return {"content": "too late"}
+
+    provider = MockChatCompletionProvider(
+        [response([call("c-timeout", "read", {})])],
+        tool_timeout_seconds=0.001,
+    )
+    with pytest.raises(ProviderProtocolError, match="timed out"):
+        await provider.run(execute)
+
+
+@pytest.mark.asyncio
+async def test_mock_provider_propagates_caller_cancellation():
+    import asyncio
+
+    started = asyncio.Event()
+    cancelled = asyncio.Event()
+
+    async def execute(name, arguments):
+        started.set()
+        try:
+            await asyncio.Event().wait()
+        finally:
+            cancelled.set()
+
+    provider = MockChatCompletionProvider(
+        [response([call("c-cancel", "read", {})])],
+        tool_timeout_seconds=10,
+    )
+    task = asyncio.create_task(provider.run(execute))
+    await started.wait()
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+    assert cancelled.is_set()
+
+
+def test_mock_provider_rejects_invalid_tool_timeout():
+    for value in (0, -1, 301, True, float("inf"), float("nan")):
+        with pytest.raises(ValueError, match="tool_timeout_seconds"):
+            MockChatCompletionProvider([response()], tool_timeout_seconds=value)
