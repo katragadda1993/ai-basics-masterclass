@@ -202,3 +202,11 @@ The fix closes a time-of-check/time-of-use window between argument validation an
 | Capability | Status | Evidence / limitation |
 |---|---|---|
 | Concurrent snapshot schema/fingerprint consistency | implemented | `tests/test_catalog_concurrency.py` races 4 readers against 2,000 catalog replacements and asserts every atomic snapshot pairs a known fingerprint with its matching input schema and operator risk. Authored but not runtime-executed in the connector environment. |
+
+
+## Session 53 — Provider payload hardening
+
+- **Implemented:** non-streaming Chat Completions tool arguments now have explicit byte-character and tool-count bounds; duplicate JSON object keys and non-standard NaN/Infinity constants are rejected before dispatch.
+- **Tests added:** ambiguous JSON, non-standard constants, argument-size limit, call-count limit and invalid limit configuration.
+- **Verification:** GitHub source update/read-back only; runtime tests and static analysis were not available in this run.
+- **Security rationale:** permissive JSON decoders can silently reinterpret duplicate keys, and unbounded non-streaming arguments bypassed the streaming assembler's resource limits.
