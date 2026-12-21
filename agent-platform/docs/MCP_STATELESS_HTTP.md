@@ -114,3 +114,14 @@ compatibility: the adapter fails closed rather than sending stateless requests
 to an initialization-based server. Legacy servers must use the separate SDK-v1
 transport. The negotiated version is used consistently in request `_meta`
 and the `MCP-Protocol-Version` header.
+
+
+## Discovery result envelope validation — 2026-12-22
+
+The stateless adapter now requires the 2026-07-28 `server/discover` response to
+include `resultType: "complete"`. The protocol schema requires a result type;
+this adapter does not implement Multi Round-Trip Requests, so an
+`input_required`, missing, or unknown result type fails closed rather than
+being mistaken for a completed discovery response. Contract tests cover all
+three negative cases and the valid complete response. See the official
+[Discovery specification](https://modelcontextprotocol.org/specification/2026-07-28/server/discover).
