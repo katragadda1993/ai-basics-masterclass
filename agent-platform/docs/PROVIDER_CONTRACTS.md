@@ -34,3 +34,8 @@ This function is not an SSE framing/network client. The transport must enforce b
 Focused tests are authored but not executed in the connector environment:
 
 `python -m pytest tests/test_provider_contracts.py -q`
+
+
+## Reverse validation of Responses stream fragments
+
+The assembler also validates every observed delta in the reverse direction against the completed output: text deltas must target an existing assistant message's `output_text` part, and argument deltas must target an existing function-call item. Orphaned output/content indices and deltas attached to the wrong output item type are rejected rather than ignored. Regression cases cover each mismatch. These remain decoded-event contract tests; transport framing and runtime verification are separate release gates.
