@@ -109,7 +109,8 @@ def _validated_loopback_url(base_url: str) -> str:
         raise ValueError("Ollama probe URL has an invalid port") from exc
     if port is not None and not 1 <= port <= 65535:
         raise ValueError("Ollama probe URL has an invalid port")
-    return f"http://{address.compressed}" + (f":{port}" if port else "")
+    host = f"[{address.compressed}]" if address.version == 6 else address.compressed
+    return f"http://{host}" + (f":{port}" if port else "")
 
 
 async def fetch_ollama_capability_profile(
