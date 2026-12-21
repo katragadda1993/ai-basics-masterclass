@@ -407,3 +407,24 @@ async def test_catalog_change_during_async_audit_cannot_reuse_approval(tmp_path)
 
     assert connection.calls == []
     assert [event["outcome"] for event in events] == ["write_authorized", "approval_denied"]
+
+@pytest.mark.asyncio
+async def test_catalog_snapshot_pairs_schema_and_fingerprint_atomically(tmp_path):
+    gate, conn, catalog = setup(tmp_path)
+    original = catalog.snapshot("local", "write_item")
+    assert original is not None
+    original_hash, original_tool = original
+
+    original_tool["inputSchema"]["properties"]["value"]["type"] = "integer"
+    catalog.update("local", [{
+        "name": "write_item", "inputSchema": {
+            "type": "object", "properties": {"value": {"type": "integer"}},
+            "required": ["value"], "additionalProperties": False,
+        },
+    }], risk_overrides={"write_item": "write"})
+    assert catalog.fingerprint("local") != original_hash
+    assert catalog.validate_tool_arguments(
+        original[1], "write_item", {"value": "still-string"}
+    ) == {"value": "still-string"}
+    assert catalog.validate_arguments("local", "write_item", {"value": 3}) == {"value": 3}
+    assert conn.calls == []
