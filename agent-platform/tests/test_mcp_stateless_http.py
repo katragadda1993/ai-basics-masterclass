@@ -445,6 +445,7 @@ async def test_tools_list_rejects_page_larger_than_local_bound():
         return httpx.Response(200, json={
             "jsonrpc": "2.0", "id": body["id"], "result": {
                 "ttlMs": 1000, "cacheScope": "private",
+                "ttlMs": 1000, "cacheScope": "private",
                 "tools": [
                     {"name": "one", "inputSchema": {"type": "object"}},
                     {"name": "two", "inputSchema": {"type": "object"}},
@@ -465,6 +466,7 @@ async def test_tools_list_rejects_aggregate_tool_count_before_next_page():
         body = json.loads(request.content)
         return httpx.Response(200, json={
             "jsonrpc": "2.0", "id": body["id"], "result": {
+                "ttlMs": 1000, "cacheScope": "private",
                 "tools": [
                     {"name": "one", "inputSchema": {"type": "object"}},
                     {"name": "two", "inputSchema": {"type": "object"}},
