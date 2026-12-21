@@ -176,3 +176,14 @@ conformance evidence.
 | Catalog-derived dispatch API | implemented | `dispatch_catalog_tool()` derives the current risk classification and policy fingerprint from the trusted catalog, validates model arguments against the current schema, and then calls the existing one-use approval gate. Callers cannot provide risk or fingerprint values through this API. |
 | Catalog dispatch regression tests | implemented | New `tests/test_catalog_dispatch_boundary.py` covers stale approval after catalog change, invalid arguments blocked before invocation, and operator risk override enforcement. Tests authored; runtime execution pending. |
 | Production call-site migration | planned | Existing low-level `secure_dispatch()` remains available for trusted internal callers. Audit and migrate application invocation call sites to the catalog-derived API before enabling external tool dispatch. |
+
+
+## MCP approval TOCTOU hardening — 2026-12-21
+
+| Capability | Status | Evidence / limitation |
+|---|---|---|
+| Catalog snapshot before asynchronous approval audit | implemented | MCPInvocationGate captures the policy fingerprint before awaiting the mandatory write-intent audit event. |
+| Revalidation after asynchronous audit | implemented | Before consuming a write approval, dispatch rechecks catalog fingerprint, current risk classification and schema validation; a changed catalog fails closed. |
+| Catalog mutation during audit regression | implemented | Added a deterministic async audit fixture that changes the catalog during the awaited audit and asserts zero transport invocations. Runtime execution remains pending in this connector-only run. |
+
+The fix closes a time-of-check/time-of-use window between argument validation and approval consumption. The audit sink is an asynchronous trust boundary; catalog state must not be assumed stable across its await.
