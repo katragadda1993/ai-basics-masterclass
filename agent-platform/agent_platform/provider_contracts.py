@@ -419,6 +419,7 @@ def assemble_responses_stream(
 
     text_deltas: dict[tuple[int, int], list[str]] = {}
     argument_deltas: dict[int, list[str]] = {}
+    argument_sizes: dict[int, int] = {}
     content_size = 0
     argument_size = 0
     completed: Mapping[str, Any] | None = None
@@ -453,7 +454,8 @@ def assemble_responses_stream(
                 raise ProviderProtocolError("Responses stream aggregate argument limit exceeded")
             fragments = argument_deltas.setdefault(output_index, [])
             fragments.append(delta)
-            if sum(map(len, fragments)) > max_argument_chars:
+            argument_sizes[output_index] = argument_sizes.get(output_index, 0) + len(delta)
+            if argument_sizes[output_index] > max_argument_chars:
                 raise ProviderProtocolError("Responses stream tool argument limit exceeded")
         elif event_type == "response.completed":
             response = event.get("response")
