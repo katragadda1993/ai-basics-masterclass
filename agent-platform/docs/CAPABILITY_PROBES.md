@@ -27,3 +27,12 @@ Runner configuration is fail-closed: concurrency must be an actual integer
 be numeric, non-Boolean values in the supported range; NaN and infinity are
 rejected. This avoids silently coercing malformed operator configuration into
 runtime semaphore or timeout behavior.
+
+## Probe registration is strict
+
+Probe names must exactly match the canonical capability vocabulary in
+`provider_capabilities.SUPPORTED_FEATURES`. Unknown names and non-callable
+probe entries are rejected before any probe starts. This avoids a typo such as
+`tool_callng` appearing in observations while silently disappearing from the
+persisted capability profile as `unknown`. Adapters should register only
+features they can actively test; unprobed features remain unknown.
