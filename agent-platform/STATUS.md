@@ -1,3 +1,18 @@
+## Quality-gate record — 2026-12-22 (strict provider capability probe registration)
+
+- Re-inspected the current provider capability vocabulary, probe runner, probe tests and product status. Found that an adapter typo or unsupported feature name was accepted by the runner, included in observations, then silently omitted by `profile_from_probe`, leaving the profile field at unknown without a registration error.
+- Exported immutable `SUPPORTED_FEATURES` from `provider_capabilities.py`; the runner now rejects unknown/empty/non-string feature names and non-callable probe entries before launching any coroutine.
+- Added regression tests for a misspelled feature key and a non-callable probe. Existing tri-state behavior remains: supported/unsupported require an explicit Boolean result; timeout/error/ambiguous values remain unknown.
+- Alternatives: silently ignore unknown keys (rejected: hides adapter defects); map them to an arbitrary new profile field (rejected: violates the fixed interoperable schema); reject invalid registrations before execution (selected).
+- Changed paths: `agent-platform/agent_platform/provider_capabilities.py`, `agent-platform/agent_platform/capability_probe.py`, `agent-platform/tests/test_capability_probe.py`, `agent-platform/docs/CAPABILITY_PROBES.md`, `agent-platform/IMPLEMENTATION-MATRIX.md`, `agent-platform/STATUS.md`.
+- Commits: capability vocabulary `a075f72eb7f9212426bc3b8257fe2d5078e1e022`; runner `99259c02c51264cb837020147e6cd288dfc8ce4f`; regression tests `4c9e6675c3e712301231f2f1c6f05cef51026628`; docs/matrix/status committed separately below.
+- Verification: GitHub source updates succeeded; runtime tests, Ruff, mypy, package install and MCP integration tests were not run because no repository checkout/runtime is exposed through the connected repository interface. No pass count is claimed.
+- Benchmark impact: no model or repository task benchmark executed. This improves probe configuration correctness and prevents silent capability-profile omissions; no model quality, token, latency or task-success improvement is claimed.
+- Remaining risks: adapters still need provider-specific synthetic probes and actual model runs; unknown results are not evidence of unsupported behavior. The MCP write approval boundary and local GitHub-shaped fixture remain separate from the official GitHub MCP integration.
+- Current public protocol review: the official MCP specification dated 2026-07-28 defines stateless Streamable HTTP requests, per-request metadata/routing headers and JSON or request-scoped SSE responses; its compatibility requirements materially differ from the older session-based SDK-v1 adapter. See https://modelcontextprotocol.io/docs/2026-07-28/learn/versioning and https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/docs/specification/2026-07-28/basic/transports/streamable-http.mdx.
+- Next milestone: execute the focused capability/provider contract tests in a local checkout, then add an adapter-level Ollama synthetic capability probe and mock provider protocol tests without introducing repository or prompt data into probes.
+- No hosted CI added; curriculum and `workflow-platform/` prototype untouched; no production-readiness claim.
+
 ## Quality-gate record — 2026-12-21 (MCP connection lookup audit coverage)
 
 - Re-inspected the current MCP invocation gate, regression suite and implementation matrix. Found that `connection_for(server_id)` ran immediately before the guarded transport call. If the connection registry failed during startup, reconnect or lookup, the exception bypassed the invocation audit path entirely.
