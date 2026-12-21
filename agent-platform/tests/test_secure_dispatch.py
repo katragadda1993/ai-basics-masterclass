@@ -3,9 +3,7 @@ import asyncio
 import pytest
 
 from agent_platform.mcp.authenticated_approval import AuthenticatedApprovalStore
-from agent_platform.mcp.secure_dispatch import (
-    DispatchDenied, ToolRisk, secure_dispatch,
-)
+from agent_platform.mcp.secure_dispatch import DispatchDenied, ToolRisk, secure_dispatch
 
 
 @pytest.mark.asyncio
@@ -16,8 +14,7 @@ async def test_read_only_requires_grant_and_does_not_need_ticket(tmp_path):
         approvals=store, operator_id="alice", server_id="docs",
         tool_name="search", arguments={"q": "python"},
         risk=ToolRisk.READ_ONLY, approval_ticket=None,
-        has_grant=lambda *_: True,
-        invoke=lambda args: called.append(args) or "ok",
+        has_grant=lambda *_: True, invoke=lambda args: called.append(args) or "ok",
     )
     assert result == "ok"
     assert called == [{"q": "python"}]
@@ -29,7 +26,7 @@ async def test_write_requires_approval_and_consumes_before_dispatch(tmp_path):
     args = {"path": "notes.txt", "content": "hello"}
     ticket = store.issue(
         operator_id="alice", server_id="files", tool_name="write",
-        arguments=args,
+        arguments=args, policy_hash="write-policy-v1",
     )
     seen = []
 
@@ -40,7 +37,8 @@ async def test_write_requires_approval_and_consumes_before_dispatch(tmp_path):
     result = await secure_dispatch(
         approvals=store, operator_id="alice", server_id="files",
         tool_name="write", arguments=args, risk=ToolRisk.WRITE,
-        approval_ticket=ticket, has_grant=lambda *_: True, invoke=invoke,
+        approval_ticket=ticket, policy_hash="write-policy-v1",
+        has_grant=lambda *_: True, invoke=invoke,
     )
     assert result == "written"
     assert seen == [args]
@@ -48,8 +46,50 @@ async def test_write_requires_approval_and_consumes_before_dispatch(tmp_path):
         await secure_dispatch(
             approvals=store, operator_id="alice", server_id="files",
             tool_name="write", arguments=args, risk=ToolRisk.WRITE,
-            approval_ticket=ticket, has_grant=lambda *_: True, invoke=invoke,
+            approval_ticket=ticket, policy_hash="write-policy-v1",
+            has_grant=lambda *_: True, invoke=invoke,
         )
+
+
+@pytest.mark.asyncio
+async def test_policy_change_denies_before_remote_invocation(tmp_path):
+    store = AuthenticatedApprovalStore(tmp_path / "approvals.sqlite")
+    args = {"operation": "publish", "destination": "team-space"}
+    ticket = store.issue(
+        operator_id="alice", server_id="mock-server", tool_name="publish",
+        arguments=args, policy_hash="catalog-policy-v1",
+    )
+    invoked = []
+
+    with pytest.raises(DispatchDenied):
+        await secure_dispatch(
+            approvals=store, operator_id="alice", server_id="mock-server",
+            tool_name="publish", arguments=args, risk=ToolRisk.CONSEQUENTIAL,
+            approval_ticket=ticket, policy_hash="catalog-policy-v2",
+            has_grant=lambda *_: True,
+            invoke=lambda value: invoked.append(value) or {"ok": True},
+        )
+
+    assert invoked == []
+
+
+@pytest.mark.asyncio
+async def test_missing_policy_fingerprint_denies_before_remote_invocation(tmp_path):
+    store = AuthenticatedApprovalStore(tmp_path / "approvals.sqlite")
+    args = {"operation": "publish"}
+    ticket = store.issue(
+        operator_id="alice", server_id="mock-server", tool_name="publish",
+        arguments=args, policy_hash="policy-v1",
+    )
+    invoked = []
+    with pytest.raises(DispatchDenied):
+        await secure_dispatch(
+            approvals=store, operator_id="alice", server_id="mock-server",
+            tool_name="publish", arguments=args, risk=ToolRisk.WRITE,
+            approval_ticket=ticket, policy_hash=None,
+            has_grant=lambda *_: True, invoke=lambda value: invoked.append(value),
+        )
+    assert invoked == []
 
 
 @pytest.mark.asyncio
@@ -58,24 +98,22 @@ async def test_denied_grant_never_invokes_or_consumes_ticket(tmp_path):
     args = {"message": "publish"}
     ticket = store.issue(
         operator_id="alice", server_id="remote", tool_name="publish",
-        arguments=args,
+        arguments=args, policy_hash="policy-v1",
     )
     called = []
     with pytest.raises(DispatchDenied):
         await secure_dispatch(
             approvals=store, operator_id="alice", server_id="remote",
             tool_name="publish", arguments=args, risk=ToolRisk.CONSEQUENTIAL,
-            approval_ticket=ticket, has_grant=lambda *_: False,
-            invoke=lambda value: called.append(value),
+            approval_ticket=ticket, policy_hash="policy-v1",
+            has_grant=lambda *_: False, invoke=lambda value: called.append(value),
         )
     assert called == []
-    # A grant can be restored without issuing a new ticket because denial
-    # happened before the approval was consumed.
     assert await secure_dispatch(
         approvals=store, operator_id="alice", server_id="remote",
         tool_name="publish", arguments=args, risk=ToolRisk.CONSEQUENTIAL,
-        approval_ticket=ticket, has_grant=lambda *_: True,
-        invoke=lambda value: "approved",
+        approval_ticket=ticket, policy_hash="policy-v1",
+        has_grant=lambda *_: True, invoke=lambda value: "approved",
     ) == "approved"
 
 
@@ -84,7 +122,7 @@ async def test_argument_mismatch_never_invokes(tmp_path):
     store = AuthenticatedApprovalStore(tmp_path / "approvals.sqlite")
     ticket = store.issue(
         operator_id="alice", server_id="files", tool_name="delete",
-        arguments={"path": "safe.txt"},
+        arguments={"path": "safe.txt"}, policy_hash="policy-v1",
     )
     called = []
     with pytest.raises(DispatchDenied):
@@ -92,7 +130,7 @@ async def test_argument_mismatch_never_invokes(tmp_path):
             approvals=store, operator_id="alice", server_id="files",
             tool_name="delete", arguments={"path": "other.txt"},
             risk=ToolRisk.CONSEQUENTIAL, approval_ticket=ticket,
-            has_grant=lambda *_: True,
+            policy_hash="policy-v1", has_grant=lambda *_: True,
             invoke=lambda value: called.append(value),
         )
     assert called == []
@@ -107,11 +145,11 @@ async def test_audit_never_contains_arguments_or_ticket(tmp_path):
             approvals=store, operator_id="alice", server_id="remote",
             tool_name="send", arguments={"secret": "do-not-log"},
             risk=ToolRisk.CONSEQUENTIAL, approval_ticket="raw-ticket",
-            has_grant=lambda *_: True, invoke=lambda _: None, audit=events.append,
+            policy_hash="policy-v1", has_grant=lambda *_: True,
+            invoke=lambda _: None, audit=events.append,
         )
     rendered = repr(events)
-    assert "do-not-log" not in rendered
-    assert "raw-ticket" not in rendered
+    assert "do-not-log" not in rendered and "raw-ticket" not in rendered
     assert events[0]["outcome"] == "denied"
 
 
@@ -119,11 +157,9 @@ async def test_audit_never_contains_arguments_or_ticket(tmp_path):
 async def test_grant_is_scoped_to_exact_tool_name(tmp_path):
     store = AuthenticatedApprovalStore(tmp_path / "approvals.sqlite")
     checked = []
-
     def grant(operator_id, server_id, tool_name, risk):
         checked.append((operator_id, server_id, tool_name, risk))
         return tool_name == "list_records"
-
     with pytest.raises(DispatchDenied):
         await secure_dispatch(
             approvals=store, operator_id="alice", server_id="records",
@@ -131,20 +167,17 @@ async def test_grant_is_scoped_to_exact_tool_name(tmp_path):
             approval_ticket=None, has_grant=grant,
             invoke=lambda _: pytest.fail("unauthorized tool must not execute"),
         )
-
     assert checked == [("alice", "records", "delete_records", ToolRisk.READ_ONLY)]
 
- 
+
 @pytest.mark.asyncio
 async def test_cancellation_is_audited_and_propagated(tmp_path):
     store = AuthenticatedApprovalStore(tmp_path / "approvals.sqlite")
     events = []
     started = asyncio.Event()
-
     async def blocked_invoke(_):
         started.set()
         await asyncio.Event().wait()
-
     task = asyncio.create_task(secure_dispatch(
         approvals=store, operator_id="alice", server_id="worker",
         tool_name="read_status", arguments={}, risk=ToolRisk.READ_ONLY,
@@ -155,23 +188,19 @@ async def test_cancellation_is_audited_and_propagated(tmp_path):
     task.cancel()
     with pytest.raises(asyncio.CancelledError):
         await task
-
-    assert len(events) == 1
-    assert events[0]["outcome"] == "cancelled"
+    assert len(events) == 1 and events[0]["outcome"] == "cancelled"
     assert "arguments" not in events[0]
+
 
 @pytest.mark.asyncio
 async def test_audit_failure_does_not_replace_cancellation(tmp_path):
     store = AuthenticatedApprovalStore(tmp_path / "approvals.sqlite")
     started = asyncio.Event()
-
     async def blocked_invoke(_):
         started.set()
         await asyncio.Event().wait()
-
     def broken_audit(_):
         raise OSError("audit database unavailable")
-
     task = asyncio.create_task(secure_dispatch(
         approvals=store, operator_id="alice", server_id="worker",
         tool_name="read_status", arguments={}, risk=ToolRisk.READ_ONLY,
@@ -182,7 +211,6 @@ async def test_audit_failure_does_not_replace_cancellation(tmp_path):
     task.cancel()
     with pytest.raises(asyncio.CancelledError) as captured:
         await task
-
     assert any("audit sink failed" in note for note in captured.value.__notes__)
 
 
@@ -190,10 +218,8 @@ async def test_audit_failure_does_not_replace_cancellation(tmp_path):
 async def test_success_is_not_reported_as_failure_when_audit_sink_fails(tmp_path):
     store = AuthenticatedApprovalStore(tmp_path / "approvals.sqlite")
     calls = []
-
     def broken_audit(_):
         raise OSError("audit database unavailable")
-
     with pytest.warns(RuntimeWarning, match="Audit sink failed.*succeeded"):
         result = await secure_dispatch(
             approvals=store, operator_id="alice", server_id="files",
@@ -203,18 +229,14 @@ async def test_success_is_not_reported_as_failure_when_audit_sink_fails(tmp_path
             invoke=lambda value: calls.append(value) or "completed",
             audit=broken_audit,
         )
-
-    assert result == "completed"
-    assert calls == [{"path": "result.txt"}]
+    assert result == "completed" and calls == [{"path": "result.txt"}]
 
 
 @pytest.mark.asyncio
 async def test_denial_is_not_replaced_when_audit_sink_fails(tmp_path):
     store = AuthenticatedApprovalStore(tmp_path / "approvals.sqlite")
-
     def broken_audit(_):
         raise OSError("audit database unavailable")
-
     with pytest.warns(RuntimeWarning, match="Audit sink failed.*denied"):
         with pytest.raises(DispatchDenied):
             await secure_dispatch(
