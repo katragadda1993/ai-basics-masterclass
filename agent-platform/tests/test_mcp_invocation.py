@@ -329,7 +329,8 @@ async def test_write_fails_closed_when_audit_sink_errors(tmp_path):
     assert connection.calls == []
 
 
-def test_prepare_binds_approval_to_snapshot_before_store_callback(tmp_path):
+@pytest.mark.asyncio
+async def test_prepare_binds_approval_to_snapshot_before_store_callback(tmp_path):
     gate, conn, catalog = setup(tmp_path)
     original_issue = gate.approvals.issue
 
@@ -352,11 +353,10 @@ def test_prepare_binds_approval_to_snapshot_before_store_callback(tmp_path):
     assert ticket and gate.approvals.approve(ticket, "alice")
 
     with pytest.raises(PermissionError, match="valid, unexpired approval"):
-        import asyncio
-        asyncio.run(gate.invoke(
+        await gate.invoke(
             "alice-session", "local", "write_item", {"value": "safe"},
             approval_ticket=ticket,
-        ))
+        )
     assert conn.calls == []
 
 
