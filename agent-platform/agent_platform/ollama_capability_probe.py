@@ -72,7 +72,9 @@ def profile_from_ollama_show(*, model_id: str, response: Any) -> CapabilityProfi
         ):
             raise ValueError("Ollama thinking values must be a non-empty list")
         if values is not None:
-            evidence["reasoning_controls"] = True
+            # Ollama documents [false] as an explicit no-thinking capability.
+            # A list containing a named level or True advertises a real control.
+            evidence["reasoning_controls"] = any(value is not False for value in values)
 
     return profile_from_probe(
         provider_id="ollama",
