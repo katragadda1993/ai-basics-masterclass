@@ -289,3 +289,103 @@ def assemble_chat_completion_stream(
         }]
     })
 
+
+
+
+def normalize_responses_api(
+    payload: Mapping[str, Any],
+    *,
+    max_argument_chars: int = 256_000,
+    max_tool_calls: int = 128,
+) -> NormalizedAssistantTurn:
+    """Normalize a completed Responses API payload into the shared turn contract.
+
+    Only completed function_call items are dispatchable. Incomplete responses,
+    malformed output items, duplicate call IDs, and ambiguous JSON are rejected.
+    This adapter intentionally does not infer tool execution from text content.
+    """
+    for name, limit in (("max_argument_chars", max_argument_chars),
+                        ("max_tool_calls", max_tool_calls)):
+        if isinstance(limit, bool) or not isinstance(limit, int) or limit <= 0:
+            raise ValueError(f"{name} must be a positive integer")
+    if not isinstance(payload, Mapping):
+        raise ProviderProtocolError("response must be an object")
+    if payload.get("status") != "completed":
+        raise ProviderProtocolError("Responses API payload is not completed")
+    output = payload.get("output")
+    if not isinstance(output, list):
+        raise ProviderProtocolError("Responses API output must be a list")
+
+    text_parts: list[str] = []
+    calls: list[NormalizedToolCall] = []
+    seen: set[str] = set()
+
+    def reject_duplicate_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+        result: dict[str, Any] = {}
+        for key, value in pairs:
+            if key in result:
+                raise ProviderProtocolError("tool arguments contain duplicate JSON keys")
+            result[key] = value
+        return result
+
+    def reject_non_json_constant(value: str) -> None:
+        raise ProviderProtocolError(f"tool arguments contain invalid JSON constant: {value}")
+
+    for item in output:
+        if not isinstance(item, Mapping):
+            raise ProviderProtocolError("Responses API output item must be an object")
+        item_type = item.get("type")
+        if item_type == "message":
+            if item.get("role") != "assistant" or item.get("status", "completed") != "completed":
+                raise ProviderProtocolError("only completed assistant messages are supported")
+            content = item.get("content")
+            if not isinstance(content, list):
+                raise ProviderProtocolError("assistant message content must be a list")
+            for part in content:
+                if not isinstance(part, Mapping):
+                    raise ProviderProtocolError("assistant content part must be an object")
+                if part.get("type") == "output_text":
+                    text = part.get("text")
+                    if not isinstance(text, str):
+                        raise ProviderProtocolError("output_text part must contain text")
+                    text_parts.append(text)
+                elif part.get("type") == "refusal":
+                    raise ProviderProtocolError("refusal output cannot be dispatched")
+        elif item_type == "function_call":
+            call_id = item.get("call_id")
+            name = item.get("name")
+            encoded = item.get("arguments")
+            if not isinstance(call_id, str) or not call_id.strip() or call_id in seen:
+                raise ProviderProtocolError("tool call ID is missing or duplicated")
+            if not isinstance(name, str) or not name.strip():
+                raise ProviderProtocolError("tool function name is missing")
+            if item.get("status", "completed") != "completed":
+                raise ProviderProtocolError("function call is not completed")
+            if not isinstance(encoded, str):
+                raise ProviderProtocolError("tool arguments must be JSON text")
+            if len(encoded) > max_argument_chars:
+                raise ProviderProtocolError("tool argument limit exceeded")
+            try:
+                arguments = json.loads(
+                    encoded,
+                    object_pairs_hook=reject_duplicate_keys,
+                    parse_constant=reject_non_json_constant,
+                )
+            except ProviderProtocolError:
+                raise
+            except (json.JSONDecodeError, RecursionError) as exc:
+                raise ProviderProtocolError("tool arguments are malformed or truncated") from exc
+            if not isinstance(arguments, dict):
+                raise ProviderProtocolError("tool arguments must decode to an object")
+            seen.add(call_id)
+            calls.append(NormalizedToolCall(call_id, name, arguments))
+            if len(calls) > max_tool_calls:
+                raise ProviderProtocolError("tool call count limit exceeded")
+        else:
+            raise ProviderProtocolError("unsupported Responses API output item type")
+
+    return NormalizedAssistantTurn(
+        "".join(text_parts) or None,
+        tuple(calls),
+        "tool_calls" if calls else "stop",
+    )
