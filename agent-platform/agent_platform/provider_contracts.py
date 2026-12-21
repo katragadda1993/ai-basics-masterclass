@@ -452,6 +452,8 @@ def assemble_responses_stream(
             argument_size += len(delta)
             if argument_size > max_argument_chars * max_tool_calls:
                 raise ProviderProtocolError("Responses stream aggregate argument limit exceeded")
+            if output_index not in argument_deltas and len(argument_deltas) >= max_tool_calls:
+                raise ProviderProtocolError("Responses stream tool call count limit exceeded")
             fragments = argument_deltas.setdefault(output_index, [])
             fragments.append(delta)
             argument_sizes[output_index] = argument_sizes.get(output_index, 0) + len(delta)
