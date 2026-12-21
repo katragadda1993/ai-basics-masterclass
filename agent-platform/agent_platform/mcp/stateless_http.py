@@ -504,6 +504,15 @@ class StatelessMCPHTTPConnection:
             if cursor is not None:
                 params["cursor"] = cursor
             result = await self.request("tools/list", params)
+            ttl_ms = result.get("ttlMs")
+            cache_scope = result.get("cacheScope")
+            if (
+                isinstance(ttl_ms, bool)
+                or not isinstance(ttl_ms, int)
+                or ttl_ms < 0
+                or cache_scope not in {"public", "private"}
+            ):
+                raise ValueError("malformed tools/list cache metadata")
             batch = result.get("tools")
             if not isinstance(batch, list) or any(not isinstance(item, dict) for item in batch):
                 raise ValueError("malformed tools/list result")
