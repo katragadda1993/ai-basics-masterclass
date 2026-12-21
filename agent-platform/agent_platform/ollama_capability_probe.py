@@ -127,8 +127,8 @@ async def fetch_ollama_capability_profile(
     if (
         isinstance(timeout_seconds, bool)
         or not isinstance(timeout_seconds, (int, float))
-        or not math.isfinite(timeout_seconds)
         or not 0.1 <= timeout_seconds <= 15
+        or not math.isfinite(timeout_seconds)
     ):
         raise ValueError("timeout_seconds must be finite and within [0.1, 15]")
     origin = _validated_loopback_url(base_url)
