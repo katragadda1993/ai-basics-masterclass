@@ -148,3 +148,11 @@ conformance evidence.
 | Mandatory policy fingerprint when minting approval tickets | implemented | SQLiteApprovalStore rejects missing/blank policy fingerprints and empty operator/server/tool identities before insertion. |
 | Missing policy fingerprint at consume time | implemented | Consume rejects a missing/blank fingerprint before database access; legacy unbound tickets cannot be consumed through this API. |
 | Regression coverage for policy omission and blank identities | implemented | Added focused tests to tests/test_mcp_approval_binding_regressions.py; runtime execution remains pending in connector-only environment. |
+
+
+## MCP 2026-07-28 tool-catalog cache metadata enforcement — 2026-12-21
+
+| Capability | Status | Evidence / limitation |
+|---|---|---|
+| Require `ttlMs` and `cacheScope` on stateless `tools/list` pages | implemented | The experimental 2026-07-28 HTTP adapter rejects missing, negative, boolean, or malformed TTL values and cache scopes other than `public` / `private`. |
+| Cache-metadata regression coverage | implemented | Tests cover missing metadata, invalid TTL, boolean TTL, invalid scope, null scope, and valid zero-TTL private results. Runtime execution remains pending; no conformance claim is made. |
