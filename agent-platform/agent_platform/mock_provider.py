@@ -5,6 +5,7 @@ authorization/approval-gated dispatcher used by a real provider adapter.
 """
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
@@ -42,6 +43,7 @@ class MockChatCompletionProvider:
         *,
         max_rounds: int = 8,
         max_tool_calls: int = 32,
+        tool_timeout_seconds: float = 30.0,
     ) -> None:
         if not 1 <= max_rounds <= 64:
             raise ValueError("max_rounds must be in [1, 64]")
@@ -49,9 +51,16 @@ class MockChatCompletionProvider:
             raise ValueError("max_tool_calls must be in [1, 256]")
         if not responses:
             raise ValueError("at least one scripted response is required")
+        if (
+            isinstance(tool_timeout_seconds, bool)
+            or not isinstance(tool_timeout_seconds, (int, float))
+            or not 0 < tool_timeout_seconds <= 300
+        ):
+            raise ValueError("tool_timeout_seconds must be in (0, 300]")
         self._responses = tuple(responses)
         self.max_rounds = max_rounds
         self.max_tool_calls = max_tool_calls
+        self.tool_timeout_seconds = float(tool_timeout_seconds)
 
     async def run(self, execute_tool: ToolExecutor) -> MockRunResult:
         transcript: list[Mapping[str, Any]] = []
@@ -89,7 +98,13 @@ class MockChatCompletionProvider:
             for call in turn.tool_calls:
                 # The callback is the security boundary. It must independently
                 # enforce grants, schemas, approvals, and audit requirements.
-                result = await execute_tool(call.name, call.arguments)
+                try:
+                    result = await asyncio.wait_for(
+                        execute_tool(call.name, call.arguments),
+                        timeout=self.tool_timeout_seconds,
+                    )
+                except asyncio.TimeoutError as exc:
+                    raise ProviderProtocolError("tool executor timed out") from exc
                 if not isinstance(result, Mapping):
                     raise ProviderProtocolError("tool executor result must be an object")
                 raw_results.append({
