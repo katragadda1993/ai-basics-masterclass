@@ -57,9 +57,8 @@ class MCPInvocationGate:
         tool = self.catalog.find(server_id, tool_name)
         if tool is None:
             raise PermissionError("unknown tool")
-        # Snapshot the catalog policy before any await. The audit sink below
-        # is external async work and may overlap with tool rediscovery or an
-        # operator policy update.
+        # Snapshot the catalog policy before the awaited write-intent audit.
+        # Catalog discovery or operator policy may change while that I/O waits.
         policy_hash = self.catalog.fingerprint(server_id)
         risk = tool["_risk"]
         validated = self.catalog.validate_arguments(server_id, tool_name, arguments)
