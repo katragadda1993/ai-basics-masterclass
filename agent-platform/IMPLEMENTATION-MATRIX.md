@@ -187,3 +187,11 @@ conformance evidence.
 | Catalog mutation during audit regression | implemented | Added a deterministic async audit fixture that changes the catalog during the awaited audit and asserts zero transport invocations. Runtime execution remains pending in this connector-only run. |
 
 The fix closes a time-of-check/time-of-use window between argument validation and approval consumption. The audit sink is an asynchronous trust boundary; catalog state must not be assumed stable across its await.
+
+ 
+## MCP catalog concurrency — 2026-12-21
+
+| Capability | Status | Evidence / limitation |
+|---|---|---|
+| Atomic in-process catalog snapshot | implemented | CatalogCache returns detached tool schema and matching fingerprint under one RLock; prepare/invoke validate against that exact snapshot. Regression test covers concurrent catalog replacement and detached-schema isolation. Runtime execution pending. |
+| Multi-process catalog consistency | planned | Lock is process-local. Multi-worker deployments need a single catalog owner or shared version coordination before writes are dispatched. |
