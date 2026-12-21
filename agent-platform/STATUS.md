@@ -401,3 +401,5 @@
 - Remaining risks: HTTP helper is loopback-only by design and does not currently prove actual model tool calling; tests are authored but unexecuted; no local model configuration UI integration; no live Ollama test. MCP approval inbox, full current-spec integration, official GitHub MCP connection and app UI remain incomplete.
 - Next milestone: run the focused Ollama capability suite in a checked-out Python environment, then wire this helper to the model-profile settings with a clear "metadata-only" versus "contract-tested" status. Preserve MCP approval remediation as the top security priority.
 - No hosted CI added; curriculum and `workflow-platform/` prototype untouched; no production-readiness claim.
+
+- Follow-up review caught and fixed IPv6 literal URL formatting; added a dedicated `http://[::1]:11434` mock-transport regression case. Follow-up commits: IPv6 URL fix `7d924af57fc2a54a6f68cf4d7219cbbf8ea1a0f9`; IPv6 test `7c54efea14f6c8195f26b2b7802f245dcf426bd2`; explicit matrix section `fe3562f87fd1f36db8da51323012540e6c7ad9fe`.
