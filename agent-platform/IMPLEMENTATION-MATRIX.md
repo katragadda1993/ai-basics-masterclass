@@ -195,3 +195,10 @@ The fix closes a time-of-check/time-of-use window between argument validation an
 |---|---|---|
 | Atomic in-process catalog snapshot | implemented | CatalogCache returns detached tool schema and matching fingerprint under one RLock; prepare/invoke validate against that exact snapshot. Regression test covers concurrent catalog replacement and detached-schema isolation. Runtime execution pending. |
 | Multi-process catalog consistency | planned | Lock is process-local. Multi-worker deployments need a single catalog owner or shared version coordination before writes are dispatched. |
+
+
+## MCP concurrent catalog snapshot stress coverage — 2026-12-21
+
+| Capability | Status | Evidence / limitation |
+|---|---|---|
+| Concurrent snapshot schema/fingerprint consistency | implemented | `tests/test_catalog_concurrency.py` races 4 readers against 2,000 catalog replacements and asserts every atomic snapshot pairs a known fingerprint with its matching input schema and operator risk. Authored but not runtime-executed in the connector environment. |
