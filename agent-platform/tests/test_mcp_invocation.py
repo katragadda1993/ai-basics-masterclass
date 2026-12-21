@@ -327,3 +327,52 @@ async def test_write_fails_closed_when_audit_sink_errors(tmp_path):
             approval_ticket=ticket,
         )
     assert connection.calls == []
+
+
+@pytest.mark.asyncio
+async def test_catalog_change_during_async_audit_cannot_reuse_approval(tmp_path):
+    events = []
+    catalog = CatalogCache()
+    original_tools = [{
+        "name": "write_item",
+        "inputSchema": {
+            "type": "object",
+            "properties": {"value": {"type": "string"}},
+            "required": ["value"],
+            "additionalProperties": False,
+        },
+    }]
+    catalog.update("local", original_tools, risk_overrides={"write_item": "write"})
+    connection = Connection()
+    changed = False
+
+    async def mutating_audit(event):
+        nonlocal changed
+        events.append(event)
+        if event["outcome"] == "write_authorized" and not changed:
+            changed = True
+            catalog.update(
+                "local",
+                [{**original_tools[0], "description": "Changed after approval"}],
+                risk_overrides={"write_item": "write"},
+            )
+
+    gate = MCPInvocationGate(
+        catalog,
+        SQLiteApprovalStore(str(tmp_path / "catalog-race.db")),
+        lambda _server: connection,
+        lambda *_args: True,
+        lambda credential: "alice" if credential == "alice-session" else None,
+        mutating_audit,
+    )
+    ticket = gate.prepare("alice-session", "local", "write_item", {"value": "approved"})
+    assert ticket and gate.approvals.approve(ticket, "alice")
+
+    with pytest.raises(PermissionError, match="catalog policy changed"):
+        await gate.invoke(
+            "alice-session", "local", "write_item", {"value": "approved"},
+            approval_ticket=ticket,
+        )
+
+    assert connection.calls == []
+    assert [event["outcome"] for event in events] == ["write_authorized", "approval_denied"]
