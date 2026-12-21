@@ -88,3 +88,55 @@ async def secure_dispatch(
     except Exception:
         record_best_effort("failed")
         raise
+
+async def dispatch_catalog_tool(
+    *,
+    approvals: AuthenticatedApprovalStore,
+    catalog: Any,
+    operator_id: str,
+    server_id: str,
+    tool_name: str,
+    arguments: Any,
+    approval_ticket: str | None,
+    has_grant: GrantChecker,
+    invoke: Callable[[Any], Any | Awaitable[Any]],
+    audit: AuditSink | None = None,
+) -> Any:
+    """Validate and authorize using trusted, current catalog state.
+
+    Callers cannot supply a risk label or policy fingerprint. Both are derived
+    from the operator-managed catalog immediately before dispatch, and model
+    arguments are validated against its current schema.
+    """
+    try:
+        tool = catalog.find(server_id, tool_name)
+        if tool is None:
+            raise DispatchDenied("dispatch denied")
+        risk_by_label = {
+            "read": ToolRisk.READ_ONLY,
+            "write": ToolRisk.WRITE,
+            "consequential": ToolRisk.CONSEQUENTIAL,
+        }
+        risk = risk_by_label.get(tool.get("_risk"))
+        if risk is None:
+            raise DispatchDenied("dispatch denied")
+        validated_arguments = catalog.validate_arguments(
+            server_id, tool_name, arguments
+        )
+        current_policy_hash = catalog.fingerprint(server_id)
+    except (KeyError, TypeError, ValueError):
+        raise DispatchDenied("dispatch denied") from None
+
+    return await secure_dispatch(
+        approvals=approvals,
+        operator_id=operator_id,
+        server_id=server_id,
+        tool_name=tool_name,
+        arguments=validated_arguments,
+        risk=risk,
+        approval_ticket=approval_ticket,
+        has_grant=has_grant,
+        invoke=invoke,
+        policy_hash=current_policy_hash,
+        audit=audit,
+    )
