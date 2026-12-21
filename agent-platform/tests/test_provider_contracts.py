@@ -314,7 +314,9 @@ def test_responses_stream_enforces_event_and_argument_budgets():
     with pytest.raises(ValueError, match="max_events"):
         assemble_responses_stream([], max_events=0)
     with pytest.raises(ProviderProtocolError, match="event limit"):
-        assemble_responses_stream([{"type": "response.created"}], max_events=0)
+        assemble_responses_stream([
+            {"type": "response.created"}, {"type": "response.created"}
+        ], max_events=1)
     with pytest.raises(ProviderProtocolError, match="argument limit"):
         assemble_responses_stream([
             {"type": "response.function_call_arguments.delta",
