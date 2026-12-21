@@ -4,6 +4,7 @@ This module stores failure metadata, never prompt bodies, tool arguments or cred
 """
 from __future__ import annotations
 
+import math
 import re
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
@@ -70,7 +71,9 @@ def redact(value: Any, *, depth: int = 0) -> Any:
         return [redact(v, depth=depth + 1) for v in value[:100]]
     if isinstance(value, str):
         return _redact_string(value)
-    if value is None or isinstance(value, (bool, int, float)):
+    if isinstance(value, float):
+        return value if math.isfinite(value) else "[non-finite-number]"
+    if value is None or isinstance(value, (bool, int)):
         return value
     return f"[unsupported:{type(value).__name__}]"
 
