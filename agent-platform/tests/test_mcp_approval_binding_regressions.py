@@ -83,3 +83,42 @@ def test_approval_cannot_be_approved_by_another_operator(tmp_path):
     )
     assert not store.approve(ticket, "operator-b", now=11)
     assert store.approve(ticket, "operator-a", now=11)
+
+
+def test_policy_fingerprint_is_mandatory_and_missing_fingerprint_fails_closed(tmp_path):
+    store = SQLiteApprovalStore(str(tmp_path / "approvals.sqlite"), ttl_seconds=60)
+    args = {"operation": "publish"}
+
+    # A caller cannot mint a ticket that is detached from the current policy.
+    import pytest
+
+    with pytest.raises(ValueError, match="policy_hash is required"):
+        store.issue("operator-a", "server-a", "publish", args, now=10)
+
+    ticket = store.issue(
+        "operator-a", "server-a", "publish", args,
+        policy_hash="policy-v1", now=10,
+    )
+    assert store.approve(ticket, "operator-a", now=11)
+    # A dispatcher that accidentally omits the policy fingerprint cannot
+    # consume an otherwise valid approval.
+    assert not store.consume(
+        ticket, "operator-a", "server-a", "publish", args,
+        policy_hash=None, now=12,
+    )
+    assert store.consume(
+        ticket, "operator-a", "server-a", "publish", args,
+        policy_hash="policy-v1", now=12,
+    )
+
+
+def test_empty_identity_fields_cannot_mint_approval(tmp_path):
+    import pytest
+
+    store = SQLiteApprovalStore(str(tmp_path / "approvals.sqlite"), ttl_seconds=60)
+    with pytest.raises(ValueError, match="operator_id"):
+        store.issue("", "server-a", "publish", {}, policy_hash="policy-v1")
+    with pytest.raises(ValueError, match="server_id"):
+        store.issue("operator-a", " ", "publish", {}, policy_hash="policy-v1")
+    with pytest.raises(ValueError, match="tool_name"):
+        store.issue("operator-a", "server-a", "", {}, policy_hash="policy-v1")
