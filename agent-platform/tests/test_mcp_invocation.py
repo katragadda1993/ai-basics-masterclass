@@ -442,7 +442,11 @@ def test_invocation_gate_rejects_invalid_timeout_configuration(tmp_path, timeout
 
 
 def test_invocation_gate_accepts_maximum_documented_timeout(tmp_path):
-    gate, _, _ = setup(tmp_path)
-    gate.tool_timeout_seconds = 300
+    catalog = CatalogCache()
+    gate = MCPInvocationGate(
+        catalog, SQLiteApprovalStore(str(tmp_path / "max-timeout.db")),
+        lambda _server: None, lambda *_args: True,
+        lambda _credential: "alice", tool_timeout_seconds=300,
+    )
     assert gate.tool_timeout_seconds == 300
 
