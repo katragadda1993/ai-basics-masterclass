@@ -50,6 +50,14 @@ class SQLiteApprovalStore:
         arguments: dict[str, Any], *, policy_hash: str | None = None,
         now: float | None = None,
     ) -> str:
+        if not isinstance(operator_id, str) or not operator_id.strip():
+            raise ValueError("operator_id must be a non-empty string")
+        if not isinstance(server_id, str) or not server_id.strip():
+            raise ValueError("server_id must be a non-empty string")
+        if not isinstance(tool_name, str) or not tool_name.strip():
+            raise ValueError("tool_name must be a non-empty string")
+        if not isinstance(policy_hash, str) or not policy_hash.strip():
+            raise ValueError("policy_hash is required for approval-bound execution")
         stamp = time.time() if now is None else now
         ticket = secrets.token_urlsafe(24)
         with self._connect() as db:
@@ -102,6 +110,13 @@ class SQLiteApprovalStore:
         arguments: dict[str, Any], *, policy_hash: str | None = None,
         now: float | None = None,
     ) -> bool:
+        # A missing policy fingerprint must never downgrade an approval to an
+        # unbound capability. Fail closed before touching the database.
+        if not isinstance(policy_hash, str) or not policy_hash.strip():
+            return False
+        if not all(isinstance(value, str) and value.strip() for value in
+                   (operator_id, server_id, tool_name)):
+            return False
         stamp = time.time() if now is None else now
         digest = self._hash(arguments)
         with self._connect() as db:
