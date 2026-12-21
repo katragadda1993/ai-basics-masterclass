@@ -510,6 +510,29 @@ def assemble_responses_stream(
             actual = "".join(argument_deltas.get(output_index, []))
             if actual != expected:
                 raise ProviderProtocolError("Responses argument deltas do not match completed output")
+    # Reject fragments that do not map to the completed output envelope.
+    # Without this reverse check, an attacker/provider bug could append orphan
+    # deltas at unused indices; the forward comparison above would never see them.
+    for output_index, content_index in text_deltas:
+        if output_index >= len(output):
+            raise ProviderProtocolError("Responses text delta references an unknown output item")
+        output_item = output[output_index]
+        if not isinstance(output_item, Mapping) or output_item.get("type") != "message":
+            raise ProviderProtocolError("Responses text delta references a non-message output item")
+        parts = output_item.get("content")
+        if not isinstance(parts, list) or content_index >= len(parts):
+            raise ProviderProtocolError("Responses text delta references an unknown content part")
+        part = parts[content_index]
+        if not isinstance(part, Mapping) or part.get("type") != "output_text":
+            raise ProviderProtocolError("Responses text delta references a non-text content part")
+
+    for output_index in argument_deltas:
+        if output_index >= len(output):
+            raise ProviderProtocolError("Responses argument delta references an unknown output item")
+        output_item = output[output_index]
+        if not isinstance(output_item, Mapping) or output_item.get("type") != "function_call":
+            raise ProviderProtocolError("Responses argument delta references a non-function output item")
+
     if len(argument_deltas) > max_tool_calls:
         raise ProviderProtocolError("Responses stream tool call count limit exceeded")
     return turn
