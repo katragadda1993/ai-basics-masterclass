@@ -90,6 +90,27 @@ async def test_invalid_probe_return_is_unknown_not_truthy():
     assert result.observations[0].failure_kind == "invalid_probe_result"
 
 
+@pytest.mark.asyncio
+async def test_unknown_probe_name_is_rejected_instead_of_silently_ignored():
+    async def probe():
+        return True
+
+    with pytest.raises(ValueError, match="unknown or invalid"):
+        await CapabilityProbeRunner().run(
+            provider_id="p", model_id="m", api_protocol="chat",
+            probes={"tool_callng": probe},
+        )
+
+
+@pytest.mark.asyncio
+async def test_non_callable_probe_is_rejected_before_execution():
+    with pytest.raises(ValueError, match="must be callable"):
+        await CapabilityProbeRunner().run(
+            provider_id="p", model_id="m", api_protocol="chat",
+            probes={"tool_calling": True},  # type: ignore[dict-item]
+        )
+
+
 @pytest.mark.parametrize("kwargs", [
     {"timeout_seconds": 0},
     {"timeout_seconds": 61},
