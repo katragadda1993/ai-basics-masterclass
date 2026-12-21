@@ -15,7 +15,7 @@ Status meanings: implemented means source exists; tested means tests have actual
 | MCP JSON Schema validation | implemented | Validation before dispatch; schema and argument isolation |
 | MCP read/write grants | experimental | Exact server/tool/risk grants; tools default to write |
 | Durable approvals | experimental | SQLite WAL; identity, argument, catalog-fingerprint binding; expiry and single use |
-| Approval invalidation against live MCP catalog changes | implemented | Regression test drives `CatalogCache.fingerprint()` into secure dispatch and asserts zero invocations after a post-approval tool-definition change; runtime execution pending |
+| Approval invalidation against live MCP catalog changes | implemented | Regression tests cover catalog mutation during async write-intent audit and during approval preparation; both require stale approval rejection and zero transport calls. Runtime execution pending |
 | Credential-free GitHub-shaped MCP fixture | implemented | Local fixture only; not official GitHub integration |
 | Transport-neutral MCP connection contracts | implemented | Structural interfaces for connection, manager and factory |
 | MCP request-scoped SSE progress validation | implemented | Per-request token correlation; durable task/UI progress remains planned |
