@@ -131,3 +131,11 @@ conformance evidence.
 | Runtime validation of normalized tool-call IDs | implemented | associate_tool_results now validates tuple shape, normalized call objects and non-empty string call IDs before set/dict operations. |
 | Runtime validation of tool-result IDs and container | implemented | Malformed, unhashable, empty and non-string result IDs and non-list result containers raise ProviderProtocolError instead of leaking raw TypeError. |
 | Provider identifier regression cases | implemented | Added 13 negative parameter cases covering malformed result IDs, malformed normalized call IDs and invalid result container. Repository test execution remains pending in this connector-only run. |
+
+
+## MCP approval identity regression coverage — 2026-12-21
+
+| Capability | Status | Evidence / limitation |
+|---|---|---|
+| Approval identity binding regression cases | implemented | New `tests/test_mcp_approval_binding_regressions.py` covers operator, server, tool, argument digest and policy-fingerprint mismatches; also single-use, expiry and approver ownership. The policy fingerprint is the existing explicit binding for risk-policy changes. |
+| Approval regression runtime verification | pending | Tests committed, but this connector-only run has no checked-out repository runtime. No pass count is claimed. |
