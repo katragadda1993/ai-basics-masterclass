@@ -146,7 +146,7 @@ async def test_loopback_fetch_enforces_response_size_limit() -> None:
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("timeout", [0, -1, 15.1, float("inf"), float("nan"), True, "2"])
+@pytest.mark.parametrize("timeout", [0, -1, 15.1, 10**10000, float("inf"), float("nan"), True, "2"])
 async def test_loopback_fetch_rejects_unbounded_timeout(timeout) -> None:
     from agent_platform.ollama_capability_probe import fetch_ollama_capability_profile
 
