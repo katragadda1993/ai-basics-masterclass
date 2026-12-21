@@ -55,3 +55,100 @@ def test_malformed_ollama_metadata_fails_closed(response) -> None:
 def test_invalid_model_id_is_rejected() -> None:
     with pytest.raises(ValueError):
         profile_from_ollama_show(model_id=" ", response={})
+
+
+@pytest.mark.asyncio
+async def test_loopback_fetch_posts_exact_model_and_reads_capability_metadata() -> None:
+    import httpx
+
+    from agent_platform.ollama_capability_probe import fetch_ollama_capability_profile
+
+    seen = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen["url"] = str(request.url)
+        seen["body"] = request.read()
+        return httpx.Response(200, json={
+            "capabilities": ["completion", "tools"],
+            "model_info": {"llama.context_length": 65536},
+            "thinking": {"values": ["low", "high"], "default": "low"},
+        })
+
+    profile = await fetch_ollama_capability_profile(
+        model_id="qwen:test",
+        transport=httpx.MockTransport(handler),
+    )
+
+    assert seen["url"] == "http://127.0.0.1:11434/api/show"
+    assert seen["body"] == b'{"model":"qwen:test","verbose":false}'
+    assert profile.features["tool_calling"] is Support.SUPPORTED
+    assert profile.features["reasoning_controls"] is Support.SUPPORTED
+    assert profile.context_limit == 65536
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("base_url", [
+    "https://127.0.0.1:11434",
+    "http://localhost:11434",
+    "http://127.0.0.1:11434/other",
+    "http://user:secret@127.0.0.1:11434",
+    "http://192.0.2.1:11434",
+    "http://127.0.0.1:11434?token=secret",
+    "http://127.0.0.1:11434#fragment",
+])
+async def test_loopback_fetch_rejects_unsafe_endpoints_before_transport(base_url) -> None:
+    import httpx
+
+    from agent_platform.ollama_capability_probe import fetch_ollama_capability_profile
+
+    called = False
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal called
+        called = True
+        return httpx.Response(200, json={})
+
+    with pytest.raises(ValueError):
+        await fetch_ollama_capability_profile(
+            model_id="model", base_url=base_url, transport=httpx.MockTransport(handler)
+        )
+    assert called is False
+
+
+@pytest.mark.asyncio
+async def test_loopback_fetch_rejects_redirects_and_malformed_json() -> None:
+    import httpx
+
+    from agent_platform.ollama_capability_probe import fetch_ollama_capability_profile
+
+    for response in (
+        httpx.Response(302, headers={"Location": "http://127.0.0.1:11434/other"}),
+        httpx.Response(200, content=b"not-json"),
+    ):
+        with pytest.raises(ValueError):
+            await fetch_ollama_capability_profile(
+                model_id="model",
+                transport=httpx.MockTransport(lambda request, r=response: r),
+            )
+
+
+@pytest.mark.asyncio
+async def test_loopback_fetch_enforces_response_size_limit() -> None:
+    import httpx
+
+    from agent_platform.ollama_capability_probe import fetch_ollama_capability_profile
+
+    transport = httpx.MockTransport(
+        lambda request: httpx.Response(200, content=b"x" * (256 * 1024 + 1))
+    )
+    with pytest.raises(ValueError, match="size limit"):
+        await fetch_ollama_capability_profile(model_id="model", transport=transport)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("timeout", [0, -1, 15.1, float("inf"), float("nan"), True, "2"])
+async def test_loopback_fetch_rejects_unbounded_timeout(timeout) -> None:
+    from agent_platform.ollama_capability_probe import fetch_ollama_capability_profile
+
+    with pytest.raises(ValueError):
+        await fetch_ollama_capability_profile(model_id="model", timeout_seconds=timeout)
