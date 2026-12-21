@@ -1,3 +1,17 @@
+## Quality-gate record — 2026-12-21 (Responses stream orphan-delta rejection)
+
+- Re-inspected the latest provider stream assembler, its regression tests, provider documentation and capability matrix. Found that forward comparison checked deltas only while walking completed output items. Extra text or function-argument deltas at indices absent from the completed response were silently ignored.
+- Hardened `assemble_responses_stream()` with reverse validation: every text delta must point to an existing assistant message output item and an existing `output_text` content part; every argument delta must point to an existing function-call output item. Orphaned fragments and fragments attached to the wrong output kind now fail closed.
+- Added four parameterized negative cases: unknown tool output index, unknown text output index, argument delta attached to a message, and text delta attached to a missing content part.
+- Alternatives: trust final-envelope forward comparison only (rejected: orphan deltas escape validation); discard unknown fragments (rejected: hides provider/protocol corruption and complicates trace diagnosis); validate both directions against the completed envelope (selected).
+- Changed paths: `agent-platform/agent_platform/provider_contracts.py`, `agent-platform/tests/test_provider_contracts.py`, `agent-platform/docs/PROVIDER_CONTRACTS.md`, `agent-platform/IMPLEMENTATION-MATRIX.md`, `agent-platform/STATUS.md`.
+- Commits: source `a58a0b0714768f726caafd5517eafbfa2b5772e6`; tests `c3cd2ffeed79f72677d826a0cc5306769772c5d7`; docs/matrix/status updates follow.
+- Verification: GitHub fetch/update/read-back only. No local checkout or Python runtime was available through the connected repository interface; pytest, Ruff, mypy, install, and provider integration tests were not run. No automated pass count is claimed.
+- Benchmark impact: no benchmark executed. The change closes an ignored-fragment protocol gap before tool dispatch; no model accuracy, task-success, token, latency or cost improvement is claimed.
+- Remaining risks: this function consumes already-decoded event objects; SSE byte/time limits, event ordering and transport cancellation remain transport responsibilities. It still needs execution through the local quality gate and integration with a live/mock Responses provider.
+- Next milestone: run the provider-contract tests in a checked-out Python environment, then wire decoded stream events into the agent loop while retaining exact tool-call ID association and the MCP approval gate.
+- No hosted CI added; curriculum and `workflow-platform/` prototype untouched; no production-readiness claim.
+
 ## Quality-gate record — 2026-12-20 (SDK-v1 MCP DNS rebinding fail-closed boundary)
 
 - Re-inspected the current SDK-v1 HTTP adapter, stateless adapter, endpoint tests, protocol compatibility notes and implementation matrix. The SDK-v1 path still accepted ordinary DNS names after checking only an exact hostname allowlist. That does not pin the resolved destination and leaves a DNS-rebinding gap.
