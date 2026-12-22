@@ -145,3 +145,18 @@ def test_approval_store_rejects_non_finite_or_boolean_timestamps(tmp_path):
                 "operator-a", "server-a", "write_tool", {},
                 policy_hash="policy-v1", now=stamp,
             )
+
+
+def test_timestamp_defaults_to_wall_clock_and_accepts_finite_values(tmp_path, monkeypatch):
+    import time
+
+    store = SQLiteApprovalStore(str(tmp_path / "clock.sqlite"), ttl_seconds=60)
+    monkeypatch.setattr(time, "time", lambda: 1234.5)
+    assert store._timestamp(None) == 1234.5
+    assert store._timestamp(10) == 10.0
+    assert store._timestamp(10.25) == 10.25
+    ticket = store.issue(
+        "operator-a", "server-a", "write_tool", {},
+        policy_hash="policy-v1", now=None,
+    )
+    assert store.approve(ticket, "operator-a", now=1235.0)
