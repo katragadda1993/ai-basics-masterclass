@@ -125,3 +125,19 @@ this adapter does not implement Multi Round-Trip Requests, so an
 being mistaken for a completed discovery response. Contract tests cover all
 three negative cases and the valid complete response. See the official
 [Discovery specification](https://modelcontextprotocol.org/specification/2026-07-28/server/discover).
+
+
+## Result envelope enforcement — 2026-12-22
+
+The shared stateless request path now validates `resultType` for every
+successful JSON-RPC result, not only discovery and list methods. A result
+marked `input_required` raises an explicit `NotImplementedError` because
+this adapter does not yet implement Multi Round-Trip Requests. Missing or
+unknown result types fail with `ValueError`. This prevents interim server
+requests from being mistaken for completed tool output and passed into the
+agent as trusted results.
+
+Contract coverage: `tests/test_stateless_result_envelopes.py` exercises
+complete, input-required, missing and unknown result types using HTTPX
+MockTransport. Tests are committed but have not been executed in the remote
+GitHub editing environment.
