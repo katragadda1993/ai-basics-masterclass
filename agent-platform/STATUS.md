@@ -532,3 +532,13 @@
 - Remaining risks: the 256 KiB limit is a store-level cap, not a replacement for JSON Schema validation; authenticated approval HTTP/CSRF wiring, durable audit transactions, production MCP 2026-07-28 transport conformance and end-to-end acceptance tests remain outstanding.
 - Next milestone: implement an authenticated approval inbox API with identity bound to the session, CSRF protection and decision audit events; do not expose ticket argument hashes or raw arguments to the browser or model.
 - No hosted CI added; curriculum and `workflow-platform/` prototype unchanged; product remains not production-ready.
+
+## Session 62 — authenticated approval input bounds
+
+- Hardened `AuthenticatedApprovalStore` canonical argument hashing: object-only JSON, string keys, finite numbers, depth <=64, <=20,000 nodes and <=256 KiB canonical payload.
+- TTL must be a non-boolean integer in [1, 3600]; issue/consume timestamps must be finite numeric values.
+- Added negative regressions for malformed values, key ambiguity, excessive nesting/size, TTL and clock inputs, and no mutation after rejected consume input.
+- Commits: implementation `b8a88f0b27276083f59148f2501e8afeb8549ea1`; tests `40c4aaf2508d085dd25d0829f99831f4e909bfb3`; matrix `40579625d865e3c339e8be5a75e92c40f1d9341d`; session record `62d8c8b6ed34310efad7b97aa9ca44c51e8d4305`.
+- Verification: GitHub writes/read-back only. Runtime pytest, Ruff, mypy, Docker and MCP acceptance tests were not run; no pass count claimed.
+- Next: session-authenticated approval inbox with CSRF-bound approve/reject and durable audit; then run local regression and MCP integration suites.
+- No hosted CI; curriculum and `workflow-platform/` prototype unchanged; not production-ready.
