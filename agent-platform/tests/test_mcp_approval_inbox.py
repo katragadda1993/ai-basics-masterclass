@@ -109,3 +109,38 @@ def test_pending_inbox_query_uses_operator_expiry_index(tmp_path):
         ).fetchall()
     details = " ".join(row["detail"] for row in plan)
     assert "idx_approvals_inbox" in details
+
+
+@pytest.mark.parametrize("arguments", [
+    [],
+    "not-an-object",
+    {1: "integer key"},
+    {"nested": {False: "boolean key"}},
+    {"bad": float("nan")},
+])
+def test_approval_store_rejects_non_json_or_ambiguous_arguments(tmp_path, arguments):
+    store = SQLiteApprovalStore(str(tmp_path / "invalid-args.sqlite"))
+    with pytest.raises(ValueError, match="approval"):
+        store.issue(
+            "operator-a", "server-a", "write_tool", arguments,
+            policy_hash="policy-v1", now=10,
+        )
+
+
+def test_approval_store_rejects_deep_and_oversized_arguments(tmp_path):
+    store = SQLiteApprovalStore(str(tmp_path / "bounded-args.sqlite"))
+    deep = {}
+    cursor = deep
+    for _ in range(66):
+        cursor["nested"] = {}
+        cursor = cursor["nested"]
+    with pytest.raises(ValueError, match="nesting depth"):
+        store.issue(
+            "operator-a", "server-a", "write_tool", deep,
+            policy_hash="policy-v1", now=10,
+        )
+    with pytest.raises(ValueError, match="256 KiB"):
+        store.issue(
+            "operator-a", "server-a", "write_tool", {"payload": "x" * 262_145},
+            policy_hash="policy-v1", now=10,
+        )
