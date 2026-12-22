@@ -337,3 +337,6 @@ The adapter does not transmit prompts or repository data and does not infer stre
 - **Verification limitation:** repository connector writes and read-back succeeded; no local Python runtime was available, so pytest/Ruff/mypy and smoke tests remain pending.
 
 | Session-authenticated approval API | implemented | FastAPI router with injected trusted session identity, session-bound HMAC CSRF, operator-scoped inbox/audit reads, strict decision body and transactional approve/reject. Integration tests authored; runtime execution pending. |
+
+| Revocable browser session store | implemented | Opaque tokens; SHA-256 digest-only SQLite persistence, expiry, explicit revoke and cleanup; tests authored, runtime execution pending |
+| Secure approval session cookie dependency | implemented | Secure/HttpOnly/SameSite=Strict cookie helpers and FastAPI dependency; upstream login must authenticate before token issuance; no login/SSO/MFA UI |
