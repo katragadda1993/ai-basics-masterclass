@@ -517,3 +517,18 @@
 - Current public protocol review: the MCP 2026-07-28 Streamable HTTP revision is stateless, uses per-request POST with JSON or request-scoped SSE, removes the old GET stream/session model, and requires protocol metadata plus Origin validation. OAuth guidance requires resource-bound tokens and secure storage. Official server v2.9.0 (2026-12-18) includes filesystem 2.5.0 and git 2026.12.18 fixes; pinning floors is an operator baseline, not proof of runtime safety. Sources: https://modelcontextprotocol.org/specification/2026-07-28/basic/transports/streamable-http ; https://modelcontextprotocol.org/specification/2026-07-28/basic/authorization/security-considerations ; https://github.com/modelcontextprotocol/servers/releases.
 - Next: deliver a session-authenticated approval inbox adapter with CSRF verification bound to the web session, then execute SQLite and approval lifecycle tests in a real checkout. Do not expose approval actions without identity and CSRF enforcement.
 - No hosted CI; curriculum and `workflow-platform/` prototype unchanged; not production-ready.
+
+
+## Quality-gate record — 2026-12-22 (bounded MCP approval argument hashing)
+
+- Re-inspected the latest approval store and inbox regressions. Found that `SQLiteApprovalStore._hash` relied on type hints rather than enforcing its own input contract. Direct callers could pass non-object values, ambiguous nested mapping keys, deeply nested structures or arbitrarily large JSON arguments, consuming memory/CPU before an approval ticket was created.
+- Added an independent JSON-object boundary: only JSON primitives/lists/string-keyed objects are accepted; nesting is capped at 64, visited nodes at 20,000, and canonical UTF-8 payload size at 256 KiB. Non-finite numbers and serialization failures are rejected as `ValueError`; hashes remain deterministic and SHA-256 based.
+- Added regressions for non-object arguments, integer and Boolean nested keys, NaN, excessive nesting and oversized payloads.
+- Alternatives: trust catalog validation alone (rejected: approval persistence is callable independently); silently coerce Python keys/objects (rejected: creates ambiguous hashes); enforce bounded canonical JSON in the store itself (selected).
+- Changed paths: `agent-platform/agent_platform/mcp/approval_store.py`, `agent-platform/tests/test_mcp_approval_inbox.py`, `agent-platform/IMPLEMENTATION-MATRIX.md`, `agent-platform/STATUS.md`.
+- Source commit: `fbdd08e94e321da1ef13e94f3b7e49c64527ce8c`; regression commit: `7d968a67bc35ea564f9dd34f7fbb0cec7bed018c`.
+- Verification: GitHub source writes succeeded. Read-back verification is being performed in this run. No local Python runtime/checkout is exposed through the connected repository interface, so pytest, Ruff, mypy, smoke and MCP acceptance tests were not run; no pass count is claimed.
+- Benchmark impact: no general coding or Linux kernel benchmark was run; no task-success, token, latency or cost gain is claimed. This reduces denial-of-service and ambiguous-serialization risk at the durable approval boundary.
+- Remaining risks: the 256 KiB limit is a store-level cap, not a replacement for JSON Schema validation; authenticated approval HTTP/CSRF wiring, durable audit transactions, production MCP 2026-07-28 transport conformance and end-to-end acceptance tests remain outstanding.
+- Next milestone: implement an authenticated approval inbox API with identity bound to the session, CSRF protection and decision audit events; do not expose ticket argument hashes or raw arguments to the browser or model.
+- No hosted CI added; curriculum and `workflow-platform/` prototype unchanged; product remains not production-ready.
