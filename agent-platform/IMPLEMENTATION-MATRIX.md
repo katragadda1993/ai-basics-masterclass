@@ -335,3 +335,5 @@ The adapter does not transmit prompts or repository data and does not infer stre
 - **Test added (not executed):** persistence across store restart, operator isolation, decision ordering, pagination, and invalid page parameters.
 - **Not implemented:** authenticated HTTP/session identity, CSRF-protected decision UI, tamper-evident audit chaining, and browser integration.
 - **Verification limitation:** repository connector writes and read-back succeeded; no local Python runtime was available, so pytest/Ruff/mypy and smoke tests remain pending.
+
+| Session-authenticated approval API | implemented | FastAPI router with injected trusted session identity, session-bound HMAC CSRF, operator-scoped inbox/audit reads, strict decision body and transactional approve/reject. Integration tests authored; runtime execution pending. |
