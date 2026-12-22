@@ -756,3 +756,17 @@ Implement provider capability profiles and deterministic mocked probes against t
 - No external MCP server or GitHub repository credentials were invoked by the product. No hosted CI configuration changed.
 
 Design alternatives reviewed: (1) add a second trace model, (2) extend the existing canonical trace schema, or (3) emit free-form JSON logs. Chose (2) to avoid parallel schemas and retain typed validation. A separate execution-safety subcategory is retained for backward compatibility while adding the requested general execution category.
+
+
+## Quality-gate record — 2026-12-23 (runtime trace contract validation)
+
+- Inspected the latest diagnostic trace implementation and existing contract tests on `agent-platform/diagnostic-trace-contract`; created a focused follow-up branch.
+- Runtime issue addressed: Python type annotations using `Literal` do not enforce allowed status/failure-category values at runtime. External/provider adapter callers could construct traces with unknown categories or malformed runtime types.
+- Change: enforce the status and failure-category allowlists at construction; validate UUID inputs, string labels, non-negative integer durations/token counts (excluding booleans), and boolean cache flags.
+- Regression coverage added for unknown statuses/categories and malformed field types.
+- Commits: `d144c44274753addbdac8265cbd9c34b7c9ca796` (implementation), `91146cf5905898c1750f3dd4c7fae5f8a06aa12a` (tests).
+- Runtime pytest, Ruff, mypy, dependency/security scan and application smoke test: not run; GitHub connector access only.
+- Benchmark impact: not measured. This hardens trace data integrity; it does not demonstrate coding-task success or token savings.
+- Remaining risk: trace schema validation is not yet connected to all provider/MCP execution paths. This change also does not prove end-to-end secret redaction.
+- No external MCP server or GitHub credential was configured or used. No hosted CI was added.
+- Alternatives: trust static typing (rejected: runtime adapters can construct invalid values); normalize unknown values to generic labels (rejected: hides instrumentation defects); reject invalid values at the dataclass boundary (selected: fail closed and preserve taxonomy integrity).
