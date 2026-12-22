@@ -42,6 +42,35 @@ class SQLiteApprovalStore:
             raise ValueError("now must be a finite timestamp")
         return float(stamp)
 
+    def list_pending(self, operator_id: str, *, now: float | None = None) -> list[dict[str, Any]]:
+        """Return unexpired approval requests for one authenticated operator.
+
+        Deliberately excludes argument payloads and their hashes. The ticket ID
+        is returned only to the authenticated operator so the UI can approve
+        or reject the exact request; it must never be sent to a model.
+        """
+        if not isinstance(operator_id, str) or not operator_id.strip():
+            raise ValueError("operator_id must be a non-empty string")
+        stamp = self._timestamp(now)
+        with self._connect() as db:
+            rows = db.execute(
+                "SELECT id, operator_id, server_id, tool_name, expires, state "
+                "FROM approvals WHERE operator_id=? AND state='pending' AND expires>? "
+                "ORDER BY expires ASC, id ASC",
+                (operator_id, stamp),
+            ).fetchall()
+        return [
+            {
+                "ticket": row["id"],
+                "operator_id": row["operator_id"],
+                "server_id": row["server_id"],
+                "tool_name": row["tool_name"],
+                "expires": float(row["expires"]),
+                "state": row["state"],
+            }
+            for row in rows
+        ]
+
     def _connect(self) -> sqlite3.Connection:
         db = sqlite3.connect(self.path, timeout=10, isolation_level=None)
         db.row_factory = sqlite3.Row
