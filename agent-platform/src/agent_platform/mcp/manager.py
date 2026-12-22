@@ -206,7 +206,24 @@ class MCPManager:
             key = name.casefold()
             if key in self._connections:
                 existing = self._status.get(key)
+                # A connected transport is not sufficient evidence that the
+                # operator still wants this server enabled with this identity.
+                # Re-read registry and secret references before reporting success.
+                current_entry = next(
+                    (item for item in self.registry.list()
+                     if item.name.casefold() == key), None
+                )
                 if existing is not None and existing.state == "connected":
+                    if current_entry is None or not current_entry.enabled:
+                        raise PermissionError(
+                            "MCP server is disabled or removed; stop/reconcile the connection"
+                        )
+                    if self._config_fingerprints.get(key) != self._config_fingerprint(
+                        current_entry
+                    ):
+                        raise PermissionError(
+                            "MCP server configuration changed; stop/reconcile the connection"
+                        )
                     return existing
                 # A failed refresh can leave a transport owned but unhealthy.
                 # Reconcile must be able to recover it: close the old session
