@@ -22,7 +22,7 @@ def test_pending_inbox_is_operator_scoped_and_excludes_expired_or_decided(tmp_pa
     assert store.reject(expired, "operator-a", now=11)
     store.issue(
         "operator-a", "server-a", "expired_record", {},
-        policy_hash="policy-v1", now=100,
+        policy_hash="policy-v1", now=10,
     )
 
     inbox = store.list_pending("operator-a", now=120)
