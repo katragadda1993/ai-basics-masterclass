@@ -99,3 +99,51 @@ def test_concurrent_consumers_cannot_both_use_one_ticket(tmp_path):
     with ThreadPoolExecutor(max_workers=2) as pool:
         results = list(pool.map(lambda _: attempt(), range(2)))
     assert sorted(results) == [False, True]
+
+
+@pytest.mark.parametrize("ttl", [True, False, 1.5, "300", 0, -1, 3601])
+def test_ttl_requires_bounded_integer(tmp_path, ttl):
+    store = AuthenticatedApprovalStore(tmp_path / "strict-ttl.sqlite")
+    with pytest.raises(ValueError, match="ttl_seconds"):
+        issue(store, ttl_seconds=ttl)
+
+
+@pytest.mark.parametrize("now", [True, "100", float("nan"), float("inf"), float("-inf")])
+def test_issue_rejects_invalid_clock(tmp_path, now):
+    store = AuthenticatedApprovalStore(tmp_path / "strict-clock.sqlite")
+    with pytest.raises(ValueError, match="finite timestamp"):
+        issue(store, now=now)
+
+
+@pytest.mark.parametrize("arguments", [
+    [], "not-an-object", {1: "integer key"}, {"nested": {False: "boolean key"}},
+    {"bad": float("nan")}, {"bad": float("inf")},
+])
+def test_issue_rejects_non_json_or_ambiguous_arguments(tmp_path, arguments):
+    store = AuthenticatedApprovalStore(tmp_path / "strict-json.sqlite")
+    with pytest.raises(ValueError, match="approval"):
+        issue(store, arguments=arguments)
+
+
+def test_issue_rejects_deep_and_oversized_arguments(tmp_path):
+    store = AuthenticatedApprovalStore(tmp_path / "bounded.sqlite")
+    deep = {}
+    cursor = deep
+    for _ in range(66):
+        cursor["nested"] = {}
+        cursor = cursor["nested"]
+    with pytest.raises(ValueError, match="nesting depth"):
+        issue(store, arguments=deep)
+    with pytest.raises(ValueError, match="256 KiB"):
+        issue(store, arguments={"payload": "x" * 262_145})
+
+
+def test_consume_rejects_invalid_clock_and_arguments_without_consuming_ticket(tmp_path):
+    store = AuthenticatedApprovalStore(tmp_path / "consume-boundary.sqlite")
+    ticket = issue(store)
+    with pytest.raises(ValueError, match="finite timestamp"):
+        consume(store, ticket, now=float("nan"))
+    with pytest.raises(ValueError, match="JSON object"):
+        consume(store, ticket, arguments=[])
+    # Invalid attempts must not mutate the durable ticket.
+    consume(store, ticket)
