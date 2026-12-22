@@ -742,3 +742,32 @@ async def test_reconcile_restarts_transport_after_catalog_refresh_failure(manage
     assert original.closed
     assert manager._connections["local"] is not original
     await manager.close()
+
+
+@pytest.mark.asyncio
+async def test_repeated_start_rejects_server_disabled_after_connection(manager):
+    await manager.start("local")
+    entry = manager.registry.list()[0]
+    manager.registry.upsert(entry.model_copy(update={"enabled": False}))
+
+    with pytest.raises(PermissionError, match="disabled or removed"):
+        await manager.start("local")
+
+    # Fail closed without silently dropping ownership of the live transport.
+    assert len(manager._connections) == 1
+    assert manager.status()[0].state == "connected"
+    await manager.stop("local")
+    assert manager.status()[0].state == "stopped"
+
+
+@pytest.mark.asyncio
+async def test_repeated_start_rejects_changed_secret_identity(manager, monkeypatch):
+    await manager.start("local")
+    monkeypatch.setenv("TEST_MCP_TOKEN", "rotated-secret")
+
+    with pytest.raises(PermissionError, match="configuration changed"):
+        await manager.start("local")
+
+    assert len(manager._connections) == 1
+    assert "rotated-secret" not in repr(manager.status())
+    await manager.stop("local")
