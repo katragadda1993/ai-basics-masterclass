@@ -6,6 +6,7 @@ CSRF token exposed by the approval API.
 """
 from __future__ import annotations
 
+import secrets
 from typing import Callable
 
 from fastapi import APIRouter, Depends
@@ -95,11 +96,21 @@ def create_approval_inbox_router(
     def approval_inbox(
         _session: ApprovalSession = Depends(session_dependency),
     ) -> HTMLResponse:
+        nonce = secrets.token_urlsafe(24)
+        html = _INBOX_HTML.replace("__CSP_NONCE__", nonce)
         return HTMLResponse(
-            _INBOX_HTML,
-            headers={"Cache-Control": "no-store", "Content-Security-Policy":
-                     "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; "
-                     "connect-src 'self'; base-uri 'none'; frame-ancestors 'none'"},
+            html,
+            headers={
+                "Cache-Control": "no-store",
+                "Content-Security-Policy": (
+                    "default-src 'none'; "
+                    f"script-src 'nonce-{nonce}'; "
+                    "style-src 'unsafe-inline'; "
+                    "connect-src 'self'; base-uri 'none'; frame-ancestors 'none'"
+                ),
+                "X-Content-Type-Options": "nosniff",
+                "Referrer-Policy": "no-referrer",
+            },
         )
 
     return router
