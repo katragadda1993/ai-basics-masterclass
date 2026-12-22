@@ -326,3 +326,12 @@ The adapter does not transmit prompts or repository data and does not infer stre
 | TTL and clock validation | implemented | TTL must be an integer (bool rejected) in [1, 3600]; injected timestamps must be finite numeric values. |
 | Authenticated approval boundary regressions | authored; runtime pending | Covers malformed values, ambiguous keys, depth/size limits, TTL and clock edge cases, and non-mutating rejected consume attempts. |
 | Authenticated HTTP inbox and CSRF decisions | planned | Durable ticket store still has no authenticated web endpoint or session-bound decision UI. |
+
+
+## Session 63 — approval decision audit
+
+- **Implemented (runtime verification pending):** SQLite approval/rejection decisions append operator-scoped audit events in the same transaction as the state change.
+- **Implemented (runtime verification pending):** bounded audit history queries support descending keyset pagination and exclude tool arguments and argument hashes.
+- **Test added (not executed):** persistence across store restart, operator isolation, decision ordering, pagination, and invalid page parameters.
+- **Not implemented:** authenticated HTTP/session identity, CSRF-protected decision UI, tamper-evident audit chaining, and browser integration.
+- **Verification limitation:** repository connector writes and read-back succeeded; no local Python runtime was available, so pytest/Ruff/mypy and smoke tests remain pending.
