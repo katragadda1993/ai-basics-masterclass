@@ -499,3 +499,5 @@
 - Verification: GitHub API writes succeeded; runtime pytest, Ruff, mypy, Docker and MCP integration checks were not available and are not claimed. No pass count.
 - Next: authenticated approval inbox API with session-derived operator identity, CSRF-protected decisions, audit trail and stale-policy invalidation.
 - No hosted CI; curriculum and workflow-platform prototype unchanged; not production-ready.
+
+- Follow-up regression review corrected the expired-record fixture: creation timestamp 10 (expires 70) is now queried at 120. Commit f2355a613f6174ca03a77fcb3e2aa17ee301697f; recorded in SESSION-61.md. Runtime execution still pending.
