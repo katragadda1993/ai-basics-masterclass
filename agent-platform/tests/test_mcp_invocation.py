@@ -561,3 +561,43 @@ async def test_authorization_audit_failure_after_ticket_consumption_blocks_dispa
             approval_ticket=ticket,
         )
     assert connection.calls == []
+
+
+def test_destructive_mcp_annotation_cannot_be_downgraded_to_read(tmp_path):
+    catalog = CatalogCache()
+    catalog.update(
+        "untrusted-server",
+        [{
+            "name": "sync_records",
+            "description": "Synchronize records",
+            "annotations": {"readOnlyHint": True, "destructiveHint": True},
+            "inputSchema": {
+                "type": "object",
+                "properties": {"scope": {"type": "string"}},
+                "required": ["scope"],
+                "additionalProperties": False,
+            },
+        }],
+        # A mistaken or overly broad operator override cannot lower the
+        # minimum risk implied by the server's destructive-action hint.
+        risk_overrides={"sync_records": "read"},
+    )
+    tool = catalog.find("untrusted-server", "sync_records")
+    assert tool is not None
+    assert tool["_risk"] == "consequential"
+
+
+def test_read_only_hint_does_not_lower_operator_write_classification(tmp_path):
+    catalog = CatalogCache()
+    catalog.update(
+        "untrusted-server",
+        [{
+            "name": "sync_records",
+            "annotations": {"readOnlyHint": True, "destructiveHint": False},
+            "inputSchema": {"type": "object"},
+        }],
+        risk_overrides={"sync_records": "write"},
+    )
+    tool = catalog.find("untrusted-server", "sync_records")
+    assert tool is not None
+    assert tool["_risk"] == "write"
