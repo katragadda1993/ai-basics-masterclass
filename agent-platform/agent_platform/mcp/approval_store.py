@@ -5,6 +5,7 @@ import json
 import secrets
 import sqlite3
 import time
+import math
 from pathlib import Path
 from typing import Any
 
@@ -13,8 +14,9 @@ class SQLiteApprovalStore:
     """Durable, argument-bound, policy-bound, expiring single-use tickets."""
 
     def __init__(self, path: str, *, ttl_seconds: int = 900) -> None:
-        if ttl_seconds <= 0:
-            raise ValueError("ttl_seconds must be positive")
+        # Bound approval lifetime and reject bool/fractional values.
+        if isinstance(ttl_seconds, bool) or not isinstance(ttl_seconds, int) or not 1 <= ttl_seconds <= 86_400:
+            raise ValueError("ttl_seconds must be an integer in [1, 86400]")
         self.path = str(path)
         self.ttl_seconds = ttl_seconds
         Path(self.path).parent.mkdir(parents=True, exist_ok=True)
@@ -32,6 +34,13 @@ class SQLiteApprovalStore:
                 db.execute("ALTER TABLE approvals ADD COLUMN operator_id TEXT")
             if "policy_hash" not in columns:
                 db.execute("ALTER TABLE approvals ADD COLUMN policy_hash TEXT")
+
+    @staticmethod
+    def _timestamp(now: float | None) -> float:
+        stamp = self._timestamp(now)
+        if isinstance(stamp, bool) or not isinstance(stamp, (int, float)) or not math.isfinite(stamp):
+            raise ValueError("now must be a finite timestamp")
+        return float(stamp)
 
     def _connect(self) -> sqlite3.Connection:
         db = sqlite3.connect(self.path, timeout=10, isolation_level=None)
@@ -58,7 +67,7 @@ class SQLiteApprovalStore:
             raise ValueError("tool_name must be a non-empty string")
         if not isinstance(policy_hash, str) or not policy_hash.strip():
             raise ValueError("policy_hash is required for approval-bound execution")
-        stamp = time.time() if now is None else now
+        stamp = self._timestamp(now)
         ticket = secrets.token_urlsafe(24)
         with self._connect() as db:
             db.execute(
@@ -71,7 +80,7 @@ class SQLiteApprovalStore:
         return ticket
 
     def approve(self, ticket: str, operator_id: str, *, now: float | None = None) -> bool:
-        stamp = time.time() if now is None else now
+        stamp = self._timestamp(now)
         with self._connect() as db:
             db.execute("BEGIN IMMEDIATE")
             row = db.execute(
@@ -90,7 +99,7 @@ class SQLiteApprovalStore:
         return ok
 
     def reject(self, ticket: str, operator_id: str, *, now: float | None = None) -> bool:
-        stamp = time.time() if now is None else now
+        stamp = self._timestamp(now)
         with self._connect() as db:
             db.execute("BEGIN IMMEDIATE")
             row = db.execute(
@@ -117,7 +126,7 @@ class SQLiteApprovalStore:
         if not all(isinstance(value, str) and value.strip() for value in
                    (operator_id, server_id, tool_name)):
             return False
-        stamp = time.time() if now is None else now
+        stamp = self._timestamp(now)
         digest = self._hash(arguments)
         with self._connect() as db:
             db.execute("BEGIN IMMEDIATE")
