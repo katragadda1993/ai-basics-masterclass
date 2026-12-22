@@ -740,3 +740,19 @@ Wire normalized parsing into a provider adapter and add mocked streaming/finish-
 ### Next milestone
 
 Implement provider capability profiles and deterministic mocked probes against the normalized adapter contract; wire the trace schema into the provider and MCP invocation paths; then fill the immutable Linux source pin and run the first baseline. Continue the MCP approval/grant-boundary remediation before exposing general tool invocation over HTTP.
+
+
+## Quality-gate record — 2026-12-23 (diagnostic trace taxonomy)
+
+- Inspected the existing canonical `models.traces.DiagnosticTrace` and existing regression tests before changing the contract; avoided introducing a duplicate trace implementation.
+- Added the `execution` failure category while retaining `execution_safety` as a legacy-compatible subcategory.
+- Added taxonomy/serialization/invalid-label tests and a trace privacy/integration guide.
+- New paths: `tests/test_diagnostic_trace_contract.py`, `docs/DIAGNOSTIC_TRACES.md`.
+- Updated: `src/agent_platform/models/traces.py`.
+- Verification: repository contents fetched after each commit; Python test execution, Ruff, mypy, dependency audit and app smoke test were not available in this connector-only run.
+- Test count added: 11 parameterized/assertion cases (not executed; no pass count claimed).
+- Benchmark impact: not measured. The shared category vocabulary makes later failure attribution comparable across providers; no model-quality or token-efficiency gain is claimed.
+- Residual risk: this contract is not yet wired to every provider, MCP transport, task transition or validator. Metadata remains intentionally allowlisted; do not pass raw exception strings or arbitrary tool output.
+- No external MCP server or GitHub repository credentials were invoked by the product. No hosted CI configuration changed.
+
+Design alternatives reviewed: (1) add a second trace model, (2) extend the existing canonical trace schema, or (3) emit free-form JSON logs. Chose (2) to avoid parallel schemas and retain typed validation. A separate execution-safety subcategory is retained for backward compatibility while adding the requested general execution category.
