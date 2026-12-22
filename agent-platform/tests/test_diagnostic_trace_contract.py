@@ -65,7 +65,7 @@ def test_trace_rejects_unbounded_or_control_character_labels(label: str) -> None
         )
 
 
-@pytest.mark.parametrize("status", ["pending", "success", "ERROR", "", None])
+@pytest.mark.parametrize("status", ["pending", "success", "ERROR", "", None, [], {}])
 def test_trace_rejects_unknown_runtime_status(status: object) -> None:
     with pytest.raises(ValueError):
         DiagnosticTrace(
@@ -77,7 +77,7 @@ def test_trace_rejects_unknown_runtime_status(status: object) -> None:
         )
 
 
-@pytest.mark.parametrize("category", ["unknown", "prompt_injection", "", None])
+@pytest.mark.parametrize("category", ["unknown", "prompt_injection", "", None, [], {}])
 def test_trace_rejects_unknown_runtime_failure_category(category: object) -> None:
     if category is None:
         return
