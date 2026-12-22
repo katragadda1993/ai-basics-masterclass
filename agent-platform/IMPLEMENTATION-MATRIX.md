@@ -317,3 +317,12 @@ The adapter does not transmit prompts or repository data and does not infer stre
 | Cursor input validation | implemented | Both fields required together; timestamp finite; ticket non-empty; page size remains bounded to 1–500. |
 | Concurrent insertion stability | authored; runtime pending | Regression inserts an earlier approval between page requests and verifies no shift/duplicate. |
 | Authenticated approval API | planned | Store pagination does not itself provide HTTP authentication, CSRF protection or approve/reject endpoint. |
+
+## Session 62 — Authenticated approval input bounds
+
+| Capability | Status | Evidence / limitation |
+|---|---|---|
+| Bounded canonical JSON for authenticated tickets | implemented | Object-only, string keys, finite JSON numbers, depth <=64, <=20,000 visited nodes, <=256 KiB canonical UTF-8. |
+| TTL and clock validation | implemented | TTL must be an integer (bool rejected) in [1, 3600]; injected timestamps must be finite numeric values. |
+| Authenticated approval boundary regressions | authored; runtime pending | Covers malformed values, ambiguous keys, depth/size limits, TTL and clock edge cases, and non-mutating rejected consume attempts. |
+| Authenticated HTTP inbox and CSRF decisions | planned | Durable ticket store still has no authenticated web endpoint or session-bound decision UI. |
