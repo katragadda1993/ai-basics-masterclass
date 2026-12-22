@@ -406,7 +406,9 @@ async def test_catalog_change_during_async_audit_cannot_reuse_approval(tmp_path)
         )
 
     assert connection.calls == []
-    assert [event["outcome"] for event in events] == ["write_authorized", "approval_denied"]
+    assert [event["outcome"] for event in events] == [
+        "write_intent", "write_authorized", "approval_denied"
+    ]
 
 @pytest.mark.asyncio
 async def test_catalog_snapshot_pairs_schema_and_fingerprint_atomically(tmp_path):
@@ -494,7 +496,7 @@ async def test_connection_lookup_failure_is_audited_as_unknown_write(tmp_path):
         )
 
     assert [event["outcome"] for event in events] == [
-        "write_authorized", "failed"
+        "write_intent", "write_authorized", "failed"
     ]
     assert events[-1]["side_effect_status"] == "unknown"
     # The consumed approval is not replayable after an ambiguous dispatch failure.
@@ -507,3 +509,25 @@ async def test_connection_lookup_failure_is_audited_as_unknown_write(tmp_path):
             approval_ticket=ticket,
         )
 
+
+
+@pytest.mark.asyncio
+async def test_invalid_approval_is_never_audited_as_authorized(tmp_path):
+    events = []
+    gate, connection, _ = setup(
+        tmp_path, audit=lambda event: _append_event(events, event)
+    )
+    # A ticket for a different argument set cannot authorize this invocation.
+    ticket = gate.prepare(
+        "alice-session", "local", "write_item", {"value": "approved"}
+    )
+    assert ticket and gate.approvals.approve(ticket, "alice")
+    with pytest.raises(PermissionError, match="valid, unexpired approval"):
+        await gate.invoke(
+            "alice-session", "local", "write_item", {"value": "tampered"},
+            approval_ticket=ticket,
+        )
+    assert [event["outcome"] for event in events] == [
+        "write_intent", "approval_denied"
+    ]
+    assert connection.calls == []
