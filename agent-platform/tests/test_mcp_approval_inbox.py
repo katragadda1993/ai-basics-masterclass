@@ -144,3 +144,55 @@ def test_approval_store_rejects_deep_and_oversized_arguments(tmp_path):
             "operator-a", "server-a", "write_tool", {"payload": "x" * 262_145},
             policy_hash="policy-v1", now=10,
         )
+
+def test_approval_decisions_are_durably_audited_and_operator_scoped(tmp_path):
+    path = tmp_path / "audit.sqlite"
+    store = SQLiteApprovalStore(str(path), ttl_seconds=60)
+    approved = store.issue(
+        "operator-a", "github", "create_pull_request",
+        {"repo": "org/project", "title": "proposal"},
+        policy_hash="policy-v1", now=100,
+    )
+    rejected = store.issue(
+        "operator-a", "messaging", "send_message",
+        {"recipient": "team", "body": "hello"},
+        policy_hash="policy-v1", now=100,
+    )
+    other = store.issue(
+        "operator-b", "github", "merge_pull_request", {"number": 7},
+        policy_hash="policy-v1", now=100,
+    )
+
+    assert store.approve(approved, "operator-a", now=101)
+    assert not store.approve(approved, "operator-a", now=102)
+    assert store.reject(rejected, "operator-a", now=103)
+    assert store.approve(other, "operator-b", now=104)
+
+    restarted = SQLiteApprovalStore(str(path))
+    events = restarted.list_events("operator-a", limit=10)
+    assert [event["decision"] for event in events] == ["rejected", "approved"]
+    assert {event["operator_id"] for event in events} == {"operator-a"}
+    assert {event["ticket"] for event in events} == {approved, rejected}
+    assert all("arguments" not in event and "args_hash" not in event for event in events)
+    assert restarted.list_events("operator-b")[0]["ticket"] == other
+
+
+def test_approval_audit_pagination_and_bounds(tmp_path):
+    store = SQLiteApprovalStore(str(tmp_path / "audit-pages.sqlite"), ttl_seconds=60)
+    tickets = [
+        store.issue("operator-a", "server", f"tool_{i}", {},
+                    policy_hash="policy-v1", now=100)
+        for i in range(3)
+    ]
+    for index, ticket in enumerate(tickets):
+        assert store.approve(ticket, "operator-a", now=101 + index)
+
+    first = store.list_events("operator-a", limit=2)
+    assert len(first) == 2
+    older = store.list_events("operator-a", limit=2, before_event_id=first[-1]["event_id"])
+    assert len(older) == 1
+    assert older[0]["event_id"] < first[-1]["event_id"]
+    with pytest.raises(ValueError, match="limit"):
+        store.list_events("operator-a", limit=True)
+    with pytest.raises(ValueError, match="before_event_id"):
+        store.list_events("operator-a", before_event_id=True)
