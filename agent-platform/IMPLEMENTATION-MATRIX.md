@@ -287,3 +287,11 @@ The adapter does not transmit prompts or repository data and does not infer stre
 | Native `/api/show` loopback fetch | implemented | Literal IPv4/IPv6 loopback only; proxy inheritance and redirects disabled; 15-second timeout cap; 256 KiB decoded response cap. |
 | HTTP metadata contract tests | authored; runtime pending | Tests cover exact POST body, IPv4/IPv6 loopback, unsafe URL rejection, redirects, malformed JSON, response-size bound and timeout validation. |
 | Live model/tool-loop verification | planned | Metadata claims are not end-to-end provider compatibility evidence. |
+
+## Session 59 — MCP approval expiry validation
+
+| Capability | Status | Evidence / limitation |
+|---|---|---|
+| Bounded approval ticket TTL | implemented | Integer seconds only, bounded to 1–86,400; rejects bool, fractional, string and out-of-range values. |
+| Finite injected clock validation | implemented | Issue/approve/reject/consume use shared finite timestamp validation; booleans, strings and non-finite floats rejected. |
+| Expiry-boundary regression tests | authored; runtime pending | Added to tests/test_mcp_approval_binding_regressions.py; not executed in connector environment. |
