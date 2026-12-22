@@ -195,3 +195,8 @@ See [approval API integration and security contract](docs/APPROVAL_WEB_API.md).
 Focused tests: `pytest -q tests/test_approval_web_api.py`. They are authored
 but have not been run in this GitHub-only environment. The router is an API
 slice, not a complete web UI or production deployment.
+
+
+## Revocable browser sessions
+
+`agent_platform.web.sessions.SQLiteSessionStore` issues opaque session tokens after an upstream login has authenticated an operator, persists only SHA-256 token digests, enforces expiry, and supports explicit revocation. `approval_session_dependency()` validates the HttpOnly browser cookie and projects trusted identity into the approval API. `set_session_cookie()` defaults to Secure, HttpOnly, SameSite=Strict. No login/SSO/MFA endpoint is included; never expose session creation to unauthenticated callers. See [session integration guide](docs/WEB_SESSIONS.md). Tests are authored but runtime verification is pending.
