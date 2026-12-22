@@ -43,25 +43,37 @@ class SQLiteApprovalStore:
         return float(stamp)
 
     def list_pending(
-        self, operator_id: str, *, now: float | None = None, limit: int = 100
+        self, operator_id: str, *, now: float | None = None, limit: int = 100,
+        after_expires: float | None = None, after_ticket: str | None = None,
     ) -> list[dict[str, Any]]:
-        """Return unexpired approval requests for one authenticated operator.
+        """Return a bounded keyset page; use the final row as the next cursor.
 
-        Deliberately excludes argument payloads and their hashes. The ticket ID
-        is returned only to the authenticated operator so the UI can approve
-        or reject the exact request; it must never be sent to a model.
+        The expiry/ticket pair is a stable unique ordering. It avoids offset
+        shifts when new approvals arrive before the current page. Arguments
+        and argument hashes are never projected into the inbox.
         """
         if not isinstance(operator_id, str) or not operator_id.strip():
             raise ValueError("operator_id must be a non-empty string")
         if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 500:
             raise ValueError("limit must be an integer in [1, 500]")
+        if (after_expires is None) != (after_ticket is None):
+            raise ValueError("after_expires and after_ticket must be provided together")
         stamp = self._timestamp(now)
+        params: list[Any] = [operator_id, stamp]
+        cursor_sql = ""
+        if after_expires is not None:
+            cursor_time = self._timestamp(after_expires)
+            if not isinstance(after_ticket, str) or not after_ticket:
+                raise ValueError("after_ticket must be a non-empty string")
+            cursor_sql = " AND (expires > ? OR (expires = ? AND id > ?))"
+            params.extend([cursor_time, cursor_time, after_ticket])
+        params.append(limit)
         with self._connect() as db:
             rows = db.execute(
                 "SELECT id, operator_id, server_id, tool_name, expires, state "
-                "FROM approvals WHERE operator_id=? AND state='pending' AND expires>? "
-                "ORDER BY expires ASC, id ASC LIMIT ?",
-                (operator_id, stamp, limit),
+                "FROM approvals WHERE operator_id=? AND state='pending' AND expires>?"
+                + cursor_sql + " ORDER BY expires ASC, id ASC LIMIT ?",
+                params,
             ).fetchall()
         return [
             {
