@@ -7,7 +7,7 @@ from uuid import UUID
 
 FailureCategory = Literal[
     "model_reasoning", "provider_protocol", "context_truncation", "retrieval",
-    "tool_schema", "orchestration_state", "execution_safety", "validation",
+    "tool_schema", "orchestration_state", "execution", "execution_safety", "validation",
 ]
 TraceStatus = Literal["ok", "error", "cancelled", "timeout"]
 
