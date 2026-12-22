@@ -351,3 +351,12 @@ The adapter does not transmit prompts or repository data and does not infer stre
 | Dynamic content safety | implemented | DOM `textContent` only; no untrusted HTML interpolation. |
 | Inbox tests | pending | `tests/test_approval_inbox.py` authored; pytest not run in GitHub connector environment. |
 | Full browser E2E / login / SSO / MFA | planned | No browser automation or identity provider integration yet. |
+
+
+## Approval inbox CSP security correction — 2026-12-22
+
+| Capability | Status | Evidence / limitation |
+|---|---|---|
+| Per-response CSP script nonce | implemented | Approval inbox generates a cryptographically random nonce per response, applies the same nonce to the sole inline script and the CSP script-src directive, and removes unsafe-inline from script policy. Adds nosniff, no-referrer and no-store headers. Regression tests assert nonce binding, nonce freshness, and authentication failure. Runtime execution remains pending. |
+
+The earlier inbox implementation used script-src unsafe-inline despite a nonce placeholder in the HTML. This was corrected in commit a162c151d5b195e732dd881a0b6c8bf34d25d5d2; tests were updated in a0268c68946505b34a268e258fee025f52985872. No test pass is claimed because this run has repository API access but no checkout/runtime.
