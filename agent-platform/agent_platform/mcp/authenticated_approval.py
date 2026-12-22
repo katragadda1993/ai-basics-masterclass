@@ -4,6 +4,7 @@ from __future__ import annotations
 import hashlib
 import hmac
 import json
+import math
 import secrets
 import sqlite3
 import time
@@ -17,9 +18,44 @@ class ApprovalDenied(PermissionError):
 
 
 def _canonical_digest(value: Any) -> str:
-    raw = json.dumps(value, sort_keys=True, separators=(",", ":"),
-                     ensure_ascii=False, allow_nan=False)
-    return hashlib.sha256(raw.encode("utf-8")).hexdigest()
+    """Hash a bounded JSON object; never serialize arbitrary Python objects."""
+    if not isinstance(value, dict):
+        raise ValueError("approval arguments must be a JSON object")
+    pending: list[tuple[Any, int]] = [(value, 0)]
+    visited = 0
+    while pending:
+        current, depth = pending.pop()
+        visited += 1
+        if depth > 64:
+            raise ValueError("approval arguments exceeded maximum nesting depth")
+        if visited > 20_000:
+            raise ValueError("approval arguments exceeded maximum node count")
+        if isinstance(current, dict):
+            if any(not isinstance(key, str) for key in current):
+                raise ValueError("approval argument object keys must be strings")
+            pending.extend((child, depth + 1) for child in current.values())
+        elif isinstance(current, list):
+            pending.extend((child, depth + 1) for child in current)
+        elif current is None or isinstance(current, (str, bool, int, float)):
+            continue
+        else:
+            raise ValueError("approval arguments must contain only JSON values")
+    try:
+        raw = json.dumps(value, sort_keys=True, separators=(",", ":"),
+                         ensure_ascii=False, allow_nan=False)
+        encoded = raw.encode("utf-8")
+    except (TypeError, ValueError, RecursionError) as exc:
+        raise ValueError("approval arguments are not valid finite JSON") from exc
+    if len(encoded) > 262_144:
+        raise ValueError("approval arguments exceeded the 256 KiB limit")
+    return hashlib.sha256(encoded).hexdigest()
+
+
+def _timestamp(now: float | None) -> float:
+    stamp = time.time() if now is None else now
+    if isinstance(stamp, bool) or not isinstance(stamp, (int, float)) or not math.isfinite(stamp):
+        raise ValueError("now must be a finite timestamp")
+    return float(stamp)
 
 
 class AuthenticatedApprovalStore:
@@ -63,9 +99,11 @@ class AuthenticatedApprovalStore:
         if not all(isinstance(x, str) and x.strip()
                    for x in (operator_id, server_id, tool_name, policy_hash)):
             raise ValueError("operator_id, server_id, tool_name and policy_hash are required")
-        if not 1 <= ttl_seconds <= 3600:
-            raise ValueError("ttl_seconds must be between 1 and 3600")
-        stamp = time.time() if now is None else now
+        if (isinstance(ttl_seconds, bool) or not isinstance(ttl_seconds, int)
+                or not 1 <= ttl_seconds <= 3600):
+            raise ValueError("ttl_seconds must be an integer between 1 and 3600")
+        stamp = _timestamp(now)
+        args_hash = _canonical_digest(arguments)
         token = secrets.token_urlsafe(32)
         token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
         with self._connect() as db:
@@ -75,7 +113,7 @@ class AuthenticatedApprovalStore:
                     expires_at,consumed_at,policy_hash)
                    VALUES(?,?,?,?,?,?,NULL,?)""",
                 (token_hash, operator_id, server_id, tool_name,
-                 _canonical_digest(arguments), stamp + ttl_seconds, policy_hash),
+                 args_hash, stamp + ttl_seconds, policy_hash),
             )
         return token
 
@@ -86,7 +124,7 @@ class AuthenticatedApprovalStore:
                 or not all(isinstance(x, str) and x.strip()
                            for x in (operator_id, server_id, tool_name, policy_hash))):
             raise ApprovalDenied("approval denied")
-        stamp = time.time() if now is None else now
+        stamp = _timestamp(now)
         token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
         args_hash = _canonical_digest(arguments)
         with self._connect() as db:
