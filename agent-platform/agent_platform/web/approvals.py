@@ -58,8 +58,8 @@ def create_approval_router(
     ) -> ApprovalSession:
         if (
             not isinstance(session, ApprovalSession)
-            or not session.session_id.strip()
-            or not session.operator_id.strip()
+            or not isinstance(session.session_id, str) or not session.session_id.strip()
+            or not isinstance(session.operator_id, str) or not session.operator_id.strip()
         ):
             raise HTTPException(status_code=401, detail="authentication required")
         return session
