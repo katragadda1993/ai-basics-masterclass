@@ -122,3 +122,26 @@ def test_empty_identity_fields_cannot_mint_approval(tmp_path):
         store.issue("operator-a", " ", "publish", {}, policy_hash="policy-v1")
     with pytest.raises(ValueError, match="tool_name"):
         store.issue("operator-a", "server-a", "", {}, policy_hash="policy-v1")
+
+
+
+def test_approval_store_rejects_unbounded_or_ambiguous_ttl(tmp_path):
+    import pytest
+
+    db = str(tmp_path / "ttl.sqlite")
+    for ttl in (True, False, 0, -1, 1.5, "60", 86_401):
+        with pytest.raises(ValueError, match="ttl_seconds"):
+            SQLiteApprovalStore(db, ttl_seconds=ttl)
+
+
+def test_approval_store_rejects_non_finite_or_boolean_timestamps(tmp_path):
+    import math
+    import pytest
+
+    store = SQLiteApprovalStore(str(tmp_path / "time.sqlite"), ttl_seconds=60)
+    for stamp in (True, False, float("nan"), float("inf"), float("-inf"), "100"):
+        with pytest.raises(ValueError, match="finite timestamp"):
+            store.issue(
+                "operator-a", "server-a", "write_tool", {},
+                policy_hash="policy-v1", now=stamp,
+            )
