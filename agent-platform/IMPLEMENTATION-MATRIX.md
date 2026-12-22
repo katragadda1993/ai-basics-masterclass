@@ -307,3 +307,13 @@ The adapter does not transmit prompts or repository data and does not infer stre
 | Minimal inbox projection | implemented | Returns ticket, operator, server, tool, expiry and state; excludes tool arguments and argument hashes. Ticket IDs must not enter model context. |
 | Approval inbox regression tests | authored; runtime pending | Covers operator isolation, expiry, rejected records, projection shape and invalid clock/identity. |
 | Authenticated HTTP inbox and CSRF-protected decisions | planned | No HTTP endpoint or browser session binding is shipped yet; this store method is not an authorization endpoint. |
+
+
+## Session 61 — MCP approval inbox keyset pagination
+
+| Capability | Status | Evidence / limitation |
+|---|---|---|
+| Stable approval inbox keyset cursor | implemented | `list_pending` accepts an expiry/ticket cursor pair and uses lexicographic SQL keyset filtering. |
+| Cursor input validation | implemented | Both fields required together; timestamp finite; ticket non-empty; page size remains bounded to 1–500. |
+| Concurrent insertion stability | authored; runtime pending | Regression inserts an earlier approval between page requests and verifies no shift/duplicate. |
+| Authenticated approval API | planned | Store pagination does not itself provide HTTP authentication, CSRF protection or approve/reject endpoint. |
