@@ -781,3 +781,16 @@ Design alternatives reviewed: (1) add a second trace model, (2) extend the exist
 - Remaining risk: trace schema validation is not yet connected to all provider/MCP execution paths. This change also does not prove end-to-end secret redaction.
 - No external MCP server or GitHub credential was configured or used. No hosted CI was added.
 - Alternatives: trust static typing (rejected: runtime adapters can construct invalid values); normalize unknown values to generic labels (rejected: hides instrumentation defects); reject invalid values at the dataclass boundary (selected: fail closed and preserve taxonomy integrity).
+
+
+## Quality-gate record — 2026-12-23 (MCP SDK security baseline)
+
+- Inspected the current MCP manager, official-SDK adapter, dependency metadata and existing compatibility notes before changing the dependency floor.
+- Current official MCP Python SDK release checked on 2026-12-23: v2.4.1, published 2026-12-21. Upstream release notes include bounded JSON decoding, bounded elicitation lists and bounded Rich log formatting. SDK v2.4.0 also introduced the OAuth client and credential-binding changes.
+- Changed `agent-platform/pyproject.toml` from `mcp>=2.0.0,<3` to `mcp>=2.4.1,<3`, preventing fresh installs from resolving to older 2.x releases that lack these later hardening changes.
+- Added `agent-platform/docs/MCP_COMPATIBILITY.md` with the Python/SDK/protocol baseline, explicit compatibility caveats, reproducible commands and upstream references.
+- Alternatives: (1) leave the broad 2.0.0 floor (rejected: permits older releases before the current parser/logging hardening); (2) exact-pin 2.4.1 in project metadata (rejected: unnecessarily blocks compatible patch releases); (3) minimum 2.4.1 with upper bound <3 (selected: accept compatible security/maintenance releases while avoiding an unreviewed major upgrade).
+- Failure/recovery: dependency resolution may expose incompatibilities with older environments; the project requires Python 3.11+, matching the SDK v2 line. No silent downgrade or fallback to SDK v1 is intended.
+- Verification: GitHub API write and read-back are the only checks available. Python dependency resolution, installed SDK version, pytest, Ruff, mypy, security scan and smoke tests were not run. No lockfile exists at `agent-platform/uv.lock`; deterministic dependency installation remains a release blocker.
+- Benchmark impact: not measured. This reduces dependency exposure to older SDK behavior but does not establish MCP conformance, task success or token savings.
+- Remaining risks: OAuth is not implemented in the product adapter; no external GitHub MCP server or credentials are configured; runtime contract tests and lockfile generation remain outstanding. No hosted CI changes and no production-readiness claim.
