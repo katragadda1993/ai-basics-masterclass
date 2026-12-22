@@ -531,3 +531,33 @@ async def test_invalid_approval_is_never_audited_as_authorized(tmp_path):
         "write_intent", "approval_denied"
     ]
     assert connection.calls == []
+
+
+@pytest.mark.asyncio
+async def test_authorization_audit_failure_after_ticket_consumption_blocks_dispatch(tmp_path):
+    events = []
+
+    async def fail_authorized(event):
+        events.append(event["outcome"])
+        if event["outcome"] == "write_authorized":
+            raise OSError("audit store unavailable")
+
+    gate, connection, _ = setup(tmp_path, audit=fail_authorized)
+    ticket = gate.prepare(
+        "alice-session", "local", "write_item", {"value": "once"}
+    )
+    assert ticket and gate.approvals.approve(ticket, "alice")
+    with pytest.raises(PermissionError, match="audit sink unavailable"):
+        await gate.invoke(
+            "alice-session", "local", "write_item", {"value": "once"},
+            approval_ticket=ticket,
+        )
+    assert events == ["write_intent", "write_authorized"]
+    assert connection.calls == []
+    # The consumed ticket cannot be replayed after an ambiguous audit failure.
+    with pytest.raises(PermissionError, match="valid, unexpired approval"):
+        await gate.invoke(
+            "alice-session", "local", "write_item", {"value": "once"},
+            approval_ticket=ticket,
+        )
+    assert connection.calls == []
