@@ -1,3 +1,17 @@
+## Quality-gate record — 2026-12-22 (MCP inferred mutation risk floor)
+
+- Re-inspected catalog classifier and tests. Common mutation verbs (create/update/upload/comment/close) were not covered by the consequential-action floor, so a mistaken operator read override could bypass write approval.
+- Added inferred-write minimum risk for those verbs. Operators may raise but not lower inferred risk; destructive/publish/send/merge actions remain consequential.
+- Alternatives: trust overrides (rejected); classify all tools consequential (rejected); enforce conservative inferred minimums while preserving explicit higher risk (selected).
+- Added parameterized regressions for create_issue, update_file, upload_document, delete_file, merge_pull_request and send_message. Tests authored, not executed.
+- Changed paths: catalog.py, tests/test_mcp_invocation.py, IMPLEMENTATION-MATRIX.md, STATUS.md under agent-platform/.
+- Commits: source d2009eed42c81902dc5fae439bc219d9da084eea; tests f6af797560703e9a54b5bcffd76fa2f40f5ebb0c; matrix 9065580933ee0ca8dcf0a74ddcd58fe62172384c.
+- Verification: GitHub updates/read-back only. No Python checkout/runtime is available through this interface; pytest/Ruff/mypy/MCP integration tests not run. No pass count claimed.
+- Current public spec review: MCP 2026-07-28 uses stateless Streamable HTTP POST, request-scoped JSON/SSE, routing/version headers, cache hints and hardened OAuth resource/audience validation. Current adapter remains experimental. References: https://modelcontextprotocol.org/specification/2026-07-28/basic/transports/streamable-http ; https://modelcontextprotocol.org/specification/2026-07-28/basic/authorization/security-considerations ; https://modelcontextprotocol.org/specification/2026-07-28/changelog.
+- Benchmark impact: no coding/kernel benchmark run; no token/latency/task-success improvement claimed.
+- Risks: name heuristics cannot classify every side effect; approval inbox, official GitHub MCP connection, remote egress enforcement, current-spec transport integration and runtime acceptance tests remain incomplete.
+- Next: execute tests in a real checkout, then bind authenticated approval inbox actions to invocation and replace heuristics with operator-reviewed policy metadata plus conservative defaults. No hosted CI; curriculum and workflow-platform prototype untouched; not production-ready.
+
 ## Quality-gate record — 2026-12-22 (MCP destructive annotation approval floor)
 
 - Re-inspected the latest repository commits, MCP invocation gate, approval store, catalog risk classifier and existing invocation regression suite. Found a gap: a server-supplied MCP `annotations.destructiveHint=true` did not raise the risk floor when an operator risk override classified the tool as `read`. A destructive tool could therefore be made approval-free by a mistaken low-risk override.
