@@ -1,5 +1,20 @@
 # Product status
 
+## Quality-gate record — 2026-12-23 (repeated-start revocation guard)
+
+- Inspected the current manager and test suite on the active product branch. Found that `start()` returned a connected status immediately when a connection already existed, without rechecking whether the registry entry had since been disabled, removed, or had its secret/configuration identity changed. Invocation had a separate guard, but lifecycle status could still falsely report successful start.
+- Fixed the repeated-start path to re-read the live registry entry and current environment-secret fingerprint before returning a connected status. Disabled/removed or changed configurations now fail closed and instruct the operator to stop/reconcile. Existing connection ownership is retained so cleanup remains possible.
+- Added regression tests for disabling a connected server and rotating its referenced secret.
+- Commits: `765e484528f5d2963f08638a525e064a4b1ea825` (fix), `8056eb3c9a39ad850d4a61bbe0d6d95eae4c824b` (tests).
+- GitHub read-back verified the implementation and both tests on `agent-platform/diagnostic-trace-contract`.
+- Runtime pytest, Ruff, mypy, dependency/security scans and smoke tests: not run; this run has repository connector access but no checked-out runtime. No passing test count is claimed.
+- Benchmark impact: not measured. This is lifecycle/revocation correctness, not model quality or token efficiency.
+- Residual risk: the retained transport stays alive until explicit stop/reconcile after the rejected repeated start. Operators must reconcile after registry edits. DNS rebinding and OS-level network egress remain separate hardening work.
+- No MCP credentials or external MCP servers used. No hosted CI changed; no production-readiness claim.
+
+Alternatives: (1) trust the existing connection map (rejected: stale authorization state); (2) stop/restart on every repeated start (unnecessary disruption); (3) validate registry and secret identity under the per-server lock before returning the existing status (selected). No automatic reconnect is attempted because it could hide an ambiguous in-flight remote write.
+
+
 Last repository update: 2026-12-12
 
 | Area | Status | Evidence / limitation |
