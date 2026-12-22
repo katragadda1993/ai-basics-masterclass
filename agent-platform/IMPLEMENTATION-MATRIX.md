@@ -340,3 +340,14 @@ The adapter does not transmit prompts or repository data and does not infer stre
 
 | Revocable browser session store | implemented | Opaque tokens; SHA-256 digest-only SQLite persistence, expiry, explicit revoke and cleanup; tests authored, runtime execution pending |
 | Secure approval session cookie dependency | implemented | Secure/HttpOnly/SameSite=Strict cookie helpers and FastAPI dependency; upstream login must authenticate before token issuance; no login/SSO/MFA UI |
+
+
+## Browser approval inbox — 2026-12-22
+
+| Capability | Status | Evidence / limitation |
+|---|---|---|
+| Authenticated approval inbox page | implemented | `web/approval_inbox.py` serves a no-store, CSP-restricted page under a host-provided trusted session dependency. No login/session issuance is exposed. |
+| Approve/reject browser actions | implemented | Uses existing session-bound CSRF API and exact server-side operator identity; UI never calls MCP transports directly. |
+| Dynamic content safety | implemented | DOM `textContent` only; no untrusted HTML interpolation. |
+| Inbox tests | pending | `tests/test_approval_inbox.py` authored; pytest not run in GitHub connector environment. |
+| Full browser E2E / login / SSO / MFA | planned | No browser automation or identity provider integration yet. |
