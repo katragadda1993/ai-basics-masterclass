@@ -501,3 +501,19 @@
 - No hosted CI; curriculum and workflow-platform prototype unchanged; not production-ready.
 
 - Follow-up regression review corrected the expired-record fixture: creation timestamp 10 (expires 70) is now queried at 120. Commit f2355a613f6174ca03a77fcb3e2aa17ee301697f; recorded in SESSION-61.md. Runtime execution still pending.
+
+
+## Quality-gate record — 2026-12-22 (approval inbox query-plan index)
+
+- Re-inspected the latest approval store, pagination regression suite, docs and implementation matrix. The inbox now uses bounded keyset pagination, but its repeated operator/state/expiry filters and ordering had no matching composite index; page reads could degrade to table scans as approval history grows.
+- Added `idx_approvals_inbox(operator_id, state, expires, id)` during store initialization, after additive legacy-column migrations. This preserves existing databases and matches equality filters followed by the expiry range/order and unique cursor tie-breaker.
+- Added an `EXPLAIN QUERY PLAN` regression asserting SQLite selects the named index for the inbox query. Updated pagination documentation and the implementation matrix.
+- Alternatives: unindexed scan (rejected: page latency grows with approval history); expiry-only index (rejected: weak selectivity across operators/states); composite operator/state/expiry/id index (selected: matches query predicates and deterministic keyset order). Offset pagination remains rejected because concurrent inserts shift offsets.
+- Changed paths: `agent-platform/agent_platform/mcp/approval_store.py`, `agent-platform/tests/test_mcp_approval_inbox.py`, `agent-platform/docs/MCP_APPROVAL_PAGINATION.md`, `agent-platform/IMPLEMENTATION-MATRIX.md`, `agent-platform/STATUS.md`.
+- Commits: source `f4f6d4e0da8ca84104860ad6eb093c09c8931f50`; query-plan regression `e689ba6fddb60f6fb1bbbd57f1a6135b549f58ab`; docs `e307c605e6be8a3da600983afb8129a35f7d7cd9`; matrix `8576ee702ba7c6e50ff952455ade9ccac7a3b774`; status update committed separately.
+- Verification: GitHub writes and read-back are available; no checked-out Python runtime is exposed by the repository connector. Pytest, Ruff, mypy, Docker and live MCP acceptance tests were not executed. The query-plan assertion is authored, not run. No pass count is claimed.
+- Benchmark impact: no general coding or Linux kernel benchmark executed; no token, task-success, latency or cost improvement is claimed. The index is expected to bound inbox query work better as approval history grows; this hypothesis needs a representative SQLite benchmark.
+- Remaining risks: authenticated browser inbox, session-derived operator identity, CSRF-protected decisions, rate limiting, durable audit integration and current-spec MCP transport tests remain incomplete. Ticket IDs must stay operator-only and never enter model context.
+- Current public protocol review: the MCP 2026-07-28 Streamable HTTP revision is stateless, uses per-request POST with JSON or request-scoped SSE, removes the old GET stream/session model, and requires protocol metadata plus Origin validation. OAuth guidance requires resource-bound tokens and secure storage. Official server v2.9.0 (2026-12-18) includes filesystem 2.5.0 and git 2026.12.18 fixes; pinning floors is an operator baseline, not proof of runtime safety. Sources: https://modelcontextprotocol.org/specification/2026-07-28/basic/transports/streamable-http ; https://modelcontextprotocol.org/specification/2026-07-28/basic/authorization/security-considerations ; https://github.com/modelcontextprotocol/servers/releases.
+- Next: deliver a session-authenticated approval inbox adapter with CSRF verification bound to the web session, then execute SQLite and approval lifecycle tests in a real checkout. Do not expose approval actions without identity and CSRF enforcement.
+- No hosted CI; curriculum and `workflow-platform/` prototype unchanged; not production-ready.
