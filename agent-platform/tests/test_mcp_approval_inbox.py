@@ -66,3 +66,33 @@ def test_pending_inbox_rejects_invalid_page_limit(tmp_path, limit):
     store = SQLiteApprovalStore(str(tmp_path / "approvals.sqlite"))
     with pytest.raises(ValueError, match="limit"):
         store.list_pending("operator-a", limit=limit)
+
+
+def test_keyset_pages_do_not_shift_when_earlier_approval_arrives(tmp_path):
+    store = SQLiteApprovalStore(str(tmp_path / "approvals.sqlite"), ttl_seconds=600)
+    first = store.issue("operator-a", "server", "tool_a", {}, policy_hash="p", now=100)
+    second = store.issue("operator-a", "server", "tool_b", {}, policy_hash="p", now=101)
+    third = store.issue("operator-a", "server", "tool_c", {}, policy_hash="p", now=102)
+
+    page_one = store.list_pending("operator-a", now=100, limit=1)
+    assert page_one[0]["ticket"] == first
+    cursor = page_one[-1]
+    # A new item before the cursor must not shift or duplicate the next page.
+    store.issue("operator-a", "server", "tool_new", {}, policy_hash="p", now=99)
+    page_two = store.list_pending(
+        "operator-a", now=100, limit=2,
+        after_expires=cursor["expires"], after_ticket=cursor["ticket"],
+    )
+    assert [item["ticket"] for item in page_two] == [second, third]
+
+
+def test_keyset_cursor_requires_both_fields_and_valid_values(tmp_path):
+    store = SQLiteApprovalStore(str(tmp_path / "approvals.sqlite"))
+    with pytest.raises(ValueError, match="provided together"):
+        store.list_pending("operator-a", after_expires=1)
+    with pytest.raises(ValueError, match="provided together"):
+        store.list_pending("operator-a", after_ticket="ticket")
+    with pytest.raises(ValueError, match="finite timestamp"):
+        store.list_pending("operator-a", after_expires=float("inf"), after_ticket="ticket")
+    with pytest.raises(ValueError, match="after_ticket"):
+        store.list_pending("operator-a", after_expires=1, after_ticket="")
