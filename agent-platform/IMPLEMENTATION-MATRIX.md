@@ -14,6 +14,7 @@ Status meanings: implemented means source exists; tested means tests have actual
 | MCP connection lookup failure auditing | implemented | Transport factory/registry lookup now executes inside the guarded dispatch region; regression test asserts failed outcome, unknown write side-effect status and consumed approval. Runtime execution pending |
 | MCP dispatch audit outage semantics | implemented | Preserves result/error if post-outcome audit callback fails; durable transactional audit not yet available |
 | MCP JSON Schema validation | implemented | Validation before dispatch; schema and argument isolation |
+| MCP destructive annotation risk floor | implemented | Server-supplied `destructiveHint=true` raises minimum tool risk to consequential even if an operator override says read; `readOnlyHint` never lowers configured risk. Regression tests authored; runtime execution pending |
 | MCP read/write grants | experimental | Exact server/tool/risk grants; tools default to write |
 | MCP invocation timeout configuration | implemented | Constructor rejects booleans, non-numeric, non-finite, non-positive and over-300-second deadlines; timeout and cancellation remain audited; regression tests authored, not runtime-verified |
 | Durable approvals | experimental | SQLite WAL; identity, argument, catalog-fingerprint binding; expiry and single use |
