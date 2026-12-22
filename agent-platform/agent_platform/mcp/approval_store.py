@@ -34,6 +34,12 @@ class SQLiteApprovalStore:
                 db.execute("ALTER TABLE approvals ADD COLUMN operator_id TEXT")
             if "policy_hash" not in columns:
                 db.execute("ALTER TABLE approvals ADD COLUMN policy_hash TEXT")
+            # Match the operator/state/expiry filters and keyset ordering. This is
+            # created after additive migrations so older databases are covered.
+            db.execute(
+                "CREATE INDEX IF NOT EXISTS idx_approvals_inbox "
+                "ON approvals(operator_id, state, expires, id)"
+            )
 
     @staticmethod
     def _timestamp(now: float | None) -> float:
