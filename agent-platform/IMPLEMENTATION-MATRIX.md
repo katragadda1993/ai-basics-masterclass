@@ -295,3 +295,13 @@ The adapter does not transmit prompts or repository data and does not infer stre
 | Bounded approval ticket TTL | implemented | Integer seconds only, bounded to 1–86,400; rejects bool, fractional, string and out-of-range values. |
 | Finite injected clock validation | implemented | Issue/approve/reject/consume use shared finite timestamp validation; booleans, strings and non-finite floats rejected. |
 | Expiry-boundary regression tests | authored; runtime pending | Added to tests/test_mcp_approval_binding_regressions.py; not executed in connector environment. |
+
+
+## Session 60 — MCP approval inbox persistence projection
+
+| Capability | Status | Evidence / limitation |
+|---|---|---|
+| Operator-scoped pending approval query | implemented | SQLite filters by authenticated operator ID, pending state and unexpired deadline before returning records. |
+| Minimal inbox projection | implemented | Returns ticket, operator, server, tool, expiry and state; excludes tool arguments and argument hashes. Ticket IDs must not enter model context. |
+| Approval inbox regression tests | authored; runtime pending | Covers operator isolation, expiry, rejected records, projection shape and invalid clock/identity. |
+| Authenticated HTTP inbox and CSRF-protected decisions | planned | No HTTP endpoint or browser session binding is shipped yet; this store method is not an authorization endpoint. |
