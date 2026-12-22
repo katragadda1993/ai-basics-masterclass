@@ -38,7 +38,7 @@ button:disabled{opacity:.5;cursor:wait}button.approve{font-weight:650}
 <p class="muted">Review each proposed external action before authorizing it. Approval is bound to the exact action and arguments recorded by the server.</p>
 <p id="status" role="status" aria-live="polite">Loading approvals…</p>
 <main id="items" aria-label="Pending approvals"></main>
-<script>
+<script nonce="__CSP_NONCE__">
 "use strict";
 const root=document.getElementById("items");
 const statusNode=document.getElementById("status");
