@@ -52,7 +52,10 @@ class DiagnosticTrace:
             raise ValueError("elapsed_ms must be a non-negative integer")
         if not isinstance(self.status, str) or self.status not in _TRACE_STATUSES:
             raise ValueError("unsupported trace status")
-        if self.failure_category is not None and (\n            not isinstance(self.failure_category, str)\n            or self.failure_category not in _FAILURE_CATEGORIES\n        ):
+        if self.failure_category is not None and (
+            not isinstance(self.failure_category, str)
+            or self.failure_category not in _FAILURE_CATEGORIES
+        ):
             raise ValueError("unsupported failure category")
 
         for value in (self.provider, self.model_id, self.protocol, self.tool_name, self.safe_code):
