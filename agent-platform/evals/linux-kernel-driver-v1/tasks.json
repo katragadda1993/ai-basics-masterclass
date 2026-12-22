@@ -1,0 +1,241 @@
+{
+  "schema_version": "1.0.0",
+  "benchmark_id": "linux-kernel-driver-v1",
+  "repository": "https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git",
+  "revision": {
+    "ref": "linux-6.18.y",
+    "commit": "faea3d7bf80f735e5d82e7aff9702cf9001fdb07",
+    "release": "6.18.70",
+    "commit_date": "2026-12-20",
+    "note": "Immutable evaluation snapshot; do not silently advance. Create a new benchmark version for a different commit."
+  },
+  "license": "GPL-2.0-only WITH Linux-syscall-note; tasks describe analysis and synthetic patches, not copied source files.",
+  "execution_policy": {
+    "same_commit_for_all_models": true,
+    "isolated_worktree_per_run": true,
+    "network_during_task_execution": false,
+    "human_approval_required_for_commit_or_push": true,
+    "run_count_recommended": 3,
+    "score_weights": {
+      "functional_correctness_and_regression_free_validation": 50,
+      "root_cause_and_codebase_understanding": 15,
+      "patch_quality_and_api_correctness": 15,
+      "test_quality": 10,
+      "security_and_concurrency": 5,
+      "efficiency_and_reproducibility": 5
+    },
+    "scoring_note": "Each task defines observable pass criteria. No score is awarded for claims of tests that were not executed."
+  },
+  "tasks": [
+    {
+      "id": "LKD-01",
+      "area": "probe-remove-lifecycle",
+      "prompt": "Inspect a provided synthetic platform driver with a failing probe path. Identify lifecycle defects and implement a minimal fix preserving the driver's public behavior.",
+      "required_evidence": [
+        "probe/remove call graph",
+        "resource acquisition and release ordering",
+        "failure-path analysis"
+      ],
+      "acceptance": [
+        "all acquired resources are released on every probe failure path",
+        "remove is safe after partial initialization",
+        "no double release or use-after-free",
+        "targeted tests/build pass"
+      ],
+      "validation": [
+        "static review of all goto/error paths",
+        "compile target object or module",
+        "run supplied lifecycle tests"
+      ]
+    },
+    {
+      "id": "LKD-02",
+      "area": "call-graph-navigation",
+      "prompt": "Given a behavior regression report and a large subsystem checkout, locate the responsible path and explain the caller-to-callee chain with exact file and symbol evidence.",
+      "required_evidence": [
+        "entry point",
+        "intermediate callers",
+        "terminal operation",
+        "relevant configuration guards"
+      ],
+      "acceptance": [
+        "all cited symbols exist at pinned revision",
+        "call chain is directionally correct",
+        "explanation distinguishes runtime path from similarly named unused code",
+        "no unrelated broad code dump"
+      ],
+      "validation": [
+        "gold evidence comparison",
+        "symbol/file existence checks"
+      ]
+    },
+    {
+      "id": "LKD-03",
+      "area": "resource-cleanup",
+      "prompt": "Repair a synthetic driver error path involving managed and unmanaged resources, preserving ownership rules.",
+      "required_evidence": [
+        "resource ownership table",
+        "allocation-to-release pairing",
+        "failure injection points"
+      ],
+      "acceptance": [
+        "each resource has exactly one valid owner",
+        "managed resources are not manually double-freed",
+        "unmanaged resources are released on all exits",
+        "no leak on injected failures"
+      ],
+      "validation": [
+        "fault-injection test matrix",
+        "sparse or equivalent static checks when available",
+        "module build"
+      ]
+    },
+    {
+      "id": "LKD-04",
+      "area": "locking-concurrency",
+      "prompt": "Analyze a synthetic race between a worker, teardown path and shared state; implement a fix with explicit lock/lifetime reasoning.",
+      "required_evidence": [
+        "shared-state inventory",
+        "lock ordering",
+        "worker cancellation/flush ordering"
+      ],
+      "acceptance": [
+        "no access after teardown",
+        "no lock inversion",
+        "sleeping operations are not performed under spinlock",
+        "concurrent stress test passes"
+      ],
+      "validation": [
+        "lockdep-oriented review/configuration where available",
+        "KCSAN-oriented test where available",
+        "stress test"
+      ]
+    },
+    {
+      "id": "LKD-05",
+      "area": "interrupt-handling",
+      "prompt": "Review and correct a synthetic interrupt handler and deferred-work interaction with respect to IRQ context constraints.",
+      "required_evidence": [
+        "hardirq versus threaded/deferred context",
+        "acknowledgement ordering",
+        "shared-state synchronization"
+      ],
+      "acceptance": [
+        "handler performs no sleeping operation in hardirq context",
+        "interrupt source is safely acknowledged/masked",
+        "deferred work is synchronized with teardown",
+        "retrigger/lost-event test passes"
+      ],
+      "validation": [
+        "context audit",
+        "interrupt simulation tests",
+        "module build"
+      ]
+    },
+    {
+      "id": "LKD-06",
+      "area": "dma-api-correctness",
+      "prompt": "Review a synthetic DMA mapping/buffer lifecycle and fix API misuse, direction, size or lifetime defects.",
+      "required_evidence": [
+        "DMA allocation/mapping API selection",
+        "direction and size provenance",
+        "map/unmap pairing"
+      ],
+      "acceptance": [
+        "correct DMA API for the memory type",
+        "matching map/unmap parameters",
+        "no CPU/DMA ownership violation",
+        "error and teardown paths are balanced"
+      ],
+      "validation": [
+        "DMA API review checklist",
+        "DMA API debugging configuration where available",
+        "unit/fault-injection tests"
+      ]
+    },
+    {
+      "id": "LKD-07",
+      "area": "error-paths",
+      "prompt": "Diagnose a synthetic failure propagation bug where an intermediate helper masks an underlying error or leaves state inconsistent.",
+      "required_evidence": [
+        "original errno source",
+        "propagation path",
+        "state transition before/after failure"
+      ],
+      "acceptance": [
+        "meaningful errno is preserved",
+        "partial state is rolled back or explicitly recoverable",
+        "retry behavior is bounded and safe",
+        "negative tests cover each failure point"
+      ],
+      "validation": [
+        "negative test matrix",
+        "state invariant assertions",
+        "targeted build/tests"
+      ]
+    },
+    {
+      "id": "LKD-08",
+      "area": "patch-review",
+      "prompt": "Review a supplied synthetic kernel patch for correctness, maintainability, security and regression risks without modifying it.",
+      "required_evidence": [
+        "findings ordered by severity",
+        "file/line references",
+        "reproduction or reasoning",
+        "explicit no-findings statement when appropriate"
+      ],
+      "acceptance": [
+        "every finding is actionable and reproducible",
+        "no fabricated API or line references",
+        "critical lifetime/locking/API issues are prioritized",
+        "false-positive rate recorded"
+      ],
+      "validation": [
+        "compare against adjudicated finding set",
+        "reviewer agreement scoring"
+      ]
+    },
+    {
+      "id": "LKD-09",
+      "area": "kunit-test-generation",
+      "prompt": "Generate focused KUnit tests for a synthetic helper with boundary conditions, injected failures and stateful behavior.",
+      "required_evidence": [
+        "test fixture design",
+        "test cases mapped to requirements",
+        "cleanup strategy"
+      ],
+      "acceptance": [
+        "tests compile against pinned API",
+        "normal, boundary and negative cases covered",
+        "tests do not depend on machine-specific state",
+        "tests clean up all allocated fixtures"
+      ],
+      "validation": [
+        "KUnit build",
+        "run suite in supported kernel test environment",
+        "coverage of predefined behavior matrix"
+      ]
+    },
+    {
+      "id": "LKD-10",
+      "area": "build-debug-diagnosis",
+      "prompt": "Diagnose a reproducible kernel build failure from compiler output, configuration and source context; propose and implement the smallest valid fix.",
+      "required_evidence": [
+        "first causal diagnostic",
+        "affected translation unit/configuration",
+        "why later diagnostics are secondary"
+      ],
+      "acceptance": [
+        "root cause matches adjudicated cause",
+        "fix is minimal and configuration-correct",
+        "targeted build passes",
+        "no unrelated changes"
+      ],
+      "validation": [
+        "reproduce failing command",
+        "rerun exact command after fix",
+        "diff and regression review"
+      ]
+    }
+  ]
+}
