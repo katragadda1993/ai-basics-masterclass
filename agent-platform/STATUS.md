@@ -487,3 +487,15 @@
 - Remaining risks: there is still no authenticated web approval inbox or API, and no MCP end-to-end acceptance suite. No GitHub MCP server credentials are configured by this change.
 - Next: add the authenticated, CSRF-protected operator endpoint around this projection and bind approve/reject actions to the authenticated subject; then execute the full approval/invocation suite in a real Python checkout.
 - No hosted CI; curriculum and `workflow-platform/` prototype untouched; not production-ready.
+
+
+## Session 61 — Stable MCP approval inbox pagination
+
+- Added expiry/ticket keyset pagination to the operator-scoped SQLite approval inbox. Existing SQL filters for operator identity, pending state and expiry remain in force on every page.
+- Cursor fields must be supplied together; cursor timestamps must be finite; ticket IDs must be non-empty; page size remains an integer in [1, 500].
+- Added a regression for an earlier-expiring approval inserted between page reads, plus malformed-cursor cases. Arguments and argument hashes remain excluded from the projection.
+- Changed paths: approval_store.py, test_mcp_approval_inbox.py, docs/MCP_APPROVAL_PAGINATION.md, IMPLEMENTATION-MATRIX.md, SESSION-61.md, STATUS.md.
+- Commits: implementation c84c1958c5972910425b9582150c51faa0eda189; tests bb53b16bf9451b8a5f5c7a33bad5844986181082; docs 3329c318abef3bdfd06a3a33f354be187ba9445c; matrix 374bda19f05a6b2c601663e6ad66b05c340b8e4f; session bf65e669ea36cf0c47c46c894c600cd4ef88d6fe.
+- Verification: GitHub API writes succeeded; runtime pytest, Ruff, mypy, Docker and MCP integration checks were not available and are not claimed. No pass count.
+- Next: authenticated approval inbox API with session-derived operator identity, CSRF-protected decisions, audit trail and stale-policy invalidation.
+- No hosted CI; curriculum and workflow-platform prototype unchanged; not production-ready.
