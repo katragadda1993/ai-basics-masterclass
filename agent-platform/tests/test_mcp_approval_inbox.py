@@ -46,3 +46,23 @@ def test_pending_inbox_rejects_blank_identity_and_invalid_clock(tmp_path):
         store.list_pending(" ")
     with pytest.raises(ValueError, match="finite timestamp"):
         store.list_pending("operator-a", now=float("nan"))
+
+
+def test_pending_inbox_is_bounded_and_orders_by_expiry(tmp_path):
+    store = SQLiteApprovalStore(str(tmp_path / "approvals.sqlite"), ttl_seconds=60)
+    tickets = [
+        store.issue("operator-a", "server-a", f"tool_{i}", {},
+                    policy_hash="policy-v1", now=100 + i)
+        for i in range(4)
+    ]
+
+    page = store.list_pending("operator-a", now=100, limit=2)
+    assert [item["ticket"] for item in page] == tickets[:2]
+    assert len(store.list_pending("operator-a", now=100, limit=4)) == 4
+
+
+@pytest.mark.parametrize("limit", [0, -1, 501, True, 1.5, "10"])
+def test_pending_inbox_rejects_invalid_page_limit(tmp_path, limit):
+    store = SQLiteApprovalStore(str(tmp_path / "approvals.sqlite"))
+    with pytest.raises(ValueError, match="limit"):
+        store.list_pending("operator-a", limit=limit)
