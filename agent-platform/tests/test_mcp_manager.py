@@ -64,6 +64,36 @@ async def test_disabled_server_cannot_start(manager):
 
 
 @pytest.mark.asyncio
+async def test_repeated_start_rejects_server_disabled_while_connected(manager):
+    await manager.start("local")
+    entry = manager.registry.list()[0]
+    manager.registry.upsert(entry.model_copy(update={"enabled": False}))
+
+    with pytest.raises(PermissionError, match="disabled or removed"):
+        await manager.start("local")
+
+    # The existing process remains owned until explicit reconcile/stop; it is
+    # never silently treated as a connection for the disabled configuration.
+    assert manager.status()[0].state == "connected"
+    await manager.stop("local")
+
+
+@pytest.mark.asyncio
+async def test_repeated_start_rejects_changed_configuration(manager):
+    await manager.start("local")
+    entry = manager.registry.list()[0]
+    manager.registry.upsert(entry.model_copy(update={"args": ("--changed",)}))
+
+    with pytest.raises(PermissionError, match="configuration changed"):
+        await manager.start("local")
+
+    assert manager.status()[0].state == "connected"
+    await manager.reconcile()
+    assert manager.status()[0].state == "connected"
+    await manager.close()
+
+
+@pytest.mark.asyncio
 async def test_missing_secret_reference_fails_closed(manager, monkeypatch):
     monkeypatch.delenv("TEST_MCP_TOKEN")
     with pytest.raises(ValueError, match="not set"):
