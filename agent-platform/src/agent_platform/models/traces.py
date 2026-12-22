@@ -50,9 +50,9 @@ class DiagnosticTrace:
             raise ValueError("invalid trace stage")
         if isinstance(self.elapsed_ms, bool) or not isinstance(self.elapsed_ms, int) or self.elapsed_ms < 0:
             raise ValueError("elapsed_ms must be a non-negative integer")
-        if self.status not in _TRACE_STATUSES:
+        if not isinstance(self.status, str) or self.status not in _TRACE_STATUSES:
             raise ValueError("unsupported trace status")
-        if self.failure_category is not None and self.failure_category not in _FAILURE_CATEGORIES:
+        if self.failure_category is not None and (\n            not isinstance(self.failure_category, str)\n            or self.failure_category not in _FAILURE_CATEGORIES\n        ):
             raise ValueError("unsupported failure category")
 
         for value in (self.provider, self.model_id, self.protocol, self.tool_name, self.safe_code):
