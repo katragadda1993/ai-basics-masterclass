@@ -1,3 +1,17 @@
+## Quality-gate record — 2026-12-22 (bounded MCP approval inbox query)
+
+- Re-inspected the latest approval store, inbox regression tests and implementation matrix. The operator-scoped inbox loaded every matching pending row into memory with no upper bound; an untrusted or high-volume tool source could grow the response and operator memory footprint without limit.
+- Added a validated `limit` parameter (default 100, hard maximum 500) and applied SQL `LIMIT` after operator/state/expiry filtering and deterministic expiry ordering. Boolean, fractional, non-integer, zero, negative and over-cap values fail closed.
+- Alternatives: unbounded query (rejected: resource-exhaustion risk); arbitrary offset pagination (deferred: unstable under concurrent inserts and decisions); bounded first-page query (selected as smallest safe API foundation; keyset pagination belongs in the authenticated API contract).
+- Added tests for deterministic expiry ordering, bounded result count and invalid page limits. Tests are authored, not executed.
+- Changed paths: `agent-platform/agent_platform/mcp/approval_store.py`, `agent-platform/tests/test_mcp_approval_inbox.py`, `agent-platform/IMPLEMENTATION-MATRIX.md`, `agent-platform/STATUS.md`.
+- Commits: store `eada1373e1cbe4129f38c2157883e22acd3a539e`; tests `280dc87b72a0e3e72b65db7ed32c68c32e69b89f`; matrix `12b879f3200fdd1e8bdfbc6a38b86c0b76beb6c1`; status committed separately below.
+- Verification: GitHub source updates succeeded; local pytest, Ruff, mypy, smoke tests and MCP integration tests were not run because this connector provides repository operations but no checkout/runtime. No pass count is claimed.
+- Benchmark impact: no general coding or Linux kernel benchmark run; no task-success, token, latency or cost improvement claimed. This is a bounded-resource improvement to the approval-inbox persistence layer.
+- Remaining risks: no cursor-based pagination or authenticated HTTP/CSRF endpoint; returned ticket IDs must remain operator-only and never enter model context. Approval decisions still need end-to-end binding to the invocation gate and audit trail.
+- Current protocol/security review: MCP 2026-07-28 Streamable HTTP is stateless, uses per-request POST with JSON or request-scoped SSE, and requires careful protocol-version metadata and Origin protection. Official server release v2.9.0 (2026-12-18) fixed filesystem and Git server vulnerabilities; filesystem 2.5.0 and git 2026.12.18 are the corrected versions. Sources: https://modelcontextprotocol.org/specification/2026-07-28/basic/transports/streamable-http ; https://modelcontextprotocol.org/specification/2026-07-28/changelog ; https://github.com/modelcontextprotocol/servers/releases.
+- Next: add stable keyset pagination and the authenticated approval API with CSRF protection, then run the full approval regression suite in a local checkout. No hosted CI; curriculum and `workflow-platform/` prototype unchanged; not production-ready.
+
 ## Quality-gate record — 2026-12-22 (approval timestamp recursion fix)
 
 - Re-inspected the latest approval store and regression tests. Found a blocking defect in `_timestamp`: it called itself recursively instead of selecting the wall clock when `now` was omitted. Every approval issue/approve/reject/consume operation would therefore fail with recursion rather than validate an expiry timestamp.
