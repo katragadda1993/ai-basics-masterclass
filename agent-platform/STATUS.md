@@ -457,3 +457,19 @@
 - Remaining risks: runtime verification, authenticated approval inbox/UI and full two-server MCP acceptance suite remain outstanding.
 - Next: run approval-store and invocation regressions locally, then implement authenticated approval-inbox endpoints with CSRF protection and stale-policy invalidation.
 - No hosted CI; curriculum/prototype untouched; not production-ready.
+
+
+## Session 60 — operator-scoped MCP approval inbox projection
+
+- Added `SQLiteApprovalStore.list_pending(operator_id, now=...)` as a minimal persistence primitive for the next authenticated approval-inbox endpoint. It returns only unexpired pending tickets belonging to the requested operator, ordered by expiry, with server/tool scope and state.
+- The projection deliberately excludes raw tool arguments and argument hashes. Ticket IDs are exposed only to the authenticated operator-facing caller and must never enter model context. Blank identities and invalid clocks fail closed.
+- Added `tests/test_mcp_approval_inbox.py` for cross-operator isolation, expiry filtering, rejected-ticket filtering, stable ordering/projection shape, and invalid input.
+- Alternatives: query all tickets and filter in application code (rejected: risks cross-operator leakage); expose raw arguments for convenience (rejected: may contain private data); query a minimal operator-scoped projection in SQLite (selected).
+- Changed paths: `agent-platform/agent_platform/mcp/approval_store.py`, `agent-platform/tests/test_mcp_approval_inbox.py`.
+- Commits: implementation `64aa6600262d1bd949e0ce95ec0dc6215440d6d0`; regression tests `3b1196dedfc2c6d902459329dbb8a33cbb1e65e5`.
+- Verification: GitHub writes succeeded. Source/test read-back is still required; Python tests, Ruff and mypy cannot run through the repository connector. No pass count is claimed.
+- Security review: the inbox projection is operator-scoped at the SQL query boundary; it does not authorize approval by itself. The eventual HTTP endpoint still needs authenticated identity binding, CSRF protection, rate limiting and a separate approve/reject action. Ticket IDs must be kept out of model prompts and logs.
+- Benchmark impact: no coding benchmark run; no token, latency or task-success improvement claimed. This creates the persistence seam for the approval UI.
+- Remaining risks: there is still no authenticated web approval inbox or API, and no MCP end-to-end acceptance suite. No GitHub MCP server credentials are configured by this change.
+- Next: add the authenticated, CSRF-protected operator endpoint around this projection and bind approve/reject actions to the authenticated subject; then execute the full approval/invocation suite in a real Python checkout.
+- No hosted CI; curriculum and `workflow-platform/` prototype untouched; not production-ready.
