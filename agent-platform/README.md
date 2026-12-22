@@ -177,3 +177,21 @@ Focused tests: `pytest -q tests/test_ollama_provider.py tests/test_ollama_stream
 ## Consequential MCP action classification
 
 The MCP catalog applies a conservative risk floor to common high-impact tool names: pull-request creation, merge, publish/release, deploy, delete/destroy, send, permission/grant/revoke, purchase, transfer and push operations are classified as consequential even if a tool server or a lower-risk override labels them otherwise. Consequential calls require a consequential grant and a fresh, exact-argument approval through the host. This is a defense-in-depth heuristic, not semantic understanding: custom tool names still require operator review and explicit risk classification. Unknown tools default to write, never read. See tests/test_mcp_consequential_risk_floor.py.
+
+
+## Authenticated approval API (new)
+
+A FastAPI router is available at `agent_platform.web.approvals.create_approval_router`.
+It exposes the operator-scoped pending inbox, decision history, session-bound CSRF
+token retrieval, and explicit approve/reject actions. The embedding application
+must inject a verified session dependency; this package does not pretend to
+authenticate users or provide a login system. CSRF decisions require
+`X-CSRF-Token`; identity is never accepted from request bodies. Arguments and
+argument hashes are not exposed by inbox responses.
+
+Install the new pinned dependency with `python -m pip install -e '.[dev]'`.
+See [approval API integration and security contract](docs/APPROVAL_WEB_API.md).
+
+Focused tests: `pytest -q tests/test_approval_web_api.py`. They are authored
+but have not been run in this GitHub-only environment. The router is an API
+slice, not a complete web UI or production deployment.
