@@ -52,17 +52,24 @@ _CONSEQUENTIAL_ACTION_TOKENS = frozenset({
 })
 
 
-def _requires_consequential_approval(tool_name: str) -> bool:
-    """Return whether a tool name signals a high-impact external side effect.
+def _requires_consequential_approval(
+    tool_name: str, annotations: Any = None
+) -> bool:
+    """Apply a conservative approval floor to names and MCP tool annotations.
 
-    This is a conservative floor, not a complete classifier. Unknown tools
-    remain writes by default; operators should explicitly classify every tool.
+    MCP annotations are server-supplied hints, not trusted authorization.
+    A destructiveHint can only raise the required risk; readOnlyHint can never
+    lower an operator's configured risk or bypass the approval boundary.
     """
     tokens = set(tool_name.casefold().replace("-", "_").split("_"))
-    return bool(tokens & _CONSEQUENTIAL_ACTION_TOKENS) or any(
+    name_requires_approval = bool(tokens & _CONSEQUENTIAL_ACTION_TOKENS) or any(
         phrase in tool_name.casefold()
         for phrase in ("create_pull_request", "open_pull_request", "push_changes")
     )
+    destructive_hint = (
+        isinstance(annotations, dict) and annotations.get("destructiveHint") is True
+    )
+    return name_requires_approval or destructive_hint
 
 
 class CatalogCache:
@@ -139,7 +146,7 @@ class CatalogCache:
             # as read-only, and an operator override must not accidentally make
             # externally consequential actions approval-free. Apply a conservative
             # name-based minimum risk; operators may always raise, never lower it.
-            if _requires_consequential_approval(name):
+            if _requires_consequential_approval(name, row.get("annotations")):
                 row["_risk"] = "consequential"
             else:
                 row["_risk"] = requested_risk
