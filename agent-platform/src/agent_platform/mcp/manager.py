@@ -207,6 +207,22 @@ class MCPManager:
             if key in self._connections:
                 existing = self._status.get(key)
                 if existing is not None and existing.state == "connected":
+                    # Idempotent start is safe only while the registered
+                    # configuration (including resolved secret identity) is
+                    # unchanged. Otherwise the old child/remote session remains
+                    # owned but must not be represented as the desired config.
+                    entry = next(
+                        (item for item in self.registry.list()
+                         if item.name.casefold() == key), None
+                    )
+                    if entry is None or not entry.enabled:
+                        raise PermissionError(
+                            "MCP server is disabled or removed; reconcile to stop the live connection"
+                        )
+                    if self._config_fingerprints.get(key) != self._config_fingerprint(entry):
+                        raise PermissionError(
+                            "MCP server configuration changed; reconcile before starting again"
+                        )
                     return existing
                 # A failed refresh can leave a transport owned but unhealthy.
                 # Reconcile must be able to recover it: close the old session
