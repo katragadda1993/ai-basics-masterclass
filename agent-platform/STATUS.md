@@ -1,3 +1,18 @@
+## Quality-gate record — 2026-12-22 (MCP destructive annotation approval floor)
+
+- Re-inspected the latest repository commits, MCP invocation gate, approval store, catalog risk classifier and existing invocation regression suite. Found a gap: a server-supplied MCP `annotations.destructiveHint=true` did not raise the risk floor when an operator risk override classified the tool as `read`. A destructive tool could therefore be made approval-free by a mistaken low-risk override.
+- Updated catalog classification so a positive destructive hint raises minimum risk to `consequential`. The hint is never trusted to grant access: `readOnlyHint` cannot lower operator-configured `write` or `consequential` risk. Unknown tools still default to write.
+- Added two regressions: destructive hint cannot be downgraded by a read override; read-only hint cannot downgrade an explicit write classification.
+- Alternatives: trust the MCP readOnlyHint (rejected: server metadata is untrusted); ignore all annotations (rejected: misses an explicit destructive signal); use destructiveHint only as a one-way risk escalation (selected).
+- Changed paths: `agent-platform/agent_platform/mcp/catalog.py`, `agent-platform/tests/test_mcp_invocation.py`, `agent-platform/IMPLEMENTATION-MATRIX.md`, `agent-platform/STATUS.md`.
+- Commits: implementation `d041d1c4576e117ca170e987c8704114042a2a4c`; regression tests `4ed9398a67adb089b814511d5129d34526a5f622`; matrix `2639f34cd488f86640d1d9c30e454589e442e237`; status record committed separately.
+- Verification: GitHub source writes and read-back only. No local checkout/runtime was exposed by the connected repository interface; pytest, Ruff, mypy and MCP integration tests were not run. No test pass count is claimed.
+- Protocol review: official MCP 2026-07-28 defines server tool annotations as hints and recommends human control for tool invocations. The new behavior treats destructiveHint as a conservative floor, not as authorization. Current Streamable HTTP is stateless and uses request-scoped POST JSON/SSE; this repository's SDK-v1 production adapter and SDK-v2 experimental adapter remain separate. Sources: https://modelcontextprotocol.org/specification/2026-07-28/server/tools ; https://modelcontextprotocol.org/specification/2026-07-28/basic/transports/streamable-http ; https://modelcontextprotocol.org/specification/2026-07-28/changelog.
+- Benchmark impact: no general coding or Linux kernel benchmark executed; no token, latency, task-success or cost improvement claimed. This closes a policy downgrade path in MCP catalog classification.
+- Remaining risks: tool-name heuristics and annotations are not sufficient to classify all external side effects. Unknown tools default to write, but operator policy still needs explicit review. The approval inbox, durable audit transaction, current-spec production transport and remote egress enforcement remain incomplete. Runtime tests remain pending.
+- Next milestone: extend risk classification tests across create/update/send/publish/deploy/delete/merge actions and connect the authenticated approval inbox to the invocation gate; then execute the MCP fixture acceptance suite in a real checkout.
+- No hosted CI added; curriculum and `workflow-platform/` prototype untouched; no production-readiness claim.
+
 ## Quality-gate record — 2026-12-22 (strict provider capability probe registration)
 
 - Re-inspected the current provider capability vocabulary, probe runner, probe tests and product status. Found that an adapter typo or unsupported feature name was accepted by the runner, included in observations, then silently omitted by `profile_from_probe`, leaving the profile field at unknown without a registration error.
