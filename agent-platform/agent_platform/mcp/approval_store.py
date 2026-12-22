@@ -100,10 +100,44 @@ class SQLiteApprovalStore:
 
     @staticmethod
     def _hash(value: dict[str, Any]) -> str:
-        raw = json.dumps(
-            value, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False
-        )
-        return hashlib.sha256(raw.encode()).hexdigest()
+        """Hash bounded JSON arguments without accepting ambiguous Python values.
+
+        The approval store is also a public security boundary: callers outside
+        the catalog validator must not be able to make it serialize arbitrary
+        objects, non-string keys, deeply nested structures or unbounded payloads.
+        """
+        if not isinstance(value, dict):
+            raise ValueError("approval arguments must be a JSON object")
+        pending: list[tuple[Any, int]] = [(value, 0)]
+        visited = 0
+        while pending:
+            current, depth = pending.pop()
+            visited += 1
+            if depth > 64:
+                raise ValueError("approval arguments exceeded maximum nesting depth")
+            if visited > 20_000:
+                raise ValueError("approval arguments exceeded maximum node count")
+            if isinstance(current, dict):
+                if any(not isinstance(key, str) for key in current):
+                    raise ValueError("approval argument object keys must be strings")
+                pending.extend((child, depth + 1) for child in current.values())
+            elif isinstance(current, list):
+                pending.extend((child, depth + 1) for child in current)
+            elif current is None or isinstance(current, (str, bool, int, float)):
+                continue
+            else:
+                raise ValueError("approval arguments must contain only JSON values")
+        try:
+            raw = json.dumps(
+                value, sort_keys=True, separators=(",", ":"), ensure_ascii=False,
+                allow_nan=False,
+            )
+            encoded = raw.encode("utf-8")
+        except (TypeError, ValueError, RecursionError) as exc:
+            raise ValueError("approval arguments are not valid finite JSON") from exc
+        if len(encoded) > 262_144:
+            raise ValueError("approval arguments exceeded the 256 KiB limit")
+        return hashlib.sha256(encoded).hexdigest()
 
     def issue(
         self, operator_id: str, server_id: str, tool_name: str,
