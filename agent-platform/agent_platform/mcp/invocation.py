@@ -103,14 +103,12 @@ class MCPInvocationGate:
             if approval_ticket is None:
                 await self._record("approval_denied", server_id, tool_name, risk)
                 raise PermissionError("a valid, unexpired approval is required")
-            # Persist the intent before consuming approval or resolving a transport.
-            # A missing or failing audit sink must never silently authorize a write.
+            # Record an attempt, not an authorization: approval has not yet
+            # been verified or consumed. This keeps audit semantics truthful.
             await self._record(
-                "write_authorized", server_id, tool_name, risk, required=True
+                "write_intent", server_id, tool_name, risk, required=True
             )
-            # Re-check the exact policy and schema after the awaited audit
-            # write. Otherwise a catalog update during that await could cause
-            # old-validated arguments to consume an approval under a new hash.
+            # Re-check the exact policy and schema after the awaited audit write.
             current_snapshot = self.catalog.snapshot(server_id, tool_name)
             current_tool = current_snapshot[1] if current_snapshot is not None else None
             if (
@@ -140,6 +138,34 @@ class MCPInvocationGate:
             ):
                 await self._record("approval_denied", server_id, tool_name, risk)
                 raise PermissionError("a valid, unexpired approval is required")
+            # This durable event is emitted only after the exact approval was
+            # consumed. If it fails, do not dispatch; the ticket stays spent.
+            await self._record(
+                "write_authorized", server_id, tool_name, risk, required=True
+            )
+            # The audit await above is another concurrency boundary. Re-check
+            # policy/schema after it, so a catalog refresh cannot race dispatch.
+            final_snapshot = self.catalog.snapshot(server_id, tool_name)
+            final_tool = final_snapshot[1] if final_snapshot is not None else None
+            if (
+                final_snapshot is None
+                or final_snapshot[0] != policy_hash
+                or final_tool.get("_risk") != risk
+            ):
+                await self._record("approval_denied", server_id, tool_name, risk)
+                raise PermissionError("catalog policy changed; a fresh approval is required")
+            try:
+                final_arguments = self.catalog.validate_tool_arguments(
+                    final_tool, tool_name, arguments
+                )
+            except ValueError:
+                await self._record("approval_denied", server_id, tool_name, risk)
+                raise PermissionError("catalog schema changed; a fresh approval is required") from None
+            if final_arguments != current_arguments:
+                await self._record("approval_denied", server_id, tool_name, risk)
+                raise PermissionError("catalog arguments changed; a fresh approval is required")
+            validated = final_arguments
+            tool = final_tool
 
         try:
             # Resolve the transport inside the guarded region: connector startup,
