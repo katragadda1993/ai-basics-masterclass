@@ -108,15 +108,19 @@ Tests added: `tests/test_diagnostic_traces.py` covers failure-category serializa
 
 ## Consequential MCP write audit invariant (new)
 
-A write or consequential MCP invocation now requires a configured audit sink that
-successfully persists a `write_authorized` intent event **before** its approval
-ticket is consumed and before the connection is resolved. If no sink is configured,
-or the sink raises, the invocation fails closed and the external tool is not called.
-The audit event contains only outcome, server ID, tool name and operator-owned risk
-classification; it never contains tool arguments or credentials. Configure this sink
-to use durable storage in the application composition root. The post-call outcome
-event is best-effort; the pre-call intent is the mandatory safety record. Read-only
-calls retain their existing behavior.
+A write or consequential MCP invocation requires a configured audit sink.
+The host first persists a `write_intent` event before checking/consuming the
+single-use approval ticket. Only after the exact operator-bound, argument-bound
+ticket is successfully consumed does it persist `write_authorized`; dispatch
+does not occur unless both required audit writes succeed. The catalog fingerprint,
+risk classification and validated arguments are rechecked across each awaited
+audit boundary to prevent a concurrent catalog refresh from authorizing stale
+behavior. If an audit write fails, the invocation fails closed; a ticket already
+consumed is deliberately not replayable. Events contain only outcome, server ID,
+tool name and operator-owned risk classification; they never contain tool
+arguments or credentials. Post-call outcome events remain best-effort, while
+pre-dispatch intent and authorization records are mandatory. Read-only calls
+retain their existing behavior.
 
 Regression tests cover absent and failing audit sinks and assert that the external
 connection receives no call. These tests are committed but require local execution
