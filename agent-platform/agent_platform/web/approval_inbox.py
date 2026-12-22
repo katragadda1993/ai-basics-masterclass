@@ -1,0 +1,105 @@
+"""Small, authenticated browser inbox for pending operator approvals.
+
+Uses a dependency-free HTML client. All dynamic values are rendered with
+textContent (never innerHTML); state-changing requests use the session-bound
+CSRF token exposed by the approval API.
+"""
+from __future__ import annotations
+
+from typing import Callable
+
+from fastapi import APIRouter, Depends
+from fastapi.responses import HTMLResponse
+
+from agent_platform.web.approvals import ApprovalSession
+
+
+_INBOX_HTML = """<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Agent Platform · Approvals</title>
+<style>
+:root{color-scheme:light dark;font:16px system-ui,sans-serif}
+body{max-width:900px;margin:3rem auto;padding:0 1rem;line-height:1.5}
+header{display:flex;align-items:center;justify-content:space-between;gap:1rem}
+h1{font-size:1.7rem}.muted{opacity:.72}.item{border:1px solid #8888;border-radius:12px;padding:1rem;margin:1rem 0}
+.meta{font: .85rem ui-monospace,monospace;overflow-wrap:anywhere}
+.actions{display:flex;gap:.75rem;margin-top:1rem}
+button{padding:.6rem 1rem;border-radius:8px;border:1px solid #888;cursor:pointer}
+button:disabled{opacity:.5;cursor:wait}button.approve{font-weight:650}
+#status{min-height:1.5rem}.danger{color:#d65b5b}
+</style>
+</head>
+<body>
+<header><h1>Pending approvals</h1><button id="refresh" type="button">Refresh</button></header>
+<p class="muted">Review each proposed external action before authorizing it. Approval is bound to the exact action and arguments recorded by the server.</p>
+<p id="status" role="status" aria-live="polite">Loading approvals…</p>
+<main id="items" aria-label="Pending approvals"></main>
+<script>
+"use strict";
+const root=document.getElementById("items");
+const statusNode=document.getElementById("status");
+let csrf="";
+function node(tag,text,cls){const e=document.createElement(tag);if(text!==undefined)e.textContent=String(text);if(cls)e.className=cls;return e;}
+async function request(path,options={}){
+ const response=await fetch(path,{credentials:"same-origin",...options});
+ if(!response.ok){const body=await response.json().catch(()=>({}));throw new Error(body.detail||("Request failed ("+response.status+")"));}
+ return response.status===204?null:response.json();
+}
+function render(items){
+ root.replaceChildren();
+ if(!items.length){root.append(node("p","No pending approvals."));return;}
+ for(const item of items){
+  const card=node("article",undefined,"item");
+  card.append(node("h2",item.tool||"Tool action"));
+  card.append(node("p","Server: "+(item.server_id||"unknown")));
+  card.append(node("p","Risk: "+(item.risk||"write")));
+  card.append(node("p","Expires: "+(item.expires||"not available"),"meta"));
+  card.append(node("p","Ticket: "+(item.ticket||""),"meta"));
+  const actions=node("div",undefined,"actions");
+  for(const [label,action,cls] of [["Approve","approve","approve"],["Reject","reject",""]]){
+   const button=node("button",label,cls);button.type="button";
+   button.addEventListener("click",async()=>{
+    button.disabled=true;statusNode.textContent=label+"ing…";
+    try{await request("/api/v1/approvals/"+action,{method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":csrf},body:JSON.stringify({ticket:item.ticket})});statusNode.textContent="Decision recorded.";await load();}
+    catch(error){statusNode.textContent=error.message;button.disabled=false;}
+   });
+   actions.append(button);
+  }
+  card.append(actions);root.append(card);
+ }
+}
+async function load(){
+ statusNode.textContent="Loading approvals…";
+ try{
+  const [token,data]=await Promise.all([request("/api/v1/approvals/csrf"),request("/api/v1/approvals?limit=100")]);
+  csrf=token.token;render(data.items||[]);statusNode.textContent=(data.items||[]).length+" pending approval(s).";
+ }catch(error){statusNode.textContent=error.message;root.replaceChildren();}
+}
+document.getElementById("refresh").addEventListener("click",load);
+load();
+</script>
+</body></html>"""
+
+
+def create_approval_inbox_router(
+    *, session_dependency: Callable[..., ApprovalSession],
+) -> APIRouter:
+    """Mount the inbox at /approvals; authentication is delegated to the host."""
+    router = APIRouter(tags=["approval-inbox"])
+
+    @router.get("/approvals", response_class=HTMLResponse)
+    def approval_inbox(
+        _session: ApprovalSession = Depends(session_dependency),
+    ) -> HTMLResponse:
+        return HTMLResponse(
+            _INBOX_HTML,
+            headers={"Cache-Control": "no-store", "Content-Security-Policy":
+                     "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; "
+                     "connect-src 'self'; base-uri 'none'; frame-ancestors 'none'"},
+        )
+
+    return router
