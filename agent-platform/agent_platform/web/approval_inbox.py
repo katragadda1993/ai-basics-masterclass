@@ -54,7 +54,7 @@ function render(items){
  if(!items.length){root.append(node("p","No pending approvals."));return;}
  for(const item of items){
   const card=node("article",undefined,"item");
-  card.append(node("h2",item.tool||"Tool action"));
+  card.append(node("h2",item.tool_name||"Tool action"));
   card.append(node("p","Server: "+(item.server_id||"unknown")));
   card.append(node("p","Risk: "+(item.risk||"write")));
   card.append(node("p","Expires: "+(item.expires||"not available"),"meta"));
