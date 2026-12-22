@@ -275,6 +275,17 @@ class StatelessMCPHTTPConnection:
         result = message.get("result")
         if not isinstance(result, dict):
             raise ValueError("MCP response result must be an object")
+        # Every result in protocol 2026-07-28 is explicitly complete or an
+        # interim multi-round-trip request. This adapter does not implement
+        # MRTR, so never let an input_required envelope masquerade as a
+        # completed tool/list/discovery result.
+        result_type = result.get("resultType")
+        if result_type == "input_required":
+            raise NotImplementedError(
+                "MCP multi-round-trip input is not supported by this transport"
+            )
+        if result_type != "complete":
+            raise ValueError("MCP result is missing or has an unsupported resultType")
         return result
 
     @staticmethod
