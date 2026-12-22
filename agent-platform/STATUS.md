@@ -1,5 +1,16 @@
 # Product status
 
+## Quality-gate record — 2026-12-23 (MCP repeated-start configuration guard)
+
+- Repository inspected: `MCPManager.start()` returned an existing connected status before checking whether the registry entry had been disabled, removed, or changed. Invocation was already denied by a separate check, but the lifecycle API could report a stale connection as successfully started.
+- Change committed: repeated start now verifies the live registry entry and its configuration/secret fingerprint before returning an existing connected status. Disabled/removed or changed entries fail closed and direct the operator to reconcile. Reconcile remains responsible for stopping stale connections before starting desired ones.
+- Regression tests added: disabled connected server is not accepted by repeated start; changed configuration is rejected and explicit reconcile replaces the stale session.
+- Runtime pytest, Ruff, mypy, dependency/security scans and smoke tests: not run; repository connector access only, no local checkout.
+- Benchmark impact: not measured. This closes a lifecycle-state consistency gap; no coding-agent performance claim.
+- Residual risk: a rejected repeated start deliberately retains ownership of the old connection until explicit stop/reconcile. Operators must use reconcile after registry edits. DNS rebinding protection for allowlisted remote hostnames still requires network-level egress enforcement.
+- No external MCP server or GitHub credentials were used. No hosted CI configuration changed.
+
+
 Last repository update: 2026-12-12
 
 | Area | Status | Evidence / limitation |
