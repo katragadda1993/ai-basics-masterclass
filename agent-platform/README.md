@@ -61,6 +61,15 @@ Do not mark a tool read-only unless its behavior has been independently reviewed
 
 No hosted CI configuration is added.
 
+## Stateless MCP result-envelope guard (2026-12-22)
+
+The experimental 2026-07-28 HTTP adapter validates the required `resultType`
+on every successful JSON-RPC response. Ordinary results must be
+`resultType: "complete"`; interim `input_required` results fail explicitly
+because MRTR is not implemented; missing or unknown values fail closed. This
+prevents an interim request from being mistaken for tool output. Focused
+contract tests are in `tests/test_stateless_result_envelopes.py`.
+
 ## MCP registry lifecycle invariant
 
 Repeated enable/disable settings updates are idempotent. Reapplying `enabled=true` to an already-enabled, connected server preserves its live transport and `CONNECTED` state; it must not silently orphan a session or trigger a second connection. A regression test covers the repeated-enable path. Run `pytest -q tests/test_mcp_registry.py` from this folder to verify locally.
