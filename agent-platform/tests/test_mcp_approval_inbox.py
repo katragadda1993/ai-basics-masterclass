@@ -96,3 +96,16 @@ def test_keyset_cursor_requires_both_fields_and_valid_values(tmp_path):
         store.list_pending("operator-a", after_expires=float("inf"), after_ticket="ticket")
     with pytest.raises(ValueError, match="after_ticket"):
         store.list_pending("operator-a", after_expires=1, after_ticket="")
+
+
+def test_pending_inbox_query_uses_operator_expiry_index(tmp_path):
+    store = SQLiteApprovalStore(str(tmp_path / "approvals.sqlite"))
+    with store._connect() as db:
+        plan = db.execute(
+            "EXPLAIN QUERY PLAN SELECT id FROM approvals "
+            "WHERE operator_id=? AND state='pending' AND expires>? "
+            "ORDER BY expires ASC, id ASC LIMIT ?",
+            ("operator-a", 0, 50),
+        ).fetchall()
+    details = " ".join(row["detail"] for row in plan)
+    assert "idx_approvals_inbox" in details
