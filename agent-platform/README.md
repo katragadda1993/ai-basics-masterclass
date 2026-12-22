@@ -200,3 +200,16 @@ slice, not a complete web UI or production deployment.
 ## Revocable browser sessions
 
 `agent_platform.web.sessions.SQLiteSessionStore` issues opaque session tokens after an upstream login has authenticated an operator, persists only SHA-256 token digests, enforces expiry, and supports explicit revocation. `approval_session_dependency()` validates the HttpOnly browser cookie and projects trusted identity into the approval API. `set_session_cookie()` defaults to Secure, HttpOnly, SameSite=Strict. No login/SSO/MFA endpoint is included; never expose session creation to unauthenticated callers. See [session integration guide](docs/WEB_SESSIONS.md). Tests are authored but runtime verification is pending.
+
+
+## Minimal browser approval inbox (new)
+
+A small dependency-free approval page is available at `/approvals` through
+`agent_platform.web.create_approval_inbox_router`. It requires the same trusted
+session dependency as the approval API and never creates sessions or authenticates
+users itself. Approve/reject requests use the API's session-bound CSRF token;
+dynamic UI values are rendered with `textContent`. See
+[approval inbox integration](docs/APPROVAL_INBOX.md).
+
+Focused tests: `pytest -q tests/test_approval_inbox.py tests/test_approval_web_api.py tests/test_web_sessions.py`.
+Tests are authored but not executed in the GitHub connector environment.
