@@ -65,3 +65,8 @@ No coding benchmark or provider comparison was run. No task success, latency, to
 Implement the authenticated operator approval inbox API and browser decision flow with CSRF protection, identity binding, stale-policy invalidation and explicit approve/reject auditing. Then execute the full MCP approval/invocation test set in a local checkout.
 
 No hosted CI added. Curriculum and workflow-platform prototype remain untouched. Not production-ready.
+
+
+## Follow-up test review
+
+A read-back review found that the pre-existing expired-record fixture used the same creation time as the valid record, so it was not expired at the assertion timestamp. Corrected its creation timestamp to 10 (expiry 70) while the inbox is queried at 120. This prevents a false-negative fixture from masking the actual expiry filter. Commit: f2355a613f6174ca03a77fcb3e2aa17ee301697f. Runtime tests remain unexecuted.
