@@ -52,6 +52,18 @@ _CONSEQUENTIAL_ACTION_TOKENS = frozenset({
 })
 
 
+_WRITE_ACTION_TOKENS = frozenset({
+    "close", "comment", "create", "edit", "open", "submit", "update",
+    "upload", "write",
+})
+
+
+def _requires_write_approval(tool_name: str) -> bool:
+    """Infer a minimum write risk from common mutation verbs."""
+    tokens = set(tool_name.casefold().replace("-", "_").split("_"))
+    return bool(tokens & _WRITE_ACTION_TOKENS)
+
+
 def _requires_consequential_approval(
     tool_name: str, annotations: Any = None
 ) -> bool:
@@ -142,12 +154,12 @@ class CatalogCache:
             requested_risk = overrides.get(name, "write")
             if requested_risk not in {"read", "write", "consequential"}:
                 raise ValueError(f"invalid operator risk classification for {name!r}")
-            # Tool metadata is untrusted. A server may describe a mutating tool
-            # as read-only, and an operator override must not accidentally make
-            # externally consequential actions approval-free. Apply a conservative
-            # name-based minimum risk; operators may always raise, never lower it.
+            # Tool metadata and operator overrides must never downgrade an
+            # action inferred to mutate external state. Overrides may raise risk.
             if _requires_consequential_approval(name, row.get("annotations")):
                 row["_risk"] = "consequential"
+            elif _requires_write_approval(name):
+                row["_risk"] = "write" if requested_risk == "read" else requested_risk
             else:
                 row["_risk"] = requested_risk
             encoded = json.dumps(
