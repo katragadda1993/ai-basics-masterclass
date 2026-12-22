@@ -40,6 +40,17 @@ class SQLiteApprovalStore:
                 "CREATE INDEX IF NOT EXISTS idx_approvals_inbox "
                 "ON approvals(operator_id, state, expires, id)"
             )
+            db.execute(
+                "CREATE TABLE IF NOT EXISTS approval_events ("
+                "event_id INTEGER PRIMARY KEY AUTOINCREMENT, ticket_id TEXT NOT NULL, "
+                "operator_id TEXT NOT NULL, server_id TEXT NOT NULL, tool_name TEXT NOT NULL, "
+                "decision TEXT NOT NULL CHECK(decision IN ('approved','rejected')), "
+                "occurred_at REAL NOT NULL)"
+            )
+            db.execute(
+                "CREATE INDEX IF NOT EXISTS idx_approval_events_operator "
+                "ON approval_events(operator_id, event_id DESC)"
+            )
 
     @staticmethod
     def _timestamp(now: float | None) -> float:
@@ -169,7 +180,8 @@ class SQLiteApprovalStore:
         with self._connect() as db:
             db.execute("BEGIN IMMEDIATE")
             row = db.execute(
-                "SELECT state, expires, operator_id FROM approvals WHERE id=?", (ticket,)
+                "SELECT state, expires, operator_id, server_id, tool_name "
+                "FROM approvals WHERE id=?", (ticket,)
             ).fetchone()
             ok = bool(
                 row and row["state"] == "pending" and row["expires"] > stamp
@@ -180,6 +192,12 @@ class SQLiteApprovalStore:
                     "UPDATE approvals SET state='approved' WHERE id=? AND state='pending'",
                     (ticket,),
                 )
+                db.execute(
+                    "INSERT INTO approval_events "
+                    "(ticket_id,operator_id,server_id,tool_name,decision,occurred_at) "
+                    "VALUES(?,?,?,?,?,?)",
+                    (ticket, operator_id, row["server_id"], row["tool_name"], "approved", stamp),
+                )
             db.execute("COMMIT")
         return ok
 
@@ -188,7 +206,8 @@ class SQLiteApprovalStore:
         with self._connect() as db:
             db.execute("BEGIN IMMEDIATE")
             row = db.execute(
-                "SELECT state, expires, operator_id FROM approvals WHERE id=?", (ticket,)
+                "SELECT state, expires, operator_id, server_id, tool_name "
+                "FROM approvals WHERE id=?", (ticket,)
             ).fetchone()
             ok = bool(
                 row and row["state"] == "pending" and row["expires"] > stamp
@@ -196,6 +215,12 @@ class SQLiteApprovalStore:
             )
             if ok:
                 db.execute("UPDATE approvals SET state='rejected' WHERE id=?", (ticket,))
+                db.execute(
+                    "INSERT INTO approval_events "
+                    "(ticket_id,operator_id,server_id,tool_name,decision,occurred_at) "
+                    "VALUES(?,?,?,?,?,?)",
+                    (ticket, operator_id, row["server_id"], row["tool_name"], "rejected", stamp),
+                )
             db.execute("COMMIT")
         return ok
 
@@ -230,3 +255,40 @@ class SQLiteApprovalStore:
                 )
             db.execute("COMMIT")
         return ok
+
+    def list_events(
+        self, operator_id: str, *, limit: int = 100, before_event_id: int | None = None,
+    ) -> list[dict[str, Any]]:
+        """List decision events for one operator; never expose tool arguments."""
+        if not isinstance(operator_id, str) or not operator_id.strip():
+            raise ValueError("operator_id must be a non-empty string")
+        if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 500:
+            raise ValueError("limit must be an integer in [1, 500]")
+        if before_event_id is not None and (
+            isinstance(before_event_id, bool) or not isinstance(before_event_id, int)
+            or before_event_id < 1
+        ):
+            raise ValueError("before_event_id must be a positive integer")
+        with self._connect() as db:
+            if before_event_id is None:
+                rows = db.execute(
+                    "SELECT event_id,ticket_id,operator_id,server_id,tool_name,decision,occurred_at "
+                    "FROM approval_events WHERE operator_id=? ORDER BY event_id DESC LIMIT ?",
+                    (operator_id, limit),
+                ).fetchall()
+            else:
+                rows = db.execute(
+                    "SELECT event_id,ticket_id,operator_id,server_id,tool_name,decision,occurred_at "
+                    "FROM approval_events WHERE operator_id=? AND event_id<? "
+                    "ORDER BY event_id DESC LIMIT ?",
+                    (operator_id, before_event_id, limit),
+                ).fetchall()
+        return [
+            {
+                "event_id": row["event_id"], "ticket": row["ticket_id"],
+                "operator_id": row["operator_id"], "server_id": row["server_id"],
+                "tool_name": row["tool_name"], "decision": row["decision"],
+                "occurred_at": float(row["occurred_at"]),
+            }
+            for row in rows
+        ]
