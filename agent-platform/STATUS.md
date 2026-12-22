@@ -432,3 +432,15 @@
 - No hosted CI added; curriculum and `workflow-platform/` prototype untouched; no production-readiness claim.
 
 - Follow-up review caught and fixed IPv6 literal URL formatting; added a dedicated `http://[::1]:11434` mock-transport regression case. Follow-up commits: IPv6 URL fix `7d924af57fc2a54a6f68cf4d7219cbbf8ea1a0f9`; IPv6 test `7c54efea14f6c8195f26b2b7802f245dcf426bd2`; explicit matrix section `fe3562f87fd1f36db8da51323012540e6c7ad9fe`.
+
+## Session 59 — MCP approval expiry input hardening
+
+- Implemented bounded integer TTL (1–86,400 seconds); rejects booleans, fractions, strings and out-of-range values.
+- Injected timestamps must be finite numeric values; boolean, string, NaN and infinities fail closed.
+- Regression cases added to tests/test_mcp_approval_binding_regressions.py.
+- Commits: implementation 9dde4a73d578c656f1d2f32224a13ca319556892; tests c22a258fe4ef212672ee16ce81b8b44410c7ac3b.
+- Verification: GitHub write/read-back only; pytest, Ruff, mypy and smoke tests not run. No pass count claimed.
+- Benchmark impact: no coding benchmark executed; no performance claim.
+- Remaining risks: runtime verification, authenticated approval inbox/UI and full two-server MCP acceptance suite remain outstanding.
+- Next: run approval-store and invocation regressions locally, then implement authenticated approval-inbox endpoints with CSRF protection and stale-policy invalidation.
+- No hosted CI; curriculum/prototype untouched; not production-ready.
