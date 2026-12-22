@@ -601,3 +601,35 @@ def test_read_only_hint_does_not_lower_operator_write_classification(tmp_path):
     tool = catalog.find("untrusted-server", "sync_records")
     assert tool is not None
     assert tool["_risk"] == "write"
+
+
+@pytest.mark.parametrize("tool_name", ["create_issue", "update_file", "upload_document"])
+def test_operator_read_override_cannot_downgrade_inferred_mutation(tool_name):
+    catalog = CatalogCache()
+    catalog.update(
+        "remote",
+        [{
+            "name": tool_name,
+            "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False},
+        }],
+        risk_overrides={tool_name: "read"},
+    )
+    tool = catalog.find("remote", tool_name)
+    assert tool is not None
+    assert tool["_risk"] == "write"
+
+
+@pytest.mark.parametrize("tool_name", ["delete_file", "merge_pull_request", "send_message"])
+def test_consequential_actions_remain_above_write_floor(tool_name):
+    catalog = CatalogCache()
+    catalog.update(
+        "remote",
+        [{
+            "name": tool_name,
+            "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False},
+        }],
+        risk_overrides={tool_name: "read"},
+    )
+    tool = catalog.find("remote", tool_name)
+    assert tool is not None
+    assert tool["_risk"] == "consequential"
