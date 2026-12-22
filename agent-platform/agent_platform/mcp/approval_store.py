@@ -42,7 +42,9 @@ class SQLiteApprovalStore:
             raise ValueError("now must be a finite timestamp")
         return float(stamp)
 
-    def list_pending(self, operator_id: str, *, now: float | None = None) -> list[dict[str, Any]]:
+    def list_pending(
+        self, operator_id: str, *, now: float | None = None, limit: int = 100
+    ) -> list[dict[str, Any]]:
         """Return unexpired approval requests for one authenticated operator.
 
         Deliberately excludes argument payloads and their hashes. The ticket ID
@@ -51,13 +53,15 @@ class SQLiteApprovalStore:
         """
         if not isinstance(operator_id, str) or not operator_id.strip():
             raise ValueError("operator_id must be a non-empty string")
+        if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 500:
+            raise ValueError("limit must be an integer in [1, 500]")
         stamp = self._timestamp(now)
         with self._connect() as db:
             rows = db.execute(
                 "SELECT id, operator_id, server_id, tool_name, expires, state "
                 "FROM approvals WHERE operator_id=? AND state='pending' AND expires>? "
-                "ORDER BY expires ASC, id ASC",
-                (operator_id, stamp),
+                "ORDER BY expires ASC, id ASC LIMIT ?",
+                (operator_id, stamp, limit),
             ).fetchall()
         return [
             {
