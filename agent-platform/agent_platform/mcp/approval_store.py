@@ -37,7 +37,7 @@ class SQLiteApprovalStore:
 
     @staticmethod
     def _timestamp(now: float | None) -> float:
-        stamp = self._timestamp(now)
+        stamp = time.time() if now is None else now
         if isinstance(stamp, bool) or not isinstance(stamp, (int, float)) or not math.isfinite(stamp):
             raise ValueError("now must be a finite timestamp")
         return float(stamp)
