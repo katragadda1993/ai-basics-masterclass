@@ -8,7 +8,10 @@ For the next page, pass the final row's `expires` and `ticket` as
 Both cursor fields are mandatory together. The timestamp must be finite and
 the ticket must be non-empty. Page size is an integer from 1 through 500.
 Ordering is `expires ASC, id ASC`; the unique ticket tie-breaker makes the
-cursor deterministic when multiple approvals share an expiry time.
+cursor deterministic when multiple approvals share an expiry time. SQLite
+creates `idx_approvals_inbox(operator_id, state, expires, id)` after additive
+column migrations so existing databases receive the same access path. This
+matches the equality filters followed by the expiry range/order and cursor key.
 
 The SQL query continues to enforce operator identity, pending state and
 non-expired state before returning rows. Arguments and argument hashes are
