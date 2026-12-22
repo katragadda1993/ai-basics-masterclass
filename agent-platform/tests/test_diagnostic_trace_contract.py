@@ -63,3 +63,54 @@ def test_trace_rejects_unbounded_or_control_character_labels(label: str) -> None
             elapsed_ms=0,
             safe_code=label,
         )
+
+
+@pytest.mark.parametrize("status", ["pending", "success", "ERROR", "", None])
+def test_trace_rejects_unknown_runtime_status(status: object) -> None:
+    with pytest.raises(ValueError):
+        DiagnosticTrace(
+            trace_id=str(uuid4()),
+            task_id=str(uuid4()),
+            stage="provider",
+            status=status,  # type: ignore[arg-type]
+            elapsed_ms=0,
+        )
+
+
+@pytest.mark.parametrize("category", ["unknown", "prompt_injection", "", None])
+def test_trace_rejects_unknown_runtime_failure_category(category: object) -> None:
+    if category is None:
+        return
+    with pytest.raises(ValueError):
+        DiagnosticTrace(
+            trace_id=str(uuid4()),
+            task_id=str(uuid4()),
+            stage="provider",
+            status="error",
+            elapsed_ms=0,
+            failure_category=category,  # type: ignore[arg-type]
+        )
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("elapsed_ms", True),
+        ("elapsed_ms", "12"),
+        ("input_tokens", True),
+        ("output_tokens", -1),
+        ("cache_hit", "false"),
+        ("provider", 123),
+    ],
+)
+def test_trace_rejects_wrong_runtime_field_types(field: str, value: object) -> None:
+    kwargs: dict[str, object] = {
+        "trace_id": str(uuid4()),
+        "task_id": str(uuid4()),
+        "stage": "provider",
+        "status": "error",
+        "elapsed_ms": 0,
+    }
+    kwargs[field] = value
+    with pytest.raises(ValueError):
+        DiagnosticTrace(**kwargs)  # type: ignore[arg-type]
