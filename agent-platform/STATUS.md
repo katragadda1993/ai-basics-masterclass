@@ -1,3 +1,16 @@
+## Quality-gate record — 2026-12-22 (approval timestamp recursion fix)
+
+- Re-inspected the latest approval store and regression tests. Found a blocking defect in `_timestamp`: it called itself recursively instead of selecting the wall clock when `now` was omitted. Every approval issue/approve/reject/consume operation would therefore fail with recursion rather than validate an expiry timestamp.
+- Fixed the default to use `time.time()` only when `now is None`; explicit values still reject booleans, non-numbers and non-finite timestamps.
+- Added a regression covering default wall-clock selection, finite integer/fractional timestamps and an approval issued with the default clock.
+- Alternatives: remove timestamp injection (rejected: breaks deterministic expiry tests); catch recursion exceptions (rejected: masks a programming defect); restore the intended wall-clock fallback and keep strict validation (selected).
+- Changed paths: `agent-platform/agent_platform/mcp/approval_store.py`, `agent-platform/tests/test_mcp_approval_binding_regressions.py`.
+- Commits: source `e1b05f628ca9b42a4af558f61120007ed4822352`; regression `cbe9bdee2d4992d7b4d05b9c3e17bbc1d7223475`.
+- Verification: GitHub source update succeeded. Runtime pytest/Ruff/mypy were not available through this connector; no test pass count claimed. GitHub read-back is the next check.
+- Benchmark impact: no coding benchmark run. This restores basic approval-store operability; task-success, token, latency and cost gains are unmeasured.
+- Remaining risks: the prior timestamp regressions were authored but had not been executed, which is why this defect escaped. Full local test suite and MCP transport acceptance tests remain mandatory.
+- Next: run `pytest tests/test_mcp_approval_binding_regressions.py tests/test_mcp_invocation.py` in a real checkout, then integrate authenticated approval inbox actions. No hosted CI; no curriculum/prototype changes; not production-ready.
+
 ## Quality-gate record — 2026-12-22 (MCP inferred mutation risk floor)
 
 - Re-inspected catalog classifier and tests. Common mutation verbs (create/update/upload/comment/close) were not covered by the consequential-action floor, so a mistaken operator read override could bypass write approval.
