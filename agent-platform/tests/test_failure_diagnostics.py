@@ -23,7 +23,7 @@ def make(**overrides):
 def test_trace_has_stable_shape_and_unique_id():
     first, second = make(), make()
     assert first.trace_id != second.trace_id
-    assert first.to_dict()["category"] == FailureCategory.PROVIDER_PROTOCOL
+    assert first.to_dict()["category"] == "provider_protocol"
     assert first.task_id == "task-123"
 
 
@@ -81,7 +81,7 @@ def test_category_must_be_enum_not_untrusted_string():
 
 
 def test_message_is_bounded_and_redacted():
-    trace = make(message="x" * 900 + " api_key=hidden-secret")
+    trace = make(message="api_key=hidden-secret " + "x" * 900)
     assert len(trace.message) <= 512
     assert "hidden-secret" not in trace.message
 
