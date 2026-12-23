@@ -556,3 +556,17 @@
 - Verification: GitHub writes/read-back only. Runtime pytest, Ruff, mypy, Docker and MCP acceptance tests were not run; no pass count claimed.
 - Next: session-authenticated approval inbox with CSRF-bound approve/reject and durable audit; then run local regression and MCP integration suites.
 - No hosted CI; curriculum and `workflow-platform/` prototype unchanged; not production-ready.
+
+
+## Quality-gate record — 2026-12-23 (MCP SDK release-pin verification)
+
+- Re-inspected `main` and the prior development branch. The prior run's claimed `mcp==1.30.1` correction was not reliable: `main` pinned 1.30.1 while its compatibility document still described 1.30.0; the prior branch instead pinned 1.30.0 and asserted it in a test, but was a separate branch and did not repair `main`.
+- Checked the official Python SDK release page and PyPI on 2026-12-23. The official release page lists v2.4.1 (2026-12-21) as current stable and v1.30.0 as the latest displayed v1 maintenance release. PyPI's release history likewise lists 1.30.0 and does not list 1.30.1. v1 is maintenance-only; v2 is current stable. Sources: https://github.com/modelcontextprotocol/python-sdk/releases ; https://pypi.org/project/mcp/ ; https://github.com/modelcontextprotocol/python-sdk/blob/main/VERSIONING.md.
+- Created a clean branch from current main: `automation/mcp-pypi-pin-verification`. Corrected the direct pin to the published v1.30.0 package, aligned the compatibility document, and added a regression test that checks the pin and protocol/version distinction.
+- Alternatives: jump to v2.4.1 immediately (rejected: documented adapter uses v1 APIs and 2025-11-25 session protocol; migration is breaking); retain 1.30.1 (rejected: not listed in official release history/PyPI evidence); pin latest verifiable v1 maintenance release 1.30.0 and keep v2 migration separate (selected).
+- Changed paths: `agent-platform/pyproject.toml`, `agent-platform/docs/MCP_PROTOCOL_COMPATIBILITY.md`, `agent-platform/tests/test_mcp_sdk_release_pin.py`, `agent-platform/STATUS.md`.
+- Commits: `bcae2ef0eb955a7ee80623182e0f28f59413a106` (dependency); `fd9b2eff2b1d2061079c04fd6b98dd2ddf5b468d` (compatibility doc); `331ee58b5cea728c3e4e9ffc62f6a04e0390ea41` (regression test); status record follows.
+- Verification: official release/PyPI lookups; GitHub branch creation; three commits; read-back of all three changed files; compare confirms 3 commits ahead, 0 behind main. Runtime pytest, dependency resolution, lock generation, Ruff, mypy and Docker smoke tests were not available and were not run. No test pass count claimed.
+- Security note: pinning 1.30.0 includes the official v1 fix for cross-origin redirect credential leakage (GHSA-5h93-6whr-6q8j). The adapter still has its separately documented DNS-rebinding/remote egress limitations.
+- Benchmark impact: no model or coding benchmark executed; no performance or task-success improvement claimed.
+- Next: verify all dependencies with a clean Python 3.11+ resolver and generate the lockfile; then run approval and MCP transport tests. Continue the SDK v2 migration as a separate vertical slice. No hosted CI; curriculum and workflow-platform prototype untouched; not production-ready.
