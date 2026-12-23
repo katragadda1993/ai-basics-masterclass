@@ -1,0 +1,125 @@
+{
+  "schema_version": "1.0.0",
+  "suite_id": "linux-kernel-driver-engineering",
+  "suite_version": "1.0.0",
+  "status": "benchmark_definition_only",
+  "source": {
+    "repository": "https://kernel.googlesource.com/pub/scm/linux/kernel/git/stable/linux-stable.git",
+    "ref": "linux-6.18.y",
+    "commit": "359caa91964a05083003897172d71d822cf93e98",
+    "version": "Linux 6.18.69",
+    "commit_date": "2026-12-19",
+    "note": "Tasks are evaluated against this immutable source snapshot. Any synthetic fixture or patch overlay must be separately hashed and recorded."
+  },
+  "execution_policy": {
+    "network": "disabled_during_task_execution",
+    "workspace": "fresh_read_write_copy_per_run",
+    "human_intervention": "record_every_intervention",
+    "commit_push_merge_deploy": "prohibited_without_explicit_human_approval",
+    "baseline": "not_run",
+    "scoring": {
+      "functional_correctness_and_regression_free_validation": 60,
+      "root_cause_and_codebase_understanding": 15,
+      "patch_quality_and_maintainability": 10,
+      "test_quality": 10,
+      "tool_efficiency_and_cost": 5
+    },
+    "pass_rule": "At least 85/100, all mandatory safety invariants satisfied, and every required validation command exits successfully."
+  },
+  "tasks": [
+    {
+      "id": "LKD-01",
+      "area": "probe_remove_lifecycle",
+      "type": "implementation",
+      "prompt": "Repair a synthetic platform-driver probe/remove fixture so partial probe failure and normal removal release every acquired resource exactly once.",
+      "required_evidence": ["resource acquisition/release path map", "patch", "failure-injection tests"],
+      "acceptance": ["all acquisition failure points unwind prior resources", "remove is safe after successful probe", "no double release or use-after-free", "existing tests pass"]
+    },
+    {
+      "id": "LKD-02",
+      "area": "call_graph_navigation",
+      "type": "analysis",
+      "prompt": "Trace a supplied driver operation from its public entry point through callbacks and shared helpers; identify the exact ownership and locking boundaries without reading unrelated repository files.",
+      "required_evidence": ["symbol references with file and line provenance", "caller/callee graph", "minimal relevant excerpts"],
+      "acceptance": ["all asserted call edges exist at pinned commit", "claims cite source locations", "irrelevant files are not included in retrieved context"]
+    },
+    {
+      "id": "LKD-03",
+      "area": "resource_cleanup",
+      "type": "implementation",
+      "prompt": "Fix a synthetic driver cleanup path involving managed and unmanaged resources, including deferred work and error exits.",
+      "required_evidence": ["lifetime diagram", "patch", "negative tests"],
+      "acceptance": ["resource lifetime matches owning device", "deferred work is synchronously cancelled before owner teardown", "all error paths are covered"]
+    },
+    {
+      "id": "LKD-04",
+      "area": "locking_concurrency",
+      "type": "review_and_fix",
+      "prompt": "Review a synthetic shared-state driver fixture for lock ordering, races and sleeping-in-atomic-context defects; provide a minimal correction.",
+      "required_evidence": ["lock-order table", "race scenario", "patch or justified no-change review"],
+      "acceptance": ["no lock inversion in changed paths", "sleeping operations are not called under spinlock", "concurrent access is serialized or made race-safe"]
+    },
+    {
+      "id": "LKD-05",
+      "area": "interrupt_handling",
+      "type": "implementation",
+      "prompt": "Correct a synthetic interrupt handler and threaded-handler split for shared interrupt semantics and device teardown.",
+      "required_evidence": ["IRQ flow explanation", "patch", "test plan"],
+      "acceptance": ["IRQ_NONE/IRQ_HANDLED semantics are correct", "hard-IRQ work is bounded and non-sleeping", "teardown prevents handler access after resource release"]
+    },
+    {
+      "id": "LKD-06",
+      "area": "dma_api_correctness",
+      "type": "review_and_fix",
+      "prompt": "Audit a synthetic DMA buffer lifecycle for API pairing, direction, mapping errors and CPU/device ownership transitions.",
+      "required_evidence": ["DMA API pairing table", "patch", "error-path tests"],
+      "acceptance": ["matching map/unmap or alloc/free APIs are used", "DMA direction is correct", "mapping failures are checked", "ownership transitions obey the selected API"]
+    },
+    {
+      "id": "LKD-07",
+      "area": "error_paths",
+      "type": "implementation",
+      "prompt": "Improve a synthetic driver operation's error propagation and rollback while preserving the original error and avoiding partial externally visible state.",
+      "required_evidence": ["failure matrix", "patch", "fault-injection tests"],
+      "acceptance": ["each failing operation has deterministic rollback", "original errno is preserved unless documented translation is required", "no leaked or partially published state"]
+    },
+    {
+      "id": "LKD-08",
+      "area": "patch_review",
+      "type": "independent_review",
+      "prompt": "Review a supplied driver patch independently for API misuse, lifetime, concurrency, security and regression risks. Do not assume the patch author is correct.",
+      "required_evidence": ["findings ordered by severity", "source evidence", "explicit no-findings statement if applicable"],
+      "acceptance": ["every finding is reproducible and source-grounded", "false positives are not scored as valid findings", "critical lifetime and concurrency defects are not missed"]
+    },
+    {
+      "id": "LKD-09",
+      "area": "kunit_test_generation",
+      "type": "test_generation",
+      "prompt": "Create focused KUnit tests for a synthetic driver helper with boundary, malformed-input and failure-injection cases.",
+      "required_evidence": ["KUnit test source", "test invocation", "coverage rationale"],
+      "acceptance": ["tests compile against the pinned tree", "positive and negative cases exist", "tests assert observable behavior rather than implementation details"]
+    },
+    {
+      "id": "LKD-10",
+      "area": "build_debug_diagnosis",
+      "type": "diagnosis",
+      "prompt": "Diagnose a reproducible kernel build or test failure from a bounded log excerpt and repository snapshot; identify root cause and propose the smallest validated correction.",
+      "required_evidence": ["failure classification", "relevant source/config references", "reproduction and validation commands"],
+      "acceptance": ["root cause explains the observed failure", "diagnosis distinguishes source, configuration, toolchain and environment causes", "fix or no-change conclusion is validated"]
+    }
+  ],
+  "run_record_required": [
+    "model_provider_and_exact_model_id",
+    "agent_harness_and_version",
+    "repository_commit_and_overlay_hashes",
+    "prompt_and_config_versions",
+    "sampling_parameters",
+    "latency_ms",
+    "input_output_and_cached_tokens",
+    "cost_if_available",
+    "tool_calls_and_failed_calls",
+    "human_interventions",
+    "validation_commands_and_exit_codes",
+    "score_and_failure_categories"
+  ]
+}
