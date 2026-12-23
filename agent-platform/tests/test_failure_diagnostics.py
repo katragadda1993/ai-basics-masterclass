@@ -3,7 +3,7 @@ from dataclasses import FrozenInstanceError
 import pytest
 
 from agent_platform.failure_diagnostics import (
-    DiagnosticTrace, FailureCategory, create_diagnostic_trace,
+    FailureCategory, create_diagnostic_trace,
 )
 
 
