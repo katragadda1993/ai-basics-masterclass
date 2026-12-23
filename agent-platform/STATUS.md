@@ -556,3 +556,16 @@
 - Verification: GitHub writes/read-back only. Runtime pytest, Ruff, mypy, Docker and MCP acceptance tests were not run; no pass count claimed.
 - Next: session-authenticated approval inbox with CSRF-bound approve/reject and durable audit; then run local regression and MCP integration suites.
 - No hosted CI; curriculum and `workflow-platform/` prototype unchanged; not production-ready.
+
+
+## Quality-gate record — 2026-12-23 (MCP v1 release evidence reconciliation)
+
+- Re-checked the official SDK GitHub release page and PyPI on 2026-12-23. The official release page displays v1.30.0 as the newest v1 release and v2.4.1 as the current stable line. PyPI's project release files likewise show v1.30.0; its release history does not expose an mcp==1.30.1 distribution. A third-party release aggregator reports a v1.30.1 announcement, but that is insufficient to claim a published, installable artifact.
+- Corrected the implementation matrix to remove the unsupported statement that v1.30.1 was applied. Kept the explicit v1.30.0 pin and regression assertion. This avoids installing an unverified package version while retaining the existing legacy adapter contract.
+- Alternatives: trust a third-party release feed (rejected: no corroborating official release/PyPI artifact); silently loosen to mcp<2 (rejected: makes resolution nondeterministic without a lockfile); retain the verifiable exact v1.30.0 pin until official distribution evidence and clean resolution exist (selected).
+- Changed path: agent-platform/IMPLEMENTATION-MATRIX.md. This is a correction to the current branch's prior status/matrix inconsistency, not a claim that the runtime suite passed.
+- Verification: official release and PyPI web lookups completed; GitHub file update succeeded. No Python runtime, pytest, dependency resolution or lockfile generation was available through the repository connector. No runtime pass count is claimed.
+- Benchmark impact: no general coding or Linux kernel benchmark executed; no performance or task-success claim.
+- Remaining risk: v1 is maintenance-only; plan a separately tested migration to SDK v2.4.1, which implements the 2026-07-28 protocol era and changes client/transport APIs. No official GitHub MCP credentials are configured.
+- Next: obtain a real checkout/runtime, resolve a lockfile, execute the SDK pin and approval tests, then migrate the isolated experimental v2 adapter behind transport contract tests.
+- No hosted CI; curriculum and workflow-platform prototype unchanged; product not production-ready.
