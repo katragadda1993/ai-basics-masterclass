@@ -633,3 +633,51 @@ def test_consequential_actions_remain_above_write_floor(tool_name):
     tool = catalog.find("remote", tool_name)
     assert tool is not None
     assert tool["_risk"] == "consequential"
+
+
+@pytest.mark.asyncio
+async def test_grant_revoked_during_approval_audit_blocks_dispatch(tmp_path):
+    events = []
+    grant = {"enabled": True}
+    catalog = CatalogCache()
+    catalog.update(
+        "local",
+        [{
+            "name": "write_item",
+            "inputSchema": {
+                "type": "object",
+                "properties": {"value": {"type": "string"}},
+                "required": ["value"],
+                "additionalProperties": False,
+            },
+        }],
+        risk_overrides={"write_item": "write"},
+    )
+    connection = Connection()
+
+    async def revoke_during_audit(event):
+        events.append(event["outcome"])
+        if event["outcome"] == "write_authorized":
+            grant["enabled"] = False
+
+    gate = MCPInvocationGate(
+        catalog,
+        SQLiteApprovalStore(str(tmp_path / "grant-revoked.db")),
+        lambda _server: connection,
+        lambda *_args: grant["enabled"],
+        lambda credential: "alice" if credential == "alice-session" else None,
+        revoke_during_audit,
+    )
+    ticket = gate.prepare(
+        "alice-session", "local", "write_item", {"value": "approved"}
+    )
+    assert ticket and gate.approvals.approve(ticket, "alice")
+
+    with pytest.raises(PermissionError, match="grant was revoked"):
+        await gate.invoke(
+            "alice-session", "local", "write_item", {"value": "approved"},
+            approval_ticket=ticket,
+        )
+
+    assert connection.calls == []
+    assert events == ["write_intent", "write_authorized", "denied"]
