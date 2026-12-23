@@ -1,14 +1,15 @@
-"""Privacy-safe, bounded failure diagnostics for agent runs.
+""""Privacy-safe, bounded failure diagnostics for agent runs.
 
 Trace events contain operational metadata only. They never accept prompts,
 repository excerpts, tool arguments, response bodies, or credential values.
 """
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 from enum import StrEnum
 import json
 import re
+from types import MappingProxyType
 from typing import Mapping
 from uuid import uuid4
 
@@ -25,8 +26,8 @@ class FailureCategory(StrEnum):
 
 
 _SECRET_PATTERNS = (
-    re.compile(r"(?i)(authorization\\s*[:=]\\s*bearer\\s+)[^\\s,;]+"),
-    re.compile(r"(?i)((?:api[_-]?key|access[_-]?token|refresh[_-]?token|password|secret)\\s*[:=]\\s*)[^\\s,;]+"),
+    re.compile(r"(?i)(authorization[ ]*[:=][ ]*bearer[ ]+)[^ ,;]+"),
+    re.compile(r"(?i)((?:api[_-]?key|access[_-]?token|refresh[_-]?token|password|secret)[ ]*[:=][ ]*)[^ ,;]+"),
     re.compile(r"(?i)(sk-[a-z0-9_-]{8,})"),
 )
 _SAFE_KEY = re.compile(r"^[a-z][a-z0-9_.-]{0,63}$")
@@ -40,7 +41,7 @@ _ALLOWED_METADATA = frozenset({
 def _redact(value: str) -> str:
     result = value[:512]
     for pattern in _SECRET_PATTERNS:
-        result = pattern.sub(r"\\1[REDACTED]" if pattern.groups else "[REDACTED]", result)
+        result = pattern.sub(r"\1[REDACTED]" if pattern.groups else "[REDACTED]", result)
     return result
 
 
@@ -55,7 +56,15 @@ class DiagnosticTrace:
     timestamp_ms: int
 
     def to_dict(self) -> dict[str, object]:
-        return asdict(self)
+        return {
+            "trace_id": self.trace_id,
+            "task_id": self.task_id,
+            "category": self.category.value,
+            "error_code": self.error_code,
+            "message": self.message,
+            "metadata": dict(self.metadata),
+            "timestamp_ms": self.timestamp_ms,
+        }
 
 
 def create_diagnostic_trace(
@@ -67,7 +76,7 @@ def create_diagnostic_trace(
     metadata: Mapping[str, object] | None = None,
     timestamp_ms: int,
 ) -> DiagnosticTrace:
-    """Create a deterministic-shape trace while dropping unsafe/unknown fields."""
+    """Create a bounded trace while dropping unsafe and unknown metadata."""
     if not isinstance(task_id, str) or not task_id or len(task_id) > 128:
         raise ValueError("task_id must be a non-empty string of at most 128 characters")
     if not isinstance(category, FailureCategory):
@@ -78,13 +87,15 @@ def create_diagnostic_trace(
         raise ValueError("message must be a non-empty string")
     if isinstance(timestamp_ms, bool) or not isinstance(timestamp_ms, int) or timestamp_ms < 0:
         raise ValueError("timestamp_ms must be a non-negative integer")
+    if metadata is not None and not isinstance(metadata, Mapping):
+        raise ValueError("metadata must be a mapping")
     safe: dict[str, object] = {}
     for key, value in (metadata or {}).items():
         if not isinstance(key, str) or not _SAFE_KEY.fullmatch(key) or key not in _ALLOWED_METADATA:
             continue
         if isinstance(value, bool):
             safe[key] = value
-        elif isinstance(value, int) and not isinstance(value, bool):
+        elif isinstance(value, int):
             safe[key] = max(-1_000_000_000, min(value, 1_000_000_000))
         elif isinstance(value, str):
             safe[key] = _redact(value)
@@ -97,6 +108,6 @@ def create_diagnostic_trace(
         category=category,
         error_code=error_code,
         message=_redact(message),
-        metadata=safe,
+        metadata=MappingProxyType(safe),
         timestamp_ms=timestamp_ms,
     )
