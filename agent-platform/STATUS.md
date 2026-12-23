@@ -556,3 +556,15 @@
 - Verification: GitHub writes/read-back only. Runtime pytest, Ruff, mypy, Docker and MCP acceptance tests were not run; no pass count claimed.
 - Next: session-authenticated approval inbox with CSRF-bound approve/reject and durable audit; then run local regression and MCP integration suites.
 - No hosted CI; curriculum and `workflow-platform/` prototype unchanged; not production-ready.
+
+
+## Quality-gate record — 2026-12-23 (official MCP SDK pin reconciliation)
+
+- Re-inspected `main` directly. `agent-platform/pyproject.toml` pinned `mcp==1.30.1`, while the implementation matrix stated production v1.30.1 but separately recorded production v1.30.0 in the advisory rows. The official Python SDK release page currently lists v1.30.0 as the latest v1 tag; PyPI provides an attested v1.30.0 wheel. A third-party tracker lists v1.30.1, but no matching official tag/release or PyPI artifact was found in this run.
+- Corrected the production pin to `mcp==1.30.0` and synchronized the package-metadata matrix row. The isolated v2 probe remains experimental and unchanged; official SDK v2.4.1 is the current stable line. Sources: https://github.com/modelcontextprotocol/python-sdk/releases ; https://pypi.org/project/mcp/1.30.0/ ; https://py.sdk.modelcontextprotocol.io/v2/.
+- Alternatives: pin current v2.4.1 immediately (rejected: breaking SDK API and transport migration); retain uncorroborated 1.30.1 (rejected: no official artifact verified); pin official v1.30.0 while separately validating v2 (selected).
+- Changed paths: `agent-platform/pyproject.toml`, `agent-platform/IMPLEMENTATION-MATRIX.md`, `agent-platform/STATUS.md`.
+- Verification: source files fetched from `main`; changes committed to a new branch and will be read back. No local Python runtime is exposed through this connector; dependency resolution, lock generation, pytest, Ruff, mypy and Docker smoke tests are not run. No test pass count is claimed.
+- Benchmark impact: no general coding or Linux kernel benchmark run; no task-success, token, latency or cost improvement claimed.
+- Remaining risks: package installation is not verified; the transitive lockfile remains absent; v2.4.1 probe migration and MCP acceptance suite remain outstanding.
+- Next: create a reproducible lockfile and execute the focused MCP policy/approval tests in a real checkout. No hosted CI; curriculum and `workflow-platform/` prototype unchanged; no production-readiness claim.
