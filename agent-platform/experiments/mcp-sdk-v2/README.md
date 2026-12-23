@@ -13,7 +13,7 @@ uv lock
 uv sync
 ```
 
-The direct SDK pin is `mcp==2.4.0`. SDK v2 uses `httpx2`, not the v1
+The direct SDK pin is `mcp==2.4.1`. SDK v2 uses `httpx2`, not the v1
 `httpx` transport types. Do not pass an `httpx.AsyncClient` into this SDK.
 
 ## Run
@@ -36,14 +36,10 @@ input schema and (when present) output schema as JSON Schema Draft 2020-12,
 and prints a deterministic schema fingerprint. Fingerprinting fails closed on
 non-finite numbers, non-string object keys, empty tool names and duplicate tool
 names rather than silently coercing ambiguous values into cache identity.
-Invalid-schema diagnostics
-identify the tool and schema direction but never echo schema contents.
-It never invokes a tool. Tool descriptions and endpoint credentials are never
-printed. Exception messages are suppressed because they can contain sensitive
-endpoint details.
-
-Exit codes: 0 success, 1 connection/protocol failure, 2 invalid CLI input,
-3 timeout, 4 one or more invalid tool schemas.
+Invalid-schema diagnostics identify the tool and schema direction but never
+echo schema contents. It never invokes a tool. Tool descriptions and endpoint
+credentials are never printed. Exception messages are suppressed because they
+can contain sensitive endpoint details.
 
 ## Security boundary
 
