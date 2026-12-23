@@ -360,3 +360,14 @@ The adapter does not transmit prompts or repository data and does not infer stre
 | Per-response CSP script nonce | implemented | Approval inbox generates a cryptographically random nonce per response, applies the same nonce to the sole inline script and the CSP script-src directive, and removes unsafe-inline from script policy. Adds nosniff, no-referrer and no-store headers. Regression tests assert nonce binding, nonce freshness, and authentication failure. Runtime execution remains pending. |
 
 The earlier inbox implementation used script-src unsafe-inline despite a nonce placeholder in the HTML. This was corrected in commit a162c151d5b195e732dd881a0b6c8bf34d25d5d2; tests were updated in a0268c68946505b34a268e258fee025f52985872. No test pass is claimed because this run has repository API access but no checkout/runtime.
+
+
+## Provider diagnostics — 2026-12-24
+
+| Capability | Status | Evidence / limitation |
+|---|---|---|
+| Typed failure diagnostic event | implemented | `agent_platform/failure_diagnostics.py` defines eight stable failure classes, bounded identifiers/timestamps, scalar allowlisted metadata and a version-neutral JSON shape. |
+| Diagnostic secret redaction | implemented | Bearer credentials, common key/token/password assignments and OpenAI-style secret prefixes are redacted; unknown fields such as prompts, tool arguments and response bodies are dropped. |
+| Diagnostic trace regression tests | implemented | `tests/test_failure_diagnostics.py` covers redaction, bounds, unknown fields, invalid categories/timestamps and immutability. Authored, not runtime-verified. |
+| Trace persistence and correlation with task/run records | planned | This change is a schema/constructor only; it does not claim durable trace storage or UI integration. |
+
