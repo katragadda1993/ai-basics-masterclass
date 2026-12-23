@@ -556,3 +556,18 @@
 - Verification: GitHub writes/read-back only. Runtime pytest, Ruff, mypy, Docker and MCP acceptance tests were not run; no pass count claimed.
 - Next: session-authenticated approval inbox with CSRF-bound approve/reject and durable audit; then run local regression and MCP integration suites.
 - No hosted CI; curriculum and `workflow-platform/` prototype unchanged; not production-ready.
+
+
+## Scheduled run — 2026-12-23: correct invalid MCP v1 pin
+
+- Rechecked the official MCP Python SDK release history and PyPI evidence. The release list identifies v1.30.0 as the v1 maintenance release; it does not list v1.30.1. Earlier run notes claiming v1.30.1 was released were incorrect.
+- Corrected agent-platform/pyproject.toml from the unavailable mcp==1.30.1 pin to the published mcp==1.30.0 release. This restores installability for the current legacy adapter; it does not migrate the application to SDK v2.
+- Synchronized docs/MCP_PROTOCOL_COMPATIBILITY.md and IMPLEMENTATION-MATRIX.md. Added a regression test that reads pyproject metadata and checks the documented SDK/protocol distinction and stale-version guard.
+- Changed paths: agent-platform/pyproject.toml, agent-platform/docs/MCP_PROTOCOL_COMPATIBILITY.md, agent-platform/IMPLEMENTATION-MATRIX.md, agent-platform/tests/test_mcp_sdk_compatibility_docs.py.
+- Commits: initial docs/test 112865e5dd93610ac8f603d0e43ad10d9cfb2fc8, 8bd54009142524a3ed18494328ce1eae25f7bc5f; dependency/doc/matrix correction 8176a8c9b96c6baad7706a1a909397c48781e190, 22a4338b8385b6b3ec2a59d0fffc171df41ecb91, 0f502dc47260206e7d92f435e1d601fc9b94181a; test correction e626dbefa0e3600a7ac362796620e18ef12c9f8a, 5dbd58432e027d7a9d33245dfaa623070ed14197.
+- Verification: GitHub writes and read-back performed; branch comparison pending final check. No Python runtime available through this connector, so pytest/Ruff/mypy/lockfile resolution/Docker were not run. No pass count is claimed.
+- Public evidence: official SDK release history shows v2.4.1 (2026-12-21) and v1.30.0 as the listed v1 maintenance release; official v1 docs call v1 the maintenance line. Sources: https://github.com/modelcontextprotocol/python-sdk/releases and https://py.sdk.modelcontextprotocol.io/v1/.
+- Benchmark impact: none; no benchmark run. Installability risk reduced by replacing the unsupported direct pin, pending clean dependency resolution.
+- Remaining risks: transitive lockfile still absent; MCP v2 migration and complete acceptance suite remain outstanding; web app/task engine/Docker/VS Code/native sandbox remain incomplete.
+- Next: run clean dependency resolution and the focused doc-drift test in a local checkout, then prioritize the policy-enforcing MCP connection factory and two-server acceptance suite.
+- No hosted CI; no merge to main; curriculum and workflow-platform prototype unchanged; not production-ready.
