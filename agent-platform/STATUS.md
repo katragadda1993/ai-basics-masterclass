@@ -1,3 +1,17 @@
+## Quality-gate record — 2026-12-23 (MCP Python SDK maintenance pin)
+
+- Inspected current `main` directly. The actual `agent-platform/pyproject.toml` still pinned `mcp==1.30.0`, despite the README's earlier statement that the project was on the 1.30.1 maintenance line. This was a dependency/documentation drift.
+- Verified the official MCP Python SDK release page: v1.30.1 is the current v1 maintenance release and includes issuer-bound stored OAuth tokens, generic internal errors for unexpected server exceptions, bounded logging, stricter collection validation and cancellation-race handling. The v2 line is current overall but is a major rework; v1 remains maintained. Source: https://github.com/modelcontextprotocol/python-sdk/releases (checked 2026-12-23).
+- Updated only the direct dependency pin from `mcp==1.30.0` to `mcp==1.30.1`. Kept v1 intentionally: the existing legacy Streamable HTTP adapter depends on v1 redirect semantics; migration to v2 requires a separately tested transport compatibility change.
+- Alternatives: jump to v2 now (rejected: breaking SDK and HTTP stack changes without a migration test matrix); retain stale 1.30.0 (rejected: misses the current v1 maintenance fixes); apply v1.30.1 as a focused maintenance update (selected).
+- Changed paths: `agent-platform/pyproject.toml`, `agent-platform/IMPLEMENTATION-MATRIX.md`, `agent-platform/STATUS.md`.
+- Commits: dependency pin `66824263bb1ce3696046af5becd7e670d30bfb4a`; implementation matrix `86103cb79a8025e775a8a5d055df323e46fe992d`; status update pending read-back.
+- Verification: public official release lookup, GitHub source fetch, update and subsequent read-back are the available checks. No local Python environment is exposed by the repository connector; dependency resolution, pytest, Ruff, mypy and runtime MCP integration tests were not run. No pass count is claimed.
+- Security caveat: this upgrades the SDK dependency only. It does not make the experimental stateless HTTP adapter production-ready, configure GitHub credentials, or provide OAuth integration in this application.
+- Benchmark impact: no coding/kernel benchmark executed; no quality, latency, token or cost improvement claimed.
+- Next: generate a reproducible transitive lockfile from a clean Python 3.11+ environment, then execute the focused MCP invocation, approval and transport tests. Also validate the currently fixed official reference server packages before recommending them: filesystem `2.5.0` and Git `2026.12.18` contain fixes for vulnerabilities disclosed in the 2026-12-18 reference-server release. Source: https://github.com/modelcontextprotocol/servers/releases.
+- No hosted CI; no curriculum or `workflow-platform/` prototype changes; no production-readiness claim.
+
 ## Quality-gate record — 2026-12-22 (bounded MCP approval inbox query)
 
 - Re-inspected the latest approval store, inbox regression tests and implementation matrix. The operator-scoped inbox loaded every matching pending row into memory with no upper bound; an untrusted or high-volume tool source could grow the response and operator memory footprint without limit.
