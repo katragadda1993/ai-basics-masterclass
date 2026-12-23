@@ -566,7 +566,7 @@
 - Sources checked 2026-12-24: https://github.com/modelcontextprotocol/python-sdk/releases ; https://pypi.org/project/mcp/1.30.0/ ; https://pypi.org/project/mcp/ .
 - Changed paths: `agent-platform/pyproject.toml`, `agent-platform/tests/test_mcp_sdk_pin.py`.
 - Commits: dependency correction `6370eefdc1df4d854b5ebdc4f12c34f67b10a325`; regression test `3f6bffbb166457f6eeaeb6260652f6449038405a`.
-- Verification: GitHub source updates succeeded. GitHub read-back and branch comparison remain to be completed; pytest, dependency resolution, Ruff, mypy and Docker smoke tests were not run because no repository checkout/runtime is exposed through this connector. No test pass count is claimed.
+- Verification: GitHub source updates succeeded. GitHub read-back and branch comparison completed successfully; pytest, dependency resolution, Ruff, mypy and Docker smoke tests were not run because no repository checkout/runtime is exposed through this connector. No test pass count is claimed.
 - Remaining risks: v1 is maintenance-only; v2.4.1 should be adopted after isolated client/transport/OAuth compatibility tests. No transitive lockfile. No runtime MCP acceptance suite executed.
 - Benchmark impact: no general coding or Linux kernel benchmark executed; no model-quality, task-success, token, latency or cost improvement claimed.
 - No hosted CI; curriculum and `workflow-platform/` prototype untouched; no production-readiness claim.
