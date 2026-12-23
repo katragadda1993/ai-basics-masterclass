@@ -21,7 +21,7 @@ def test_mcp_sdk_pin_matches_compatibility_document() -> None:
     assert f"SDK `mcp=={version}`" in document
     assert f"**mcp=={version}**" in document
     assert pin == "mcp==1.30.0"
-    assert not re.search(r"mcp==1[.]30[.]1\\b", document)
+    assert not re.search(r"mcp==1[.]30[.]1\b", document)
 
 
 def test_compatibility_document_distinguishes_sdk_and_protocol_versions() -> None:
