@@ -1,13 +1,13 @@
 # MCP protocol compatibility and migration
 
-**Review date:** 2026-12-20  
+**Review date:** 2026-12-23  
 **Purpose:** State exactly which MCP protocol generations the current host supports. This document is an implementation contract, not a claim of complete conformance.
 
 ## Compatibility snapshot
 
 | Path | Protocol | State | Important boundary |
 |---|---|---|---|
-| Official Python SDK adapter in `mcp/http_client.py` | `2025-11-25` | Experimental | SDK `mcp==1.30.0`; stateful initialize/session handshake. It must not advertise itself as a 2026 stateless client. |
+| Official Python SDK adapter in `mcp/http_client.py` | `2025-11-25` | Experimental | SDK `mcp==1.30.1` (maintenance pin; v2 migration remains separate); stateful initialize/session handshake. It must not advertise itself as a 2026 stateless client. |
 | HTTPX stateless adapter in `mcp/stateless_http.py` | `2026-07-28` | Experimental | Implements a deliberately limited stateless JSON/SSE request path, tools/list pagination and tools/call. Not full protocol conformance. |
 | stdio SDK adapter | SDK v1 / legacy handshake | Experimental | Lifecycle and tool access only; no demonstrated 2026 stateless stdio negotiation. |
 | Current upstream Python SDK v2 | `2026-07-28` era | Not integrated | Migration requires the v2 client API and its `httpx2` transport dependency. |
@@ -70,7 +70,7 @@ Treat server descriptions, annotations, resources and tool output as untrusted. 
 
 ## Upstream SDK status reviewed 2026-12-20
 
-The official Python SDK documentation identifies v2 as the current stable line, with Python 3.11+ and the 2026-07-28 protocol revision. The published v2.4.0 release is dated 2026-12-18. SDK v1 remains a maintenance line for critical fixes, but is not the current feature line. The v2 migration is not a safe dependency-only bump: the documented migration changes client APIs and moves Streamable HTTP transport to `httpx2`. Keep the existing `mcp==1.30.0` adapter pinned to its explicitly documented legacy protocol until a dedicated port and contract suite are complete; do not resolve to v2 implicitly.
+The official Python SDK documentation identifies v2 as the current stable line, with Python 3.11+ and the 2026-07-28 protocol revision. The published v2.4.1 release is dated 2026-12-21. The current v1 maintenance release is v1.30.1, also dated 2026-12-21. The project intentionally pins v1.30.1 until the v2 transport and approval compatibility gates below pass. SDK v1 remains a maintenance line for critical fixes, but is not the current feature line. The v2 migration is not a safe dependency-only bump: the documented migration changes client APIs and moves Streamable HTTP transport to `httpx2`. Keep the existing `mcp==1.30.0` adapter pinned to its explicitly documented legacy protocol until a dedicated port and contract suite are complete; do not resolve to v2 implicitly.
 
 References:
 - [Official Python SDK installation and v2 status](https://github.com/modelcontextprotocol/python-sdk/blob/main/docs/get-started/installation.md)
