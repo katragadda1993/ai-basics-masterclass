@@ -556,3 +556,17 @@
 - Verification: GitHub writes/read-back only. Runtime pytest, Ruff, mypy, Docker and MCP acceptance tests were not run; no pass count claimed.
 - Next: session-authenticated approval inbox with CSRF-bound approve/reject and durable audit; then run local regression and MCP integration suites.
 - No hosted CI; curriculum and `workflow-platform/` prototype unchanged; not production-ready.
+
+
+## Quality-gate record — 2026-12-24 (MCP SDK pin provenance correction)
+
+- Re-inspected current `main`: it still pinned `mcp==1.30.1`, but the official SDK release page and PyPI release history list v1.30.0 as the latest v1 release. PyPI lists v2.4.1 (released 2026-12-23) as the current overall release. The earlier status entry claiming a verified v1.30.1 was incorrect and is superseded by this record.
+- Corrected the direct dependency to `mcp==1.30.0` on a fresh branch based on current `main`; added `tests/test_mcp_sdk_pin.py` to prevent reintroducing an unpublished pin.
+- Alternatives: retain 1.30.1 based on a third-party tracker (rejected: official PyPI/GitHub evidence does not list it); migrate immediately to 2.4.1 (deferred: major SDK/API migration without adapter contract tests); pin latest verifiable v1 release and add regression protection (selected).
+- Sources checked 2026-12-24: https://github.com/modelcontextprotocol/python-sdk/releases ; https://pypi.org/project/mcp/1.30.0/ ; https://pypi.org/project/mcp/ .
+- Changed paths: `agent-platform/pyproject.toml`, `agent-platform/tests/test_mcp_sdk_pin.py`.
+- Commits: dependency correction `6370eefdc1df4d854b5ebdc4f12c34f67b10a325`; regression test `3f6bffbb166457f6eeaeb6260652f6449038405a`.
+- Verification: GitHub source updates succeeded. GitHub read-back and branch comparison remain to be completed; pytest, dependency resolution, Ruff, mypy and Docker smoke tests were not run because no repository checkout/runtime is exposed through this connector. No test pass count is claimed.
+- Remaining risks: v1 is maintenance-only; v2.4.1 should be adopted after isolated client/transport/OAuth compatibility tests. No transitive lockfile. No runtime MCP acceptance suite executed.
+- Benchmark impact: no general coding or Linux kernel benchmark executed; no model-quality, task-success, token, latency or cost improvement claimed.
+- No hosted CI; curriculum and `workflow-platform/` prototype untouched; no production-readiness claim.
