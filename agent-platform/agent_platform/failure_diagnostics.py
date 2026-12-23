@@ -28,7 +28,7 @@ class FailureCategory(StrEnum):
 _SECRET_PATTERNS = (
     re.compile(r"(?i)(authorization[ ]*[:=][ ]*bearer[ ]+)[^ ,;]+"),
     re.compile(r"(?i)((?:api[_-]?key|access[_-]?token|refresh[_-]?token|password|secret)[ ]*[:=][ ]*)[^ ,;]+"),
-    re.compile(r"(?i)(sk-[a-z0-9_-]{8,})"),
+    re.compile(r"(?i)sk-[a-z0-9_-]{8,}"),
 )
 _SAFE_KEY = re.compile(r"^[a-z][a-z0-9_.-]{0,63}$")
 _ALLOWED_METADATA = frozenset({
