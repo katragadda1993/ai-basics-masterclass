@@ -633,3 +633,33 @@ def test_consequential_actions_remain_above_write_floor(tool_name):
     tool = catalog.find("remote", tool_name)
     assert tool is not None
     assert tool["_risk"] == "consequential"
+
+
+@pytest.mark.asyncio
+async def test_revoked_grant_after_approval_audit_blocks_dispatch(tmp_path):
+    events = []
+    gate = None
+
+    async def revoke_during_authorization_audit(event):
+        events.append(event["outcome"])
+        if event["outcome"] == "write_authorized":
+            gate.grant_check = lambda *_args: False
+
+    gate, connection, _ = setup(
+        tmp_path, audit=revoke_during_authorization_audit
+    )
+    ticket = gate.prepare(
+        "alice-session", "local", "write_item", {"value": "approved"}
+    )
+    assert ticket and gate.approvals.approve(ticket, "alice")
+
+    with pytest.raises(PermissionError, match="grant was revoked"):
+        await gate.invoke(
+            "alice-session", "local", "write_item", {"value": "approved"},
+            approval_ticket=ticket,
+        )
+
+    assert connection.calls == []
+    assert events == [
+        "write_intent", "write_authorized", "denied"
+    ]
