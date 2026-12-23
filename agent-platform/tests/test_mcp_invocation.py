@@ -633,3 +633,50 @@ def test_consequential_actions_remain_above_write_floor(tool_name):
     tool = catalog.find("remote", tool_name)
     assert tool is not None
     assert tool["_risk"] == "consequential"
+
+
+@pytest.mark.asyncio
+async def test_one_approved_ticket_dispatches_at_most_one_concurrent_write(tmp_path):
+    import asyncio
+
+    contenders = 8
+    arrived = 0
+    all_at_gate = asyncio.Event()
+    release = asyncio.Event()
+    events = []
+
+    async def synchronized_audit(event):
+        nonlocal arrived
+        events.append(event)
+        if event["outcome"] == "write_intent":
+            arrived += 1
+            if arrived == contenders:
+                all_at_gate.set()
+            await release.wait()
+
+    gate, conn, _ = setup(tmp_path, audit=synchronized_audit)
+    ticket = gate.prepare(
+        "alice-session", "local", "write_item", {"value": "single-dispatch"}
+    )
+    assert ticket
+    assert gate.approvals.approve(ticket, "alice")
+
+    tasks = [
+        asyncio.create_task(
+            gate.invoke(
+                "alice-session", "local", "write_item",
+                {"value": "single-dispatch"}, approval_ticket=ticket,
+            )
+        )
+        for _ in range(contenders)
+    ]
+    await asyncio.wait_for(all_at_gate.wait(), timeout=5)
+    release.set()
+    outcomes = await asyncio.gather(*tasks, return_exceptions=True)
+
+    successes = [value for value in outcomes if value == {"ok": True}]
+    denials = [value for value in outcomes if isinstance(value, PermissionError)]
+    assert len(successes) == 1
+    assert len(denials) == contenders - 1
+    assert len(conn.calls) == 1
+    assert sum(event["outcome"] == "write_authorized" for event in events) == 1
