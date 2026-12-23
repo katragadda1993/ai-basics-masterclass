@@ -570,3 +570,17 @@
 - Benchmark impact: no general coding or Linux kernel benchmark executed; no model-quality, task-success, token, latency or cost improvement claimed. The change prevents invalid deadlines from entering subprocess lifecycle and RPC waits.
 - Remaining risks: stdio adapter is still v1-only; no transitive lockfile or local runtime validation; authenticated approval inbox and full two-server acceptance tests remain incomplete.
 - Next milestone: bind the operator approval inbox to authenticated session identity and CSRF-protected decisions; separately build a v1/v2 client contract fixture before changing SDK pins. No hosted CI; curriculum and `workflow-platform/` prototype untouched; not production-ready.
+
+
+## Quality-gate record — 2026-12-24 (MCP SDK release-pin reconciliation)
+
+- Re-inspected the current development branch and official SDK/PyPI release records. The production project manifest pinned `mcp==1.30.1`, but the official GitHub release page and PyPI release history list v1.30.0 as the newest v1 maintenance release; no v1.30.1 artifact was found. This makes the current production dependency pin unresolvable from the verified public release history.
+- Corrected the production v1 pin to `mcp==1.30.0`, preserving the existing SDK-v1 adapter and its legacy protocol contract. Updated the isolated, read-only v2 probe from `mcp==2.4.0` to current stable `mcp==2.4.1`. Added manifest regression tests so the production and experimental tracks cannot silently drift.
+- Alternatives: upgrade the production adapter directly to v2.4.1 (rejected: API/transport migration requires a separate contract suite); retain v1.30.1 (rejected: no matching official release artifact found); pin the production v1 adapter to verified v1.30.0 while advancing only the isolated probe to v2.4.1 (selected).
+- Sources checked 2026-12-24: official SDK release page https://github.com/modelcontextprotocol/python-sdk/releases; PyPI release history https://pypi.org/project/mcp/; SDK v2 docs https://py.sdk.modelcontextprotocol.io/v2/.
+- Changed paths: `agent-platform/pyproject.toml`, `agent-platform/experiments/mcp-sdk-v2/pyproject.toml`, `agent-platform/experiments/mcp-sdk-v2/README.md`, `agent-platform/tests/test_mcp_sdk_release_pins.py`, `agent-platform/STATUS.md`.
+- Verification: GitHub writes and read-back only. Dependency resolution, pytest, Ruff, mypy, probe execution and runtime MCP integration tests were not available through this connector. No test pass count is claimed; no lockfile was generated.
+- Benchmark impact: no general coding or Linux kernel benchmark run; no task-success, token, latency or cost improvement claimed.
+- Remaining risks: production v1.30.0 remains a maintenance-only line; SDK v2.4.1 probe is still isolated and unexecuted; lockfiles and end-to-end transport/approval tests remain outstanding. The SDK v2.4.1 release specifically adds bounded JSON decoding, elicitation list bounds and bounded Rich log formatting; do not treat these upstream improvements as proof of application-level safety.
+- Next: generate separate reproducible lockfiles for production v1 and the v2 experiment, run both probes against local stdio and Streamable HTTP fixtures, then migrate one transport behind the existing invocation/approval gate.
+- No hosted CI, no curriculum or prototype changes, no GitHub MCP credentials asserted, and no production-readiness claim.
