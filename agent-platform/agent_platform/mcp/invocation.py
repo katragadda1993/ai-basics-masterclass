@@ -167,6 +167,14 @@ class MCPInvocationGate:
             validated = final_arguments
             tool = final_tool
 
+        # Revalidate the operator grant at the final dispatch boundary.
+        # Approval and audit operations above can await; a grant may be revoked
+        # while they are in flight. No await is allowed between this check and
+        # starting the transport call.
+        if not self.grant_check(operator_id, server_id, tool_name, risk):
+            await self._record("denied", server_id, tool_name, risk)
+            raise PermissionError("operator grant was revoked before dispatch")
+
         try:
             # Resolve the transport inside the guarded region: connector startup,
             # reconnect and lookup failures must be visible in the audit trail.
