@@ -556,3 +556,17 @@
 - Verification: GitHub writes/read-back only. Runtime pytest, Ruff, mypy, Docker and MCP acceptance tests were not run; no pass count claimed.
 - Next: session-authenticated approval inbox with CSRF-bound approve/reject and durable audit; then run local regression and MCP integration suites.
 - No hosted CI; curriculum and `workflow-platform/` prototype unchanged; not production-ready.
+
+## Session 63 — MCP stdio timeout input validation
+
+- Re-inspected current `main`, including the official-SDK stdio adapter and its focused configuration tests. Found that `timeout_seconds` accepted booleans and non-finite floats: `True` behaves as a numeric timeout, while NaN bypasses both range comparisons and reaches `asyncio.wait_for`.
+- Hardened construction to accept only non-boolean integers/floats that are finite and in (0, 300], then normalize to float. This rejects NaN, both infinities, booleans, strings, null, zero, negatives and values over the cap before any subprocess is started.
+- Alternatives: rely on `asyncio.wait_for` (rejected: accepts NaN/boolean semantics inconsistently); coerce arbitrary values with `float()` (rejected: accepts strings and booleans); validate strict numeric type, finiteness and range at the configuration boundary (selected).
+- Added parameterized negative and boundary tests in `tests/test_mcp_sdk_config.py`.
+- Changed paths: `agent-platform/agent_platform/mcp/sdk_client.py`, `agent-platform/tests/test_mcp_sdk_config.py`.
+- Commits: implementation `d999d4ee8555fc5d8e9bbc6c1bb65d551c78c059`; tests `b0018d5ded2cd80f84a46518ee43c41857fe791b`.
+- Verification: GitHub writes and subsequent source read-back/branch comparison are the available checks. No local checkout/runtime is exposed; pytest, Ruff, mypy, package resolution and MCP integration tests were not run. No test pass count is claimed.
+- Public compatibility check (2026-12-24): official Python SDK v2.4.1 is the current stable line; v2 is a breaking rework supporting the 2026-07-28 protocol and both current and earlier protocol revisions. v1.30.0 is the documented v1 maintenance release. Keep the current adapter on v1 until a tested migration; do not use third-party release trackers as authoritative. Sources: https://github.com/modelcontextprotocol/python-sdk/releases ; https://py.sdk.modelcontextprotocol.io/v2/ ; https://pypi.org/project/mcp/1.30.0/.
+- Benchmark impact: no general coding or Linux kernel benchmark executed; no model-quality, task-success, token, latency or cost improvement claimed. The change prevents invalid deadlines from entering subprocess lifecycle and RPC waits.
+- Remaining risks: stdio adapter is still v1-only; no transitive lockfile or local runtime validation; authenticated approval inbox and full two-server acceptance tests remain incomplete.
+- Next milestone: bind the operator approval inbox to authenticated session identity and CSRF-protected decisions; separately build a v1/v2 client contract fixture before changing SDK pins. No hosted CI; curriculum and `workflow-platform/` prototype untouched; not production-ready.
