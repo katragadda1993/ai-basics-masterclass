@@ -4,7 +4,7 @@ Status meanings: implemented means source exists; tested means tests have actual
 
 | Capability | Status | Evidence / limitation |
 |---|---|---|
-| Python package metadata | implemented | Direct dependencies pinned; official MCP Python SDK v1.30.1 maintenance release applied; no transitive lockfile yet |
+| Python package metadata | implemented | Direct dependencies pinned; production MCP SDK constrained to the verifiable v1 maintenance release `mcp==1.30.0`; no transitive lockfile yet |
 | MCP stdio subprocess client | experimental | Official SDK adapter; allowlisted command, bounded argv, timeout and workspace cwd containment; runtime tests not run |
 | MCP Streamable HTTP client | experimental | Official SDK v1 transport; literal IP destinations only, exact host allowlist, HTTPS except literal loopback, URL credential/query/fragment rejection, bounded timeouts. DNS-name endpoints fail closed because this adapter has no enforced connection-time pinning hook; use the separate stateless adapter with trusted egress proxy for remote DNS names |
 | MCP server lifecycle registry | experimental | Injectable policy-enforcing factory; stdio and HTTP config union; stateless connections negotiated before tool discovery; no durable config or reconnect supervisor |
