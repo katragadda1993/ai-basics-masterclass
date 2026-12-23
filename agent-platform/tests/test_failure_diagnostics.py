@@ -36,6 +36,8 @@ def test_secret_values_are_redacted_from_message_and_metadata():
     assert "super-secret-value" not in rendered
     assert "another-secret" not in rendered
     assert "[REDACTED]" in rendered
+    token_trace = make(message="credential sk-1234567890abcdef")
+    assert "sk-1234567890abcdef" not in token_trace.message
 
 
 def test_unknown_and_sensitive_metadata_fields_are_dropped():
