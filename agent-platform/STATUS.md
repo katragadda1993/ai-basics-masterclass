@@ -1,3 +1,17 @@
+## Quality-gate record — 2026-12-23 23:20 IST (MCP SDK release evidence reconciliation)
+
+- Re-inspected `main` and found that `pyproject.toml` pinned `mcp==1.30.1`, while the official MCP Python SDK GitHub release page lists v1.30.0 as its latest v1 release. PyPI's release history likewise lists 1.30.0 and does not expose a verifiable 1.30.1 artifact. A third-party release tracker reported 1.30.1, but that is insufficient provenance for a production dependency.
+- The official SDK page lists v2.4.1 (released 2026-12-21) as current stable; v1 is maintenance-only. Sources: https://github.com/modelcontextprotocol/python-sdk/releases and https://py.sdk.modelcontextprotocol.io/v2/ (checked 2026-12-23).
+- Corrected the production pin to the verified v1.30.0 release. Did not migrate the legacy adapter to v2 because that is a breaking SDK/API migration requiring separate transport contract tests.
+- Added `tests/test_mcp_sdk_pin.py`, which parses project TOML and asserts exactly one MCP dependency pin at 1.30.0.
+- Alternatives: trust third-party 1.30.1 listing (rejected: no official artifact evidence); jump directly to v2.4.1 (deferred: breaking migration); pin the latest verifiable v1 release and add regression protection (selected).
+- Changed paths: `agent-platform/pyproject.toml`, `agent-platform/tests/test_mcp_sdk_pin.py`, `agent-platform/IMPLEMENTATION-MATRIX.md`, `agent-platform/STATUS.md`.
+- Commits: dependency `0dae29880d74361b7d301c48c920486f0708185b`; test `45dc17dca1cb1c6c124eb999fbc5641e99aca1fb`; matrix commit recorded below; status update follows.
+- Verification: official release page and PyPI history checked; GitHub file writes succeeded. Runtime pytest, dependency resolution, Ruff, mypy and Docker smoke tests were not run because no repository checkout/runtime is available through this GitHub connector. No test pass count is claimed.
+- Remaining risk: v1.30.0 is maintenance-only; the project should migrate to v2.4.1 after adapter-level contract tests. No transitive lockfile is present. The application remains unverified for clean install and end-to-end use.
+- Benchmark impact: no coding or Linux kernel benchmark executed; no model quality, task success, token, latency or cost improvement claimed.
+- No hosted CI; curriculum and `workflow-platform/` prototype untouched; no production-readiness claim.
+
 ## Quality-gate record — 2026-12-23 (MCP Python SDK maintenance pin)
 
 - Inspected current `main` directly. The actual `agent-platform/pyproject.toml` still pinned `mcp==1.30.0`, despite the README's earlier statement that the project was on the 1.30.1 maintenance line. This was a dependency/documentation drift.
