@@ -598,3 +598,16 @@
 - Security analysis: independent SQLite connections and `BEGIN IMMEDIATE` should serialize consumers across threads/processes sharing the same database. The test can falsify this assumption. It does not prove cross-host/distributed coordination, durable audit atomicity with external effects, or crash recovery after a remote tool side effect.
 - Benchmark impact: no coding or Linux kernel benchmark executed; no task-success, latency, token or cost improvement claimed.
 - Next: run `uv run pytest tests/test_mcp_approval_concurrency.py tests/test_mcp_approval_inbox.py tests/test_mcp_invocation.py` in a clean local checkout; then bind approval decisions to authenticated operator identity and CSRF-protected browser endpoints. No hosted CI; curriculum and `workflow-platform/` prototype untouched; no production-readiness claim.
+
+
+## Quality-gate record — 2026-12-24 (single-dispatch invocation race)
+
+- Re-inspected the latest approval store, invocation gate, catalog snapshot logic, MCP stdio adapter, concurrency regressions and branch comparison. The store already serializes ticket consumption, but the earlier concurrency regression exercised the store directly rather than proving that the invocation gate dispatches at most one external write.
+- Added a gate-level async race regression. Eight invocations share one approved ticket and rendezvous at the durable `write_intent` audit boundary before attempting consumption. The acceptance invariant is exactly one successful authorization, exactly one transport dispatch, and seven permission denials.
+- Alternatives: test only SQLite consume (insufficient: does not prove the gate dispatch invariant); add an in-process mutex (rejected: does not protect multi-process callers and is redundant with the durable DB transaction); exercise the full gate with a shared single-use ticket and synchronized audit boundary (selected).
+- Changed path: `agent-platform/tests/test_mcp_invocation.py`.
+- Runtime pytest, Ruff, mypy and multi-process tests were not available through the GitHub connector. The new regression is committed but not executed; no pass count is claimed.
+- Public SDK check on 2026-12-24: official MCP Python SDK releases show v2.4.1 (21 Dec) as current stable, v1.30.0 as the latest listed v1 maintenance release; v1 is maintenance-only. Sources: https://github.com/modelcontextprotocol/python-sdk/releases and https://py.sdk.modelcontextprotocol.io/v2/.
+- Benchmark impact: no coding or Linux kernel benchmark executed; no task-success, token, latency or cost improvement claimed.
+- Remaining risks: test has not run in a real checkout; SQLite multi-process behavior still needs an explicit process-level test; transport cancellation and uncertain remote side effects remain integration-test requirements.
+- Next: run the invocation, approval, timeout and concurrency suites in a Python 3.11+ checkout; then complete the mock-server MCP acceptance matrix. No hosted CI, no merge to main, curriculum and workflow-platform prototype unchanged; not production-ready.
