@@ -18,9 +18,14 @@ is needed. This is not a substitute for the pending remote-server acceptance sui
 Use a stable server ID, transport="stdio", an absolute executable path, immutable
 argument tuple, cwd, workspace_root and only explicitly approved environment
 variables. Pass the exact executable in allowed_commands. The SDK uses a small
-platform environment allowlist and merges only the explicit env mapping. Runtime-loader and interpreter override variables (including `LD_*`, `DYLD_*`, `PYTHONPATH`, `PYTHONHOME`, `NODE_OPTIONS`, shell startup variables and related keys) are rejected in the SDK adapter itself, even when callers bypass the declarative registry. Keep
-credentials out of command-line arguments and source files. The adapter also caps configuration at 64 variables, 16 KiB per value and 64 KiB aggregate UTF-8 key/value bytes to prevent oversized child environments. UI and OS-keychain
-secret resolution are not implemented.
+platform environment allowlist and merges only the explicit env mapping. Runtime-loader
+and interpreter override variables (including `LD_*`, `DYLD_*`, `PYTHONPATH`,
+`PYTHONHOME`, `NODE_OPTIONS`, shell startup variables and related keys) are rejected
+in the SDK adapter itself, even when callers bypass the declarative registry. Keep
+credentials out of command-line arguments and source files. The adapter also caps
+configuration at 64 variables, 16 KiB per value and 64 KiB aggregate UTF-8 key/value
+bytes to prevent oversized child environments. UI and OS-keychain secret resolution
+are not implemented.
 
 ## Configure Streamable HTTP
 
@@ -34,7 +39,9 @@ headers, dynamic DNS/IP pinning and UI-managed host grants are not implemented.
 Use the connection as an async context manager. Leaving the context closes the
 SDK client and stdio child process. Reconnect by creating a fresh connection.
 Tool/resource/template/prompt listing follows next_cursor until complete, with
-page limits and repeated-cursor detection. Each list/call operation has a deadline. A paginated discovery operation shares one end-to-end deadline across every page, so a slow server cannot multiply the configured timeout by the page limit.
+page limits and repeated-cursor detection. Each list/call operation has a deadline.
+A paginated discovery operation shares one end-to-end deadline across every page,
+so a slow server cannot multiply the configured timeout by the page limit.
 A timeout cancels the local request coroutine, but a remote server may already
 have completed a write; never retry an ambiguous write automatically.
 
@@ -43,11 +50,15 @@ size limits. Tool descriptions and outputs remain untrusted.
 
 ## Compatibility
 
-- Official modelcontextprotocol/python-sdk, 2.x API (minimum 2.0.0).
+- Official modelcontextprotocol/python-sdk, 2.x API; dependency floor is 2.4.1.
 - SDK auto mode probes modern servers and falls back to legacy initialization.
 - Transports: stdio and Streamable HTTP; legacy SSE is not selected for new use.
+- SDK 2.4.1 (released 2026-12-21) includes bounded JSON decoding for Streamable
+  HTTP request bodies and bounded logging changes. This is a dependency floor,
+  not evidence that the product's full acceptance suite has passed.
 
 References:
+- https://github.com/modelcontextprotocol/python-sdk/releases
 - https://github.com/modelcontextprotocol/python-sdk
 - https://py.sdk.modelcontextprotocol.io/client/transports/
 - https://py.sdk.modelcontextprotocol.io/client/
