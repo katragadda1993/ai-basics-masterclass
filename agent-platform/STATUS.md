@@ -611,3 +611,19 @@
 - Benchmark impact: no coding or Linux kernel benchmark executed; no task-success, token, latency or cost improvement claimed.
 - Remaining risks: test has not run in a real checkout; SQLite multi-process behavior still needs an explicit process-level test; transport cancellation and uncertain remote side effects remain integration-test requirements.
 - Next: run the invocation, approval, timeout and concurrency suites in a Python 3.11+ checkout; then complete the mock-server MCP acceptance matrix. No hosted CI, no merge to main, curriculum and workflow-platform prototype unchanged; not production-ready.
+
+
+## Quality-gate record — 2026-12-24 (privacy-safe failure trace schema)
+
+- Re-inspected the existing provider capability profile and probe runner. Both already preserve explicit supported/unsupported/unknown evidence and reject unknown probe registrations; the missing next slice was a shared failure taxonomy and safe trace envelope.
+- Added `agent_platform/failure_diagnostics.py`: eight stable categories (model reasoning, provider protocol, context truncation, retrieval, tool schema, orchestration/state, execution, validation), stable error-code validation, bounded task/message/metadata, allowlisted scalar metadata, secret redaction and JSON-safe serialization. Unknown prompt/tool-argument/response-body fields are discarded rather than logged.
+- Added `tests/test_failure_diagnostics.py` covering stable serialization, unique trace IDs, bearer/key redaction, field allowlisting, scalar/bounds validation, invalid error codes/categories/timestamps and immutability.
+- Alternatives: free-form exception logging (rejected: can leak prompts/credentials); provider-specific trace formats (rejected: prevents fair model comparison); typed allowlisted envelope (selected: stable and low-data).
+- Changed paths: `agent-platform/agent_platform/failure_diagnostics.py`, `agent-platform/tests/test_failure_diagnostics.py`, `agent-platform/IMPLEMENTATION-MATRIX.md`, `agent-platform/STATUS.md`.
+- Commits: implementation `693eba78fae5a09b551762a8a7af3ad7405ba670`; hardening correction `5d96656ee05c2d057b0ac471e8190d9a1ba1ea11`; tests `0aff132778ccfd17fe17fb9c45e1abc6b44c8182` plus assertion correction `24bbdb0a12ba1c78eaad8e63af3631be3ed18e53`; matrix commit recorded separately.
+- Verification: source and tests were fetched back from GitHub after writes. No local Python runtime/checkout is exposed by this connector, so pytest, Ruff, mypy, type checks and quality gate were not executed. No passing test count is claimed.
+- Security review: metadata is allowlisted and scalar-only; text is length-limited and common credential patterns are redacted. This is defense-in-depth, not a universal secret detector. Do not pass raw model prompts, tool arguments, file contents or arbitrary provider exception strings into this API.
+- Benchmark impact: no model or coding benchmark run; no performance, token, cost or quality improvement claimed. This provides a common failure label for future benchmark traces.
+- Public protocol check: official MCP Python SDK v2.4.1 was released 2026-12-21 and is current stable; v1.30.1 is the maintenance line. The v2 SDK documents stdio, Streamable HTTP and SSE, and its new OAuth client. The current product adapter remains pinned to v1.30.1 while migration is isolated because v2 is a major change. Sources: https://github.com/modelcontextprotocol/python-sdk/releases ; https://py.sdk.modelcontextprotocol.io/v2/ .
+- Next milestone: connect this schema to provider probe observations and model-call execution boundaries, then add mocked contract tests for tool-call IDs, multiple calls, malformed/truncated arguments, streaming assembly and tool-result association. Keep MCP approval-boundary work active.
+- No hosted CI; no curriculum or `workflow-platform/` prototype changes; not production-ready.
