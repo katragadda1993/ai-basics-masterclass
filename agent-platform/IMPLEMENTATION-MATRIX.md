@@ -27,7 +27,7 @@ Status meanings: implemented means source exists; tested means tests have actual
 | MCP resource/prompt listing, subscriptions and reconnect supervisor | planned | Not implemented |
 | MCP OAuth flow | planned | Secret-backed static headers only; OAuth lifecycle not implemented |
 | MCP 2026-07-28 stateless HTTP protocol | experimental | Separate HTTPX adapter; MRTR, subscriptions, OAuth, DNS pinning and end-to-end tests remain incomplete |
-| Authenticated approval inbox / CSRF | planned | No browser-facing consequential invocation |
+| Authenticated approval inbox / CSRF | experimental | Session-authenticated HTML inbox and CSRF-backed API integration; per-ticket approve/reject controls now serialize locally; browser E2E and runtime tests not executed |
 | Provider capability profile | implemented | Tri-state evidence and deterministic fingerprints; active network probes not implemented |\| MCP inferred mutation risk floor | implemented | Common create/update/write/upload/close/comment/submit verbs cannot be downgraded to read by operator override; consequential actions retain higher risk. Regression tests authored; runtime execution pending |\nn| Capability probe registration validation | implemented | Unknown feature names and non-callable probes are rejected before execution; regression tests authored, runtime execution pending |
 | Chat Completions tool-call normalization | implemented | Strict single-choice assistant normalization |
 | Mock provider executor deadlines and cancellation | implemented | Configurable per-call timeout (default 30s, maximum 300s); timeout stops the scripted loop and caller cancellation propagates. Regression tests authored; runtime execution pending |
