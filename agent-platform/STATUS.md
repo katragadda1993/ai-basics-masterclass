@@ -571,3 +571,17 @@
 - Benchmark impact: no coding benchmark run and no model quality/token/latency improvement claimed. This removes the first-page-only limitation in a security-sensitive operator workflow.
 - Current public SDK check: official MCP Python SDK repository documents stdio, Streamable HTTP and SSE, OAuth client support, and a v2 migration guide; v2 is explicitly a distinct upgrade path. Keep the existing v1 pin until transport/auth compatibility tests are available. Source: https://github.com/modelcontextprotocol/python-sdk (checked 2026-12-24).
 - Next milestone: preserve already-rendered approvals on pagination failure, then execute approval store/API/UI tests in a local checkout. Continue with mock MCP transport lifecycle acceptance tests. No hosted CI; curriculum and `workflow-platform/` prototype untouched; no production-readiness claim.
+
+
+## Quality-gate record — 2026-12-24 (per-ticket approval decision serialization)
+
+- Re-inspected the current approval inbox implementation and regression tests on the active development branch. The pagination request guard prevents overlapping list loads, but the two action controls on one approval card (Approve and Reject) were independent. A rapid operator double action could issue both HTTP requests before the server's single-use approval gate resolves. The backend remains the authority, but the UI should not create avoidable races or confusing outcomes.
+- Added a per-card decision-in-flight guard. The first action disables both decision controls; duplicate or opposite actions on the same card are ignored while pending. On success, the card is removed immediately before refreshing the list; on failure, both controls are restored for a deliberate retry.
+- Alternatives: rely solely on backend single-use enforcement (rejected as insufficient UX and needless request race); disable all approvals globally (rejected because it blocks unrelated decisions); serialize only the selected ticket's decision (selected).
+- Changed paths: `agent-platform/agent_platform/web/approval_inbox.py`, `agent-platform/tests/test_approval_inbox.py`.
+- Commits: source `2ecff9c9f06c7b23743a13aff7eee1ce8ff740fd`; regression test `16397558df603fabbe71ee735da30a1c61777494`.
+- Verification: GitHub source update calls succeeded. Runtime pytest, browser E2E, Ruff and mypy were not executed because this connector provides GitHub repository operations but no local checkout/runtime. Tests are authored, not run; no pass count is claimed.
+- Failure behavior: if the action request fails, both controls are re-enabled; if the server accepted a decision but the response was lost, the server's single-use approval state remains authoritative and a retry may report an already-consumed ticket. The UI does not automatically replay the action.
+- Benchmark impact: no coding or Linux kernel benchmark executed; no model, token, latency or task-success improvement claimed.
+- Next: add browser-level tests that exercise rapid approve/reject clicks and lost-response behavior against a test API, then execute the approval/MCP integration suite in a local runtime. Keep the backend single-use decision as the security boundary.
+- No hosted CI; no curriculum or prototype changes; not production-ready.
