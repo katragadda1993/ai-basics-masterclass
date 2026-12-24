@@ -639,3 +639,18 @@
 - Remaining risks: end-to-end mock MCP server lifecycle, disconnect/reconnect, cancellation, timeout, malformed outputs and approval-to-tool invocation acceptance remain incomplete. Local runtime verification is still required.
 - Next: run `pytest -q tests/test_mcp_dispatch_failure.py tests/test_mcp_invocation.py tests/test_approval_api_security.py` in a clean checkout, then exercise the same failure against the mock Streamable HTTP server.
 - No hosted CI; curriculum and `workflow-platform/` prototype unchanged; product remains experimental and not production-ready.
+
+
+## Quality-gate record — 2026-12-24 (approval inbox request deadline)
+
+- Re-inspected the current run-11 branch before editing. The browser inbox now preserves rows and permits retry after pagination failures, but its fetch helper had no deadline. A stalled network/service request could leave the inbox in its loading state indefinitely.
+- Added a 15-second deadline to every inbox fetch using a per-request AbortController. The timeout is cleared in a finally block; timeout/abort errors become an actionable retry message. Existing load-level finally logic still releases the in-flight guard and re-enables pagination.
+- Alternatives: no deadline (rejected: indefinite loading); AbortSignal.timeout (simple but less explicit compatibility/control over cleanup); per-request AbortController plus cleared timer (selected: explicit cancellation and deterministic cleanup).
+- Failure analysis: request abort does not imply a consequential server action was not committed. The UI reports a timeout and allows retry, but the backend's single-use approval ticket remains the authority; it must never auto-replay a write. The user should refresh the inbox to learn the resulting state.
+- Changed paths: `agent-platform/agent_platform/web/approval_inbox.py`, `agent-platform/tests/test_approval_inbox.py`.
+- Commits: implementation `6af993f1c41bf8f3c731902e49551c2806ea57a5`; regression `4f1688dd19cda34ee533ff9b3d441dc4895b7c79`.
+- Verification: GitHub branch creation, source updates and read-back are available; no local checkout/browser runtime is exposed. Pytest, Ruff, mypy, browser E2E and Docker smoke checks were not run. No pass count is claimed.
+- Benchmark impact: no general coding or Linux kernel benchmark run; no model quality, token, latency or cost gain claimed. This is an operator UX/reliability improvement, not an agent benchmark result.
+- Remaining risks: UI timeout behavior needs real-browser fault injection; the approval inbox remains a small slice, not a full product UI. MCP acceptance suite, OAuth/keychain, durable task runner, sandbox and model capability probes still need runtime verification.
+- Next: add browser-level tests for timeout followed by successful retry and verify pending ticket state after ambiguous decision timeout; then execute the focused approval API/store/invocation tests in a clean Python environment.
+- No hosted CI; curriculum and `workflow-platform/` prototype unchanged; no production-readiness claim.
