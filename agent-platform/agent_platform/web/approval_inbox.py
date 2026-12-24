@@ -85,7 +85,7 @@ async function load(more=false){
  try{
   const token=more?{token:csrf}:await request("/api/v1/approvals/csrf");
   const query=new URLSearchParams({limit:"100"});
-  if(more&&nextCursor){query.set("after_expires",String(nextCursor.after_expires));query.set("after_ticket",nextCursor.after_ticket);}
+  if(more&&nextCursor){query.set("cursor",nextCursor);}
   const data=await request("/api/v1/approvals?"+query.toString());
   csrf=token.token;nextCursor=data.next||null;render(data.items||[],more);
   statusNode.textContent=(root.querySelectorAll(".item").length)+" pending approval(s) loaded.";
