@@ -48,9 +48,16 @@ let nextCursor=null;
 let loading=false;
 function node(tag,text,cls){const e=document.createElement(tag);if(text!==undefined)e.textContent=String(text);if(cls)e.className=cls;return e;}
 async function request(path,options={}){
- const response=await fetch(path,{credentials:"same-origin",...options});
- if(!response.ok){const body=await response.json().catch(()=>({}));throw new Error(body.detail||("Request failed ("+response.status+")"));}
- return response.status===204?null:response.json();
+ const controller=new AbortController();
+ const timeout=setTimeout(()=>controller.abort(new DOMException("Approval request timed out","TimeoutError")),15000);
+ try{
+  const response=await fetch(path,{credentials:"same-origin",...options,signal:controller.signal});
+  if(!response.ok){const body=await response.json().catch(()=>({}));throw new Error(body.detail||("Request failed ("+response.status+")"));}
+  return response.status===204?null:response.json();
+ }catch(error){
+  if(error&&error.name==="AbortError"||error&&error.name==="TimeoutError")throw new Error("Approval request timed out after 15 seconds. Retry when the service is available.");
+  throw error;
+ }finally{clearTimeout(timeout);}
 }
 function render(items,append=false){
  if(!append)root.replaceChildren();
