@@ -369,3 +369,10 @@ The earlier inbox implementation used script-src unsafe-inline despite a nonce p
 | Browser inbox continuation | implemented | Approval inbox now follows the API's expiry/ticket keyset cursor and exposes a Load more control; refresh starts a fresh first page. |
 | Pagination regression | authored; runtime pending | `tests/test_approval_inbox.py` asserts cursor parameter propagation and load-more UI. Browser/API end-to-end and pytest execution remain pending. |
 | Cursor consistency | implemented at store/API layer | Existing store and API use bounded expiry/ticket keyset pagination; no offset-based shifting. |
+
+
+## Approval inbox pagination failure recovery — 2026-12-25
+
+| Capability | Status | Evidence / limitation |
+|---|---|---|
+| Preserve existing approval cards after a later-page failure | implemented | Browser handler clears the list only on initial-load failure; failed Load more keeps already rendered cards and the current keyset cursor so retry remains possible. Regression assertion added; runtime pytest and browser E2E remain pending. |
