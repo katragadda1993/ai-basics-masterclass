@@ -30,6 +30,13 @@ def tool(name, *, annotations=None):
         ("merge_pull_request", "consequential"),
         ("archive_repository", "consequential"),
         ("delete_branch", "consequential"),
+        ("github.setLabel", "write"),
+        ("issues.replaceAssignees", "write"),
+        ("repository.rename_default_branch", "write"),
+        ("projects.reset_status", "write"),
+        ("collaborators.inviteUser", "consequential"),
+        ("repository.fork", "consequential"),
+        ("pulls.createPullRequest", "consequential"),
     ],
 )
 def test_common_external_mutations_cannot_be_downgraded_to_read(name, expected):
