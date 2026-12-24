@@ -654,3 +654,20 @@
 - Remaining risks: UI timeout behavior needs real-browser fault injection; the approval inbox remains a small slice, not a full product UI. MCP acceptance suite, OAuth/keychain, durable task runner, sandbox and model capability probes still need runtime verification.
 - Next: add browser-level tests for timeout followed by successful retry and verify pending ticket state after ambiguous decision timeout; then execute the focused approval API/store/invocation tests in a clean Python environment.
 - No hosted CI; curriculum and `workflow-platform/` prototype unchanged; no production-readiness claim.
+
+
+## Quality-gate record — 2026-12-24 (signed approval pagination cursors)
+
+- Re-inspected the current development branch and approval API/browser client. The API still exposed raw after_expires and after_ticket keyset positions, despite earlier notes describing signed cursors. This active branch had not closed cursor tampering or cross-operator replay.
+- Implemented opaque versioned HMAC-SHA256 cursors bound to the authenticated operator. Decoder enforces a 2 KiB bound, exactly one delimiter, canonical URL-safe unpadded Base64, a 32-byte signature, strict payload keys/version/types, and finite expiry timestamps. Signature comparison uses hmac.compare_digest; malformed cursors fail with HTTP 400 before the store query.
+- Updated browser inbox to send only the opaque cursor, not client-editable expiry/ticket fields.
+- Added API regression tests for normal next-page retrieval, tampering, cross-operator replay and noncanonical Base64; updated the inbox client contract test.
+- Alternatives: raw keyset parameters rejected (mutable); encryption unnecessary because cursor contains no confidential payload; HMAC-authenticated opaque cursor selected for integrity and operator binding without a new dependency.
+- Changed paths: agent-platform/agent_platform/web/approvals.py, agent-platform/agent_platform/web/approval_inbox.py, agent-platform/tests/test_approval_web_api.py, agent-platform/tests/test_approval_inbox.py.
+- Commits: API b659ceca464a6262fe1538f6bbf0e1be560c6d2b; browser f62353db40028490f4546f89a0677150166e7508; inbox test e3e7c772dc0910f90156d215f6f97f552356ade4; API tests 869a7c7dd5c1151871a58ef911b7ab147cc62667; finite/type hardening 3a357f44ab47f411ca6940f000b51dfd06b0eb2f.
+- Verification: all four modified files fetched from target branch after writes; GitHub read-back passed. No local checkout/runtime is available through repository connector; pytest, Ruff, mypy, browser E2E and Docker smoke tests were not run. No runtime pass count claimed.
+- Benchmark impact: no general coding or Linux kernel benchmark run; no task-success, token, latency or cost improvement claimed.
+- Remaining risks: cursor key currently reuses CSRF secret; deployments must keep it stable across workers and rotate deliberately (rotation invalidates outstanding cursors). Add separate cursor-key configuration before multi-purpose secret rotation. Verify SQLite pagination and browser fetch behavior in runtime.
+- Current upstream: MCP Python SDK v2.4.1, published 2026-12-21, is latest; v2 is current stable and v1 maintenance-only. v2.4.1 adds bounded JSON decoding and logging/elicitation bounds. Production remains on v1.30.1 pending protocol and approval-boundary conformance. Sources: https://github.com/modelcontextprotocol/python-sdk/releases and https://py.sdk.modelcontextprotocol.io/v2/ (checked 2026-12-24).
+- Next: run focused approval API/browser tests in a real checkout; add separate cursor signing key; exercise key rotation, timeout/retry and concurrent decisions.
+- No hosted CI; no curriculum or workflow-platform prototype changes; no production-readiness claim.
