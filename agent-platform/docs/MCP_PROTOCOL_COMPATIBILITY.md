@@ -76,3 +76,12 @@ References:
 - [Official Python SDK installation and v2 status](https://github.com/modelcontextprotocol/python-sdk/blob/main/docs/get-started/installation.md)
 - [Official v1-to-v2 migration guide](https://github.com/modelcontextprotocol/python-sdk/blob/main/docs/migration.md)
 - [SDK v2 What's New](https://github.com/modelcontextprotocol/python-sdk/blob/main/docs/whats-new.md)
+
+
+## Upstream SDK update — 2026-12-24
+
+The official Python SDK release page lists **v2.4.1**, released 2026-12-21. This patch release adds bounded JSON decoding, elicitation-list updates and Rich logging. The isolated read-only probe under experiments/mcp-sdk-v2/ now pins v2.4.1; the production package remains on the separately pinned v1.30.1 maintenance line pending a focused migration.
+
+SDK v2.4.0 (2026-12-18) introduced the batteries-included OAuth client, Skills support and extension/middleware APIs. SDK v2 requires Python 3.11+ and targets the 2026-07-28 protocol revision while negotiating older peers. The upstream roadmap still identifies the Tasks extension and DPoP-bound OAuth as unimplemented. Do not advertise those capabilities as supported by this host.
+
+References: https://github.com/modelcontextprotocol/python-sdk/releases ; https://github.com/modelcontextprotocol/python-sdk/blob/main/ROADMAP.md ; https://github.com/modelcontextprotocol/python-sdk/blob/main/docs/get-started/installation.md.
