@@ -369,3 +369,11 @@ The earlier inbox implementation used script-src unsafe-inline despite a nonce p
 | Browser inbox continuation | implemented | Approval inbox now follows the API's expiry/ticket keyset cursor and exposes a Load more control; refresh starts a fresh first page. |
 | Pagination regression | authored; runtime pending | `tests/test_approval_inbox.py` asserts cursor parameter propagation and load-more UI. Browser/API end-to-end and pytest execution remain pending. |
 | Cursor consistency | implemented at store/API layer | Existing store and API use bounded expiry/ticket keyset pagination; no offset-based shifting. |
+
+
+## Diagnostic token accounting — 2026-12-24
+
+| Capability | Status | Evidence / limitation |
+|---|---|---|
+| Preserve token-usage counters in sanitized traces | implemented | Exact allowlist for usage keys (input/output/total/prompt/completion/cached token counts) prevents the generic credential-key redactor from erasing operational metrics. Arbitrary token-bearing keys such as `access_token` and `api_token` remain redacted. |
+| Regression coverage | authored; runtime pending | `tests/test_diagnostics.py` verifies metric retention and credential redaction in the same trace. No runtime execution available in the GitHub connector. |
