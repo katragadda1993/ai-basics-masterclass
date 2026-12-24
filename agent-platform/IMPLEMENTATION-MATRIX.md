@@ -377,3 +377,5 @@ The earlier inbox implementation used script-src unsafe-inline despite a nonce p
 |---|---|---|
 | Retry-safe keyset pagination UI | implemented | A failed subsequent-page request preserves already-rendered approvals and the cursor; the Load more control is re-enabled for retry. Concurrent clicks are suppressed while a page is loading. |
 | Pagination failure regression | authored; runtime pending | tests/test_approval_inbox.py asserts loaded-page preservation and retry enablement behavior in the served script. Browser-level network failure simulation remains pending. |
+
+| Approval inbox stale-response race guard | implemented | Monotonic request generation suppresses stale success/error responses after a newer refresh/page load; source-contract regression authored, browser timing test and runtime execution pending |
