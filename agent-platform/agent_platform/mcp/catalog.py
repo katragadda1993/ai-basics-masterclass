@@ -3,6 +3,7 @@ from __future__ import annotations
 import copy
 import hashlib
 import json
+import re
 import threading
 from typing import Any
 
@@ -48,23 +49,33 @@ def _reject_external_schema_references(value: Any, *, path: str = "$") -> None:
 
 _CONSEQUENTIAL_ACTION_TOKENS = frozenset({
     "approve", "archive", "deploy", "delete", "destroy", "disable", "grant",
-    "merge", "publish", "purchase", "release", "remove", "revoke", "review",
-    "send", "transfer",
+    "fork", "invite", "merge", "publish", "purchase", "release", "remove",
+    "revoke", "review", "send", "transfer",
 })
 
 
 _WRITE_ACTION_TOKENS = frozenset({
     "add", "assign", "cancel", "close", "comment", "create", "edit", "label",
-    "open", "pin", "reopen", "request", "resolve", "star", "submit", "unlabel",
-    "unpin", "unresolve", "unstar", "unlock", "unwatch", "update", "upload",
-    "watch", "write",
+    "move", "open", "pin", "reopen", "replace", "request", "rename", "resolve",
+    "reset", "set", "star", "submit", "unlabel", "unpin", "unresolve", "unstar",
+    "unlock", "unwatch", "update", "upload", "watch", "write",
 })
+
+
+def _tool_name_tokens(tool_name: str) -> set[str]:
+    """Normalize common MCP naming styles before conservative risk inference.
+
+    Servers use snake_case, kebab-case, dotted namespaces and camelCase. A
+    classifier that only splits underscores can miss e.g. ``github.setLabel``.
+    Unknown tools retain the default write policy.
+    """
+    expanded = re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", tool_name)
+    return {part.casefold() for part in re.split(r"[^A-Za-z0-9]+", expanded) if part}
 
 
 def _requires_write_approval(tool_name: str) -> bool:
     """Infer a minimum write risk from common mutation verbs."""
-    tokens = set(tool_name.casefold().replace("-", "_").split("_"))
-    return bool(tokens & _WRITE_ACTION_TOKENS)
+    return bool(_tool_name_tokens(tool_name) & _WRITE_ACTION_TOKENS)
 
 
 def _requires_consequential_approval(
@@ -76,10 +87,11 @@ def _requires_consequential_approval(
     A destructiveHint can only raise the required risk; readOnlyHint can never
     lower an operator's configured risk or bypass the approval boundary.
     """
-    tokens = set(tool_name.casefold().replace("-", "_").split("_"))
+    tokens = _tool_name_tokens(tool_name)
     name_requires_approval = bool(tokens & _CONSEQUENTIAL_ACTION_TOKENS) or any(
-        phrase in tool_name.casefold()
-        for phrase in ("create_pull_request", "open_pull_request", "push_changes")
+        phrase <= tokens
+        for phrase in ({"create", "pull", "request"}, {"open", "pull", "request"},
+                       {"push", "change"}, {"push", "changes"})
     )
     destructive_hint = (
         isinstance(annotations, dict) and annotations.get("destructiveHint") is True
