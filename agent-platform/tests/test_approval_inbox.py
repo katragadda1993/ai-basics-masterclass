@@ -70,3 +70,22 @@ def test_approval_inbox_supports_keyset_pagination_without_offset():
     assert 'query.set("after_ticket"' in response.text
     assert 'node("button","Load more approvals")' in response.text
     assert "URLSearchParams({limit:\"100\"})" in response.text
+
+
+def test_pagination_failure_preserves_existing_rows_and_allows_retry():
+    app = FastAPI()
+
+    def require_session():
+        return ApprovalSession(session_id="session-digest", operator_id="operator-a")
+
+    app.include_router(create_approval_inbox_router(session_dependency=require_session))
+    response = TestClient(app).get("/approvals")
+    script = response.text.split('<script nonce="', 1)[1].split(">", 1)[1].split("</script>", 1)[0]
+
+    assert "if(loading)return;" in script
+    assert "loading=true;" in script
+    assert "finally{" in script
+    assert "if(retryButton)retryButton.disabled=false;" in script
+    load_body = script.split("async function load(more=false){", 1)[1]
+    assert "catch(error){statusNode.textContent=error.message;}" in load_body
+    assert "catch(error){statusNode.textContent=error.message;root.replaceChildren();}" not in load_body
