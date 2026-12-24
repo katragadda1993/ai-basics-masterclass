@@ -66,8 +66,7 @@ def test_approval_inbox_supports_keyset_pagination_without_offset():
     response = TestClient(app).get("/approvals")
     assert response.status_code == 200
     assert "let nextCursor=null" in response.text
-    assert 'query.set("after_expires"' in response.text
-    assert 'query.set("after_ticket"' in response.text
+    assert 'query.set("cursor",String(nextCursor))' in response.text
     assert 'node("button","Load more approvals")' in response.text
     assert "URLSearchParams({limit:\"100\"})" in response.text
 
