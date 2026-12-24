@@ -585,3 +585,12 @@
 - Benchmark impact: no coding or Linux kernel benchmark executed; no model, token, latency or task-success improvement claimed.
 - Next: add browser-level tests that exercise rapid approve/reject clicks and lost-response behavior against a test API, then execute the approval/MCP integration suite in a local runtime. Keep the backend single-use decision as the security boundary.
 - No hosted CI; no curriculum or prototype changes; not production-ready.
+
+
+## Public compatibility check — 2026-12-24
+
+- Rechecked the authoritative MCP specification and Python SDK release page on this run. Current protocol revision is `2026-07-28`; it removes the initialize/initialized handshake and protocol session ID, carries protocol/client capability metadata per request, adds optional `server/discover`, standardizes MRTR, and makes list responses cacheable. Source: https://modelcontextprotocol.org/specification/2026-07-28/basic and https://modelcontextprotocol.org/specification/2026-07-28/changelog.
+- Official Python SDK v2.4.1 was released 2026-12-21. Its release notes include bounded JSON decoding for the 2026-07-28 Streamable HTTP bodies, bounded elicitation multi-select lists (1,000), and truncated Rich log formatting. Source: https://github.com/modelcontextprotocol/python-sdk/releases (checked 2026-12-24).
+- SDK v2 is the stable feature line; v1 is maintenance-only for critical security fixes. The official migration guide explicitly recommends an upper bound below v2 until migration is complete. Sources: https://py.sdk.modelcontextprotocol.io/v2/ and https://py.sdk.modelcontextprotocol.io/migration/.
+- Decision remains: retain the repository's explicit v1.30.1 pin temporarily because its transport adapter and tests are not yet migrated; do not describe v1 as the current feature line. The next SDK task must be a v2 transport/client compatibility vertical slice, not another speculative version comparison.
+- Protocol implication: the existing experimental stateless adapter must be tested against the actual 2026-07-28 per-request metadata and header rules; legacy initialize/session assumptions cannot be reused. The current implementation matrix still marks full v2 compatibility experimental.
