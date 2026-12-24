@@ -7,6 +7,7 @@ construct this object from request JSON or an unverified header.
 from __future__ import annotations
 
 import base64
+import binascii
 import hashlib
 import hmac
 import json
@@ -61,7 +62,7 @@ def _decode_cursor(secret: bytes, operator_id: str, cursor: str) -> tuple[float,
                 or not payload["ticket"]):
             raise ValueError
         return float(payload["expires"]), payload["ticket"]
-    except (ValueError, TypeError, UnicodeError, json.JSONDecodeError):
+    except (ValueError, TypeError, UnicodeError, binascii.Error, json.JSONDecodeError):
         raise HTTPException(status_code=400, detail="invalid approval cursor") from None
 
 
