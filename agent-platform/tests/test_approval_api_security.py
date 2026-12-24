@@ -1,3 +1,5 @@
+import time
+
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
@@ -23,8 +25,7 @@ def test_approval_api_requires_session_bound_csrf_and_hides_arguments(tmp_path):
     ticket = store.issue(
         "operator-a", "github", "create_issue",
         {"title": "private title", "body": "private body"},
-        policy_hash="policy-v1",
-        now=100.0,
+        policy_hash="policy-v1", now=time.time(),
     )
 
     listed = client.get("/api/v1/approvals")
@@ -61,7 +62,7 @@ def test_approval_api_scopes_ticket_to_authenticated_operator(tmp_path):
     owner, store = _app(tmp_path, operator_id="operator-a")
     ticket = store.issue(
         "operator-a", "github", "create_issue",
-        {"title": "restricted"}, policy_hash="policy-v1", now=100.0,
+        {"title": "restricted"}, policy_hash="policy-v1", now=time.time(),
     )
     other, _ = _app(tmp_path, operator_id="operator-b")
 
