@@ -80,7 +80,12 @@ function render(items,append=false){
   more.addEventListener("click",()=>load(true));root.append(more);
  }
 }
+let loading=false;
 async function load(more=false){
+ if(loading)return;
+ loading=true;
+ const moreButton=document.getElementById("load-more");
+ if(moreButton)moreButton.disabled=true;
  statusNode.textContent="Loading approvals…";
  try{
   const token=more?{token:csrf}:await request("/api/v1/approvals/csrf");
@@ -89,7 +94,15 @@ async function load(more=false){
   const data=await request("/api/v1/approvals?"+query.toString());
   csrf=token.token;nextCursor=data.next||null;render(data.items||[],more);
   statusNode.textContent=(root.querySelectorAll(".item").length)+" pending approval(s) loaded.";
- }catch(error){statusNode.textContent=error.message;if(!more)root.replaceChildren();}
+ }catch(error){
+  statusNode.textContent=error.message;
+  if(!more)root.replaceChildren();
+  // On a later-page failure, keep both the rendered cards and cursor so the
+  // operator can retry. The in-flight guard prevents duplicate page requests.
+ }finally{
+  loading=false;
+  if(moreButton&&moreButton.isConnected)moreButton.disabled=false;
+ }
 }
 document.getElementById("refresh").addEventListener("click",load);
 load();
