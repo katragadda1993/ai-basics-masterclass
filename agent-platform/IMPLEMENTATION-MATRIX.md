@@ -371,3 +371,11 @@ The earlier inbox implementation used script-src unsafe-inline despite a nonce p
 | Diagnostic trace regression tests | implemented | `tests/test_failure_diagnostics.py` covers redaction, bounds, unknown fields, invalid categories/timestamps and immutability. Authored, not runtime-verified. |
 | Trace persistence and correlation with task/run records | planned | This change is a schema/constructor only; it does not claim durable trace storage or UI integration. |
 
+
+
+## Provider probe trace integration — 2026-12-24
+
+| Capability | Status | Evidence / limitation |
+|---|---|---|
+| Capability probe failure -> diagnostic trace | implemented | `diagnostic_traces()` converts timeout/exception observations into the shared bounded trace envelope; successful and explicitly unsupported probes are not failures. Provider exception text is discarded. |
+| Probe-to-trace regression tests | implemented | Covers exception redaction, timeout classification and omission of successful/unsupported observations. Authored, not runtime-verified. |
