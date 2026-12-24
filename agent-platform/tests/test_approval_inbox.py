@@ -86,3 +86,20 @@ def test_approval_inbox_preserves_loaded_items_when_next_page_fails():
     assert "if(more){if(moreButton)moreButton.disabled=false;}" in response.text
     assert "else{nextCursor=null;root.replaceChildren();}" in response.text
     assert "if(moreButton)moreButton.disabled=true;" in response.text
+
+
+def test_approval_inbox_ignores_stale_responses_after_refresh_or_newer_page_load():
+    app = FastAPI()
+
+    def require_session():
+        return ApprovalSession(session_id="session-digest", operator_id="operator-a")
+
+    app.include_router(create_approval_inbox_router(session_dependency=require_session))
+    response = TestClient(app).get("/approvals")
+    assert response.status_code == 200
+    # A newer load invalidates an older in-flight response. This prevents a
+    # delayed page request from appending stale approvals after a manual refresh.
+    assert "let loadGeneration=0" in response.text
+    assert "const generation=++loadGeneration" in response.text
+    assert "if(generation!==loadGeneration)return;" in response.text
+    assert response.text.count("if(generation!==loadGeneration)return;") == 2
