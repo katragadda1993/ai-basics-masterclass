@@ -70,3 +70,20 @@ def test_approval_inbox_supports_keyset_pagination_without_offset():
     assert 'query.set("after_ticket"' in response.text
     assert 'node("button","Load more approvals")' in response.text
     assert "URLSearchParams({limit:\"100\"})" in response.text
+
+
+
+def test_approval_inbox_guards_concurrent_pagination_and_preserves_loaded_cards():
+    app = FastAPI()
+
+    def require_session():
+        return ApprovalSession(session_id="session-digest", operator_id="operator-a")
+
+    app.include_router(create_approval_inbox_router(session_dependency=require_session))
+    response = TestClient(app).get("/approvals")
+    assert response.status_code == 200
+    assert "let loading=false" in response.text
+    assert "if(loading)return" in response.text
+    assert 'if(retryButton)retryButton.disabled=false' in response.text
+    assert "if(!more)root.replaceChildren()" in response.text
+    assert "if(moreButton)moreButton.disabled=true" in response.text
