@@ -586,3 +586,18 @@
 - Benchmark impact: no general coding or Linux kernel benchmark executed; no model, token, latency or task-success improvement claimed.
 - Remaining risks: pagination test inspects emitted script rather than executing browser network failures; API and cursor concurrency behavior still need runtime integration coverage. Approval inbox remains dependent on host-provided authentication/session setup.
 - Next: add a browser-level test for failed/retried next-page requests and then validate the current stateless MCP transport adapter against the official 2026-07-28 conformance fixtures. No hosted CI; curriculum and workflow-platform prototype unchanged; no production-readiness claim.
+
+
+## Quality-gate record — 2026-12-24 (approval inbox stale-response race)
+
+- Inspected current main, the retry-safe approval-inbox branch, and compared branch against main (4 ahead, 0 behind). Confirmed failed subsequent-page requests preserve loaded approvals and re-enable the same cursor's Load more control.
+- Found a separate asynchronous race: a slow older page response could arrive after a manual refresh or newer page load and overwrite/append stale approval data. Added a monotonically increasing load generation; each request captures its generation and ignores success and failure results if a newer load has started.
+- Added a regression test asserting stale-response invalidation on both success and error paths. This is a source-contract regression, not a browser timing/E2E test.
+- Alternatives: disable Refresh while pagination runs (rejected: blocks operator recovery); allow overlapping loads without ordering (rejected: stale data race); abort previous fetches (deferred: generation protection is still needed for already-settled work); generation token with stale-result suppression (selected: small, transport-independent guard).
+- Changed paths: `agent-platform/agent_platform/web/approval_inbox.py`, `agent-platform/tests/test_approval_inbox.py`, `agent-platform/STATUS.md`, `agent-platform/IMPLEMENTATION-MATRIX.md`.
+- Commits: source `f73936d4a609807d6832e061e88414541740cdc5`; regression `c7a1bbd852afe9e02f5347f56457ac37e65fe3cc`; documentation commits follow.
+- Verification: GitHub update operations and subsequent read-back/branch comparison are available; no Python/browser runtime is exposed through this repository connector. pytest, Ruff, mypy and browser E2E were not executed. No runtime pass count is claimed.
+- Current public MCP check (2026-12-24): official stable protocol revision remains `2026-07-28`; it uses stateless per-request metadata and removes the HTTP session handshake/session header. Official Python SDK release page identifies v2.4.1 as current stable; v1.30.1 is the maintenance line and remains the production pin until transport migration tests pass. Sources: https://modelcontextprotocol.io/specification/2026-07-28 ; https://github.com/modelcontextprotocol/python-sdk/releases ; https://py.sdk.modelcontextprotocol.io/.
+- Benchmark impact: no general coding or Linux kernel benchmark executed; no task-success, latency, token or cost improvement claimed.
+- Remaining risks: source-string tests do not simulate real browser request interleavings; approval actions still need executed browser/API integration tests; overall product runtime, Docker clean install, MCP lifecycle and VS Code release gates remain incomplete.
+- Next: add executable browser tests for overlapping refresh/page requests when a browser runtime is available; run approval and invocation suites in a real checkout; continue current-spec MCP transport acceptance work. No hosted CI and no curriculum/prototype changes.
