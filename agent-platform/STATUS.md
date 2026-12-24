@@ -571,3 +571,13 @@
 - Benchmark impact: no coding benchmark run and no model quality/token/latency improvement claimed. This removes the first-page-only limitation in a security-sensitive operator workflow.
 - Current public SDK check: official MCP Python SDK repository documents stdio, Streamable HTTP and SSE, OAuth client support, and a v2 migration guide; v2 is explicitly a distinct upgrade path. Keep the existing v1 pin until transport/auth compatibility tests are available. Source: https://github.com/modelcontextprotocol/python-sdk (checked 2026-12-24).
 - Next milestone: preserve already-rendered approvals on pagination failure, then execute approval store/API/UI tests in a local checkout. Continue with mock MCP transport lifecycle acceptance tests. No hosted CI; curriculum and `workflow-platform/` prototype untouched; no production-readiness claim.
+
+
+## Session 67 — approval inbox pagination recovery (2026-12-24)
+
+- Preserved already-rendered approval cards and the active keyset cursor when refresh/load-more requests fail; errors remain visible in the live status region.
+- Added a single in-flight guard and disables/re-enables Load more through `finally`, so repeated clicks cannot launch overlapping page requests and failures remain retryable.
+- Added a focused static client-contract regression. Runtime pytest, Ruff, mypy, browser E2E and Docker checks were not available through the repository connector and were not run.
+- Commits: UI `a443437a92c45924e775932337af99326d4d75f1`; regression `f742dd3c829513e0f38fa22b3d6fa7d57b44dac8`; matrix `9ce0d799f3cc4014fa3f1021d3d6aa0c96d71a15`; session `eecb978fcd4093509fcb07df87fb6639a56d4fa8`.
+- Current official MCP revision rechecked: `2026-07-28`; current-spec migration and transport interoperability remain experimental/planned. No coding benchmark executed; no benchmark gain claimed.
+- Next: execute inbox/API/store tests and browser fault-injection locally, then continue two-server MCP acceptance tests. No hosted CI; curriculum and prototype untouched; not production-ready.
