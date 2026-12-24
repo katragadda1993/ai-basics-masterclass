@@ -385,3 +385,9 @@ The earlier inbox implementation used script-src unsafe-inline despite a nonce p
 | Capability | Status | Evidence / limitation |
 |---|---|---|
 | Session-bound CSRF approval API regression | authored; runtime pending | `tests/test_approval_api_security.py` covers missing/invalid CSRF rejection, successful approval, operator isolation, and exclusion of raw arguments from inbox/audit projections. pytest not executed in this connector-only run. |
+
+## Approval API isolation regression — 2026-12-24
+
+| Capability | Status | Evidence / limitation |
+|---|---|---|
+| Cross-operator approval isolation test | implemented | Regression now shares one SQLite store between two authenticated operator clients with distinct session IDs; confirms non-owner cannot list or approve another operator's ticket. Test authored; local execution pending. |
