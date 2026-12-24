@@ -378,3 +378,10 @@ The earlier inbox implementation used script-src unsafe-inline despite a nonce p
 | Preserve visible approvals on page-fetch failure | implemented | Failed refresh/load-more requests now retain already-rendered cards and the current cursor; the error remains in the live status region. |
 | Prevent overlapping page requests | implemented | A single in-flight guard prevents double-click/re-entrant loads; the Load more control is disabled during the request and restored in finally. |
 | Pagination failure regression | authored; runtime pending | Static client-contract test checks retained rows, in-flight guard and retry re-enable. No browser E2E or pytest execution in connector-only environment. |
+
+
+## Approval API security regression coverage — 2026-12-24
+
+| Capability | Status | Evidence / limitation |
+|---|---|---|
+| Session-bound CSRF approval API regression | authored; runtime pending | `tests/test_approval_api_security.py` covers missing/invalid CSRF rejection, successful approval, operator isolation, and exclusion of raw arguments from inbox/audit projections. pytest not executed in this connector-only run. |
