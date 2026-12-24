@@ -10,6 +10,7 @@ import base64
 import hashlib
 import hmac
 import json
+import math
 from dataclasses import dataclass
 from typing import Annotated, Callable
 
@@ -72,10 +73,11 @@ def _decode_cursor(secret: bytes, operator_id: str, cursor: str) -> tuple[float,
             raise ValueError
         payload = json.loads(decode_component(body))
         if (
-            not isinstance(payload, dict) or payload.get("v") != 1
+            not isinstance(payload, dict) or type(payload.get("v")) is not int or payload.get("v") != 1
             or payload.get("operator") != operator_id
             or isinstance(payload.get("expires"), bool)
             or not isinstance(payload.get("expires"), (int, float))
+            or not math.isfinite(payload["expires"])
             or not isinstance(payload.get("ticket"), str) or not payload["ticket"]
             or set(payload) != {"v", "operator", "expires", "ticket"}
         ):
