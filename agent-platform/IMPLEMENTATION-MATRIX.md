@@ -397,3 +397,5 @@ The earlier inbox implementation used script-src unsafe-inline despite a nonce p
 | Capability | Status | Evidence / limitation |
 |---|---|---|
 | Spent approval after ambiguous dispatch failure | implemented; runtime pending | `tests/test_mcp_dispatch_failure.py` verifies a connection-resolution failure after approval consumption is recorded as an unknown write outcome and the same ticket cannot be replayed. The test is committed but not executed in the connector-only environment. |
+
+| Approval inbox request deadlines | Implemented; static regression authored; browser/runtime test pending |
