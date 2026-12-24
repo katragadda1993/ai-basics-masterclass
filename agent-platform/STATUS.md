@@ -571,3 +571,18 @@
 - Benchmark impact: no coding benchmark run and no model quality/token/latency improvement claimed. This removes the first-page-only limitation in a security-sensitive operator workflow.
 - Current public SDK check: official MCP Python SDK repository documents stdio, Streamable HTTP and SSE, OAuth client support, and a v2 migration guide; v2 is explicitly a distinct upgrade path. Keep the existing v1 pin until transport/auth compatibility tests are available. Source: https://github.com/modelcontextprotocol/python-sdk (checked 2026-12-24).
 - Next milestone: preserve already-rendered approvals on pagination failure, then execute approval store/API/UI tests in a local checkout. Continue with mock MCP transport lifecycle acceptance tests. No hosted CI; curriculum and `workflow-platform/` prototype untouched; no production-readiness claim.
+
+
+## Session 65 — diagnostic token-metric redaction correction — 2026-12-24
+
+- Inspected current `main`, not an earlier session branch. Existing `DiagnosticTrace.to_dict()` redacts the full serialized trace, but the broad secret-key matcher treated any key containing `token` as a credential. Consequently legitimate usage fields such as `input_tokens` and `output_tokens` were replaced with `[REDACTED]`, silently disabling token-efficiency observability.
+- Implemented an exact allowlist for known non-secret token usage counters: input/output/total/prompt/completion/cached token counts. Arbitrary credentials remain redacted; `access_token` and `api_token` are explicitly covered by the regression.
+- Alternatives: remove token-key redaction entirely (rejected: leaks credentials); retain blanket matcher (rejected: destroys cost/usage telemetry); narrowly exempt exact metrics keys (selected).
+- Changed paths: `agent-platform/agent_platform/diagnostics.py`, `agent-platform/tests/test_diagnostics.py`, `agent-platform/IMPLEMENTATION-MATRIX.md`, `agent-platform/STATUS.md`.
+- Source commit: `f8f6ab722c13f0e904f72c8bddecdc22e43a66ec`; test commit: `d3ce4a91ad0ce2924aa6c8204f6270ddcdfa51e3`.
+- Verification: GitHub source edits and subsequent read-back performed; no local checkout/runtime available through connector, so pytest, Ruff, mypy and smoke tests not executed. Test is authored, not passed.
+- Benchmark impact: no coding or Linux kernel benchmark executed. This fix restores the ability to retain usage metrics in traces; no measured token/cost improvement is claimed.
+- Residual risks: token usage may still be unavailable when provider responses omit accounting; metrics must never be inferred. Exact key allowlisting intentionally favors privacy over broad convenience.
+- Public MCP check: official Python SDK release page checked 2026-12-24; v2.4.1 is latest, v2 is current stable feature line, and v1 is maintenance-only. v2.4.1 includes bounded JSON decoding, bounded elicitation lists and bounded Rich log formatting. Sources: https://github.com/modelcontextprotocol/python-sdk/releases and https://py.sdk.modelcontextprotocol.io/v2/.
+- Next: build the first active provider protocol probe/contract runner on top of existing tri-state profiles; then execute it against mock Chat Completions and Ollama endpoints. Preserve local-only mode and do not transmit prompts during capability probes.
+- No hosted CI; no curriculum or `workflow-platform/` prototype changes; not production-ready.
