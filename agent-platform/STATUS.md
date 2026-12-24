@@ -597,3 +597,17 @@
 - Remaining risks: runtime test execution remains required; the embedding application must supply a trustworthy authenticated session dependency and deployment-managed CSRF secret. Browser E2E and approval-to-MCP invocation remain incomplete.
 - Next milestone: run the approval API/store suite in a local checkout, then implement and test the approval-to-MCP invocation path with stale-policy/catalog invalidation and exactly-once consumption.
 - No hosted CI added; curriculum and `workflow-platform/` prototype unchanged; product remains experimental and not production-ready.
+
+## Quality-gate record — 2026-12-24 (approval operator-isolation test correction)
+
+- Re-inspected the latest approval API security tests and route implementation. Found that the cross-operator regression created a separate SQLite database for each client. The test returned 404 because the second database had no ticket, so it did not prove operator scoping against a shared approval record.
+- Corrected the fixture to allow a shared SQLiteApprovalStore; both operator clients now use the same database and distinct authenticated session IDs. The test confirms the second operator cannot list the ticket, attempts approval with its own valid CSRF token and expects 404 while the owner still sees the pending ticket.
+- Alternatives: keep separate databases (rejected: false-positive isolation test); mock the store (rejected: bypasses SQLite query/operator filter); share the real SQLite store across both clients (selected: exercises the actual persistence boundary).
+- Changed path: agent-platform/tests/test_approval_api_security.py.
+- Commit: aa349246dc2d9b5ef6094b5c95d669ba5b643f93.
+- Verification: source update succeeded and GitHub read-back confirmed the new shared-store fixture. No local checkout/runtime is available through this connector; pytest, Ruff, mypy, browser tests and quality gate were not run. No test pass count claimed.
+- Security significance: this corrects test validity, not a confirmed production vulnerability. The route already passes the authenticated operator_id to the store query and decision operation.
+- Benchmark impact: none; no general coding or Linux kernel benchmark executed.
+- Remaining risks: approval API tests and the full MCP acceptance suite still require local execution; browser inbox does not yet trigger actual tool invocation.
+- Next: execute pytest -q tests/test_approval_api_security.py tests/test_mcp_approval_binding_regressions.py tests/test_mcp_invocation.py in a clean checkout, then continue approval-to-invocation binding.
+- No hosted CI; no curriculum or workflow-platform prototype changes; no production-readiness claim.
