@@ -391,3 +391,9 @@ The earlier inbox implementation used script-src unsafe-inline despite a nonce p
 | Capability | Status | Evidence / limitation |
 |---|---|---|
 | Cross-operator approval isolation test | implemented | Regression now shares one SQLite store between two authenticated operator clients with distinct session IDs; confirms non-owner cannot list or approve another operator's ticket. Test authored; local execution pending. |
+
+## MCP write dispatch failure recovery — 2026-12-24
+
+| Capability | Status | Evidence / limitation |
+|---|---|---|
+| Spent approval after ambiguous dispatch failure | implemented; runtime pending | `tests/test_mcp_dispatch_failure.py` verifies a connection-resolution failure after approval consumption is recorded as an unknown write outcome and the same ticket cannot be replayed. The test is committed but not executed in the connector-only environment. |
