@@ -89,3 +89,21 @@ def test_pagination_failure_preserves_existing_rows_and_allows_retry():
     load_body = script.split("async function load(more=false){", 1)[1]
     assert "catch(error){statusNode.textContent=error.message;}" in load_body
     assert "catch(error){statusNode.textContent=error.message;root.replaceChildren();}" not in load_body
+
+
+def test_approval_inbox_requests_have_a_deadline_and_release_timer():
+    app = FastAPI()
+
+    def require_session():
+        return ApprovalSession(session_id="session-digest", operator_id="operator-a")
+
+    app.include_router(create_approval_inbox_router(session_dependency=require_session))
+    response = TestClient(app).get("/approvals")
+    script = response.text.split('<script nonce="', 1)[1].split(">", 1)[1].split("</script>", 1)[0]
+
+    assert 'new AbortController()' in script
+    assert 'setTimeout(()=>controller.abort' in script
+    assert '15000' in script
+    assert 'signal:controller.signal' in script
+    assert 'finally{clearTimeout(timeout);}' in script
+    assert 'Approval request timed out after 15 seconds' in script
