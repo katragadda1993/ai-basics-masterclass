@@ -571,3 +571,17 @@
 - Benchmark impact: no coding benchmark run and no model quality/token/latency improvement claimed. This removes the first-page-only limitation in a security-sensitive operator workflow.
 - Current public SDK check: official MCP Python SDK repository documents stdio, Streamable HTTP and SSE, OAuth client support, and a v2 migration guide; v2 is explicitly a distinct upgrade path. Keep the existing v1 pin until transport/auth compatibility tests are available. Source: https://github.com/modelcontextprotocol/python-sdk (checked 2026-12-24).
 - Next milestone: preserve already-rendered approvals on pagination failure, then execute approval store/API/UI tests in a local checkout. Continue with mock MCP transport lifecycle acceptance tests. No hosted CI; curriculum and `workflow-platform/` prototype untouched; no production-readiness claim.
+
+
+## Quality-gate record — 2026-12-25 (approval inbox pagination recovery)
+
+- Re-inspected current `main`, not an assumed automation branch. Confirmed the prior approval-inbox keyset pagination work is present, but `load(true)` failure unconditionally called `root.replaceChildren()`, discarding already loaded approval cards. The cursor was not overwritten before successful fetch, so preserving it permits a safe retry.
+- Changed the browser error handler to clear the list only on an initial-load failure. A later-page failure now preserves cards, Load more control and current cursor; retry reuses the same keyset cursor. Initial-load failure still clears stale UI.
+- Added a focused regression assertion for the conditional clear behavior. Existing tests still assert cursor propagation and Load more UI.
+- Alternatives: clear everything on every error (rejected: destroys valid operator context); reset cursor and restart (rejected: unnecessary duplicate reads and can shift the operator's position); preserve rendered state and cursor on append failure (selected).
+- Changed paths: `agent-platform/agent_platform/web/approval_inbox.py`, `agent-platform/tests/test_approval_inbox.py`, `agent-platform/IMPLEMENTATION-MATRIX.md`, `agent-platform/STATUS.md`.
+- Commits: implementation `24c57941e88bc1820fa3ff30a503602371d0086a`; regression `3e3ee9667f4bfa6f3646951dbb21ed34cc4d9118`; matrix `3fb29ce7cea8b6f55bc35578c3014ca88a4178d5`; status record committed separately.
+- Verification: GitHub API source updates succeeded. No checked-out Python/browser runtime is exposed by this connector; pytest, Ruff, mypy, API integration and browser E2E were not run. No pass count is claimed. Source/test read-back is the available verification and remains to be completed for this session's final gate.
+- Security/recovery: no ticket arguments or hashes were added to the UI. Failed page requests do not mutate approval state or issue decisions. Retry remains a read-only list request. A server-side cursor expiry or stale ticket can still fail repeatedly and needs actionable recovery messaging in a later UX slice.
+- Benchmark impact: no general coding or Linux kernel benchmark executed; no model quality, token, latency, task-success or cost improvement claimed.
+- Next milestone: execute the approval inbox/API/SQLite tests in a real checkout, add a browser test that forces page-two failure then retries, and continue MCP mock-server disconnect/reconnect acceptance tests. No hosted CI; curriculum and `workflow-platform/` prototype unchanged; not production-ready.
