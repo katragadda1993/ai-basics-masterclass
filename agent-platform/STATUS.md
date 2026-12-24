@@ -1,3 +1,17 @@
+## Quality-gate record — 2026-12-24 (isolated MCP SDK v2 probe refresh)
+
+- Re-inspected the active development branch, latest MCP dispatch regression, invocation gate, compatibility document and SDK-v2 experiment. The experiment pinned mcp==2.4.0; official upstream now publishes v2.4.1 (2026-12-21), so the isolated probe was stale.
+- Updated only agent-platform/experiments/mcp-sdk-v2/pyproject.toml to pin mcp==2.4.1. Kept the production host on mcp==1.30.1: v2 remains an isolated, read-only compatibility probe until transport/auth, schema, cancellation, reconnect and approval-boundary tests pass.
+- Alternatives: upgrade the production host immediately (rejected: major SDK and transport migration without runtime conformance evidence); leave the probe on 2.4.0 (rejected: misses current bounded-decoding/logging fixes); refresh the isolated probe only (selected).
+- Official release notes: v2.4.1 adds bounded JSON decoding, elicitation-list changes and Rich logging; v2.4.0 introduced the OAuth client, Skills and extension/middleware APIs. SDK v2 requires Python 3.11+, supports the 2026-07-28 protocol era and still lists Tasks extension and DPoP as gaps. Sources: https://github.com/modelcontextprotocol/python-sdk/releases ; https://github.com/modelcontextprotocol/python-sdk/blob/main/ROADMAP.md (checked 2026-12-24).
+- Changed path: agent-platform/experiments/mcp-sdk-v2/pyproject.toml.
+- Commit: c27764a7caa39b3f4b786e1b333b4c1743ddf7a5.
+- Verification: GitHub update succeeded; source read-back remains to be completed. No local checkout/runtime is exposed by the repository connector, so no dependency resolution, pytest, Ruff, mypy or MCP integration tests were run. No test pass count is claimed.
+- Benchmark impact: no general coding or Linux kernel campaign executed; no task-success, token, latency or cost improvement claimed.
+- Remaining risks: experiment transitive lockfile is absent; v2 probe has not been executed against local fixtures; production SDK v1 adapter and stateless adapter remain experimental; OAuth, resources/prompts/subscriptions/reconnect and DNS-safe egress remain incomplete. Existing dispatch failure regression is authored but still runtime-unverified.
+- Next: generate a reproducible lockfile for the isolated v2 probe, execute the read-only protocol contract tests, then migrate one transport path behind the existing approval gate only if conformance and security tests pass.
+- No hosted CI; no curriculum or workflow-platform prototype changes; no production-readiness claim.
+
 ## Quality-gate record — 2026-12-23 (MCP Python SDK maintenance pin)
 
 - Inspected current `main` directly. The actual `agent-platform/pyproject.toml` still pinned `mcp==1.30.0`, despite the README's earlier statement that the project was on the 1.30.1 maintenance line. This was a dependency/documentation drift.
