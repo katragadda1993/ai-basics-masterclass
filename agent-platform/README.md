@@ -213,3 +213,35 @@ dynamic UI values are rendered with `textContent`. See
 
 Focused tests: `pytest -q tests/test_approval_inbox.py tests/test_approval_web_api.py tests/test_web_sessions.py`.
 Tests are authored but not executed in the GitHub connector environment.
+
+
+
+## Approval inbox pagination recovery (2026-12-24)
+
+The browser inbox now serializes list/refresh requests with a single in-flight
+guard, disables refresh and pagination controls while a request is active, and
+retains already-rendered approval cards when a later keyset page fails. The
+pagination cursor is retained on that failure so the operator can retry. An
+initial-load failure still clears the empty view and reports the error. The
+regression test checks these UI invariants; run:
+
+```bash
+pytest -q tests/test_approval_inbox.py
+```
+
+This test was committed but not executed in the GitHub connector environment.
+The static regression assertions do not replace browser-level failure-injection
+tests; those remain a release gate.
+
+## MCP Python SDK release check (2026-12-24)
+
+The official Python SDK release page identifies v2.4.1 (21 Dec 2026) as the
+current v2 release. The repository remains pinned to v1.30.1 because the
+application's legacy Streamable HTTP adapter depends on the v1 session
+transport. SDK v2 is a breaking protocol/architecture migration, not a safe
+version bump. A migration must first add transport contract tests for stdio,
+legacy Streamable HTTP, the 2026-07-28 stateless HTTP path, OAuth, cancellation,
+and redirect credential isolation. v1 is now maintenance-only; this pin is a
+temporary compatibility decision, not a recommendation for new projects.
+See the [official SDK releases](https://github.com/modelcontextprotocol/python-sdk/releases)
+and [v2 migration documentation](https://py.sdk.modelcontextprotocol.io/v2/).
