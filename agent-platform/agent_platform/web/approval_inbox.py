@@ -45,6 +45,7 @@ const root=document.getElementById("items");
 const statusNode=document.getElementById("status");
 let csrf="";
 let nextCursor=null;
+let loading=false;
 function node(tag,text,cls){const e=document.createElement(tag);if(text!==undefined)e.textContent=String(text);if(cls)e.className=cls;return e;}
 async function request(path,options={}){
  const response=await fetch(path,{credentials:"same-origin",...options});
@@ -81,6 +82,11 @@ function render(items,append=false){
  }
 }
 async function load(more=false){
+ if(loading)return;
+ loading=true;
+ const moreButton=document.getElementById("load-more");
+ if(moreButton)moreButton.disabled=true;
+ document.getElementById("refresh").disabled=true;
  statusNode.textContent="Loading approvals…";
  try{
   const token=more?{token:csrf}:await request("/api/v1/approvals/csrf");
@@ -89,7 +95,17 @@ async function load(more=false){
   const data=await request("/api/v1/approvals?"+query.toString());
   csrf=token.token;nextCursor=data.next||null;render(data.items||[],more);
   statusNode.textContent=(root.querySelectorAll(".item").length)+" pending approval(s) loaded.";
- }catch(error){statusNode.textContent=error.message;root.replaceChildren();}
+ }catch(error){
+  statusNode.textContent=error.message;
+  // A failed later page must not erase already-rendered approvals. Keep the
+  // cursor so the operator can retry; only initial-load failures clear state.
+  if(!more)root.replaceChildren();
+ }finally{
+  loading=false;
+  document.getElementById("refresh").disabled=false;
+  const retryButton=document.getElementById("load-more");
+  if(retryButton)retryButton.disabled=false;
+ }
 }
 document.getElementById("refresh").addEventListener("click",load);
 load();
