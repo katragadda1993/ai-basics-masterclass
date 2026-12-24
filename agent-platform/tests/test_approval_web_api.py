@@ -119,3 +119,29 @@ def test_csrf_secret_must_be_strong(tmp_path):
         assert "32 random bytes" in str(exc)
     else:
         raise AssertionError("weak CSRF secret unexpectedly accepted")
+
+
+def test_approval_cursor_is_opaque_signed_and_rejects_tampering(tmp_path):
+    client, store = _app(tmp_path)
+    for index in range(3):
+        store.issue("alice", "server", f"tool_{index}", {}, policy_hash="p")
+    first = client.get("/api/v1/approvals?limit=1")
+    assert first.status_code == 200
+    cursor = first.json()["next"]
+    assert isinstance(cursor, str) and "after_ticket" not in cursor
+    page = client.get("/api/v1/approvals?limit=1&cursor=" + cursor)
+    assert page.status_code == 200
+    assert page.json()["items"][0]["ticket"] != first.json()["items"][0]["ticket"]
+
+    tampered = cursor[:-1] + ("A" if cursor[-1] != "A" else "B")
+    rejected = client.get("/api/v1/approvals?limit=1&cursor=" + tampered)
+    assert rejected.status_code == 400
+
+
+def test_approval_cursor_cannot_be_replayed_across_operators(tmp_path):
+    alice, store = _app(tmp_path, operator="alice", session_id="alice-session")
+    store.issue("alice", "server", "tool", {}, policy_hash="p")
+    cursor = alice.get("/api/v1/approvals?limit=1").json()["next"]
+    bob, _ = _app(tmp_path, operator="bob", session_id="bob-session")
+    response = bob.get("/api/v1/approvals?limit=1&cursor=" + cursor)
+    assert response.status_code == 400
