@@ -70,3 +70,19 @@ def test_approval_inbox_supports_keyset_pagination_without_offset():
     assert 'query.set("after_ticket"' in response.text
     assert 'node("button","Load more approvals")' in response.text
     assert "URLSearchParams({limit:\"100\"})" in response.text
+
+
+def test_approval_inbox_preserves_loaded_items_when_next_page_fails():
+    app = FastAPI()
+
+    def require_session():
+        return ApprovalSession(session_id="session-digest", operator_id="operator-a")
+
+    app.include_router(create_approval_inbox_router(session_dependency=require_session))
+    response = TestClient(app).get("/approvals")
+    assert response.status_code == 200
+    # A failed next-page request must leave already-rendered approvals intact
+    # and make the same cursor retryable; initial-load failures may clear the page.
+    assert "if(more){if(moreButton)moreButton.disabled=false;}" in response.text
+    assert "else{nextCursor=null;root.replaceChildren();}" in response.text
+    assert "if(moreButton)moreButton.disabled=true;" in response.text
