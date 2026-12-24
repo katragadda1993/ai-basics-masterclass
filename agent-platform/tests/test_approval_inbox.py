@@ -54,3 +54,19 @@ def test_approval_inbox_fails_closed_without_session():
 
     app.include_router(create_approval_inbox_router(session_dependency=require_session))
     assert TestClient(app).get("/approvals").status_code == 401
+
+
+def test_approval_inbox_supports_keyset_pagination_without_offset():
+    app = FastAPI()
+
+    def require_session():
+        return ApprovalSession(session_id="session-digest", operator_id="operator-a")
+
+    app.include_router(create_approval_inbox_router(session_dependency=require_session))
+    response = TestClient(app).get("/approvals")
+    assert response.status_code == 200
+    assert "let nextCursor=null" in response.text
+    assert 'query.set("after_expires"' in response.text
+    assert 'query.set("after_ticket"' in response.text
+    assert 'node("button","Load more approvals")' in response.text
+    assert "URLSearchParams({limit:\"100\"})" in response.text
