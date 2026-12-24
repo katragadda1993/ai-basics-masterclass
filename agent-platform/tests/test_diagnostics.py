@@ -110,3 +110,26 @@ def test_redaction_produces_strict_json_for_non_finite_numbers():
     encoded = json.dumps(safe, allow_nan=False)
     assert "[non-finite-number]" in encoded
     assert safe["finite"] == 1.25
+
+
+
+def test_trace_preserves_token_usage_metrics_while_redacting_credentials():
+    trace = DiagnosticTrace.create(
+        stage="provider.chat",
+        outcome="ok",
+        input_tokens=1234,
+        output_tokens=567,
+        metadata={
+            "total_tokens": 1801,
+            "cached_tokens": 200,
+            "access_token": "must-not-leak",
+            "api_token": "also-secret",
+        },
+    )
+    result = trace.to_dict()
+    assert result["input_tokens"] == 1234
+    assert result["output_tokens"] == 567
+    assert result["metadata"]["total_tokens"] == 1801
+    assert result["metadata"]["cached_tokens"] == 200
+    assert result["metadata"]["access_token"] == "[REDACTED]"
+    assert result["metadata"]["api_token"] == "[REDACTED]"
