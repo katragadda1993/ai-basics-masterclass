@@ -556,3 +556,18 @@
 - Verification: GitHub writes/read-back only. Runtime pytest, Ruff, mypy, Docker and MCP acceptance tests were not run; no pass count claimed.
 - Next: session-authenticated approval inbox with CSRF-bound approve/reject and durable audit; then run local regression and MCP integration suites.
 - No hosted CI; curriculum and `workflow-platform/` prototype unchanged; not production-ready.
+
+
+## Session 64 — approval inbox keyset pagination — 2026-12-24
+
+- Re-inspected current main (not the previously referenced automation branch; that branch ref was not found). Confirmed the approval store already provides bounded expiry/ticket keyset pages and the authenticated API returns a `next` cursor, but the browser inbox fetched only the first page and discarded that cursor.
+- Implemented browser continuation using `URLSearchParams`, passing both `after_expires` and `after_ticket`; added a Load more control. Refresh still restarts at page one. Existing textContent-only rendering and session-bound CSRF decision calls are unchanged.
+- Added a focused regression asserting cursor propagation and load-more UI.
+- Alternatives: offset pagination (rejected: concurrent inserts shift rows); fetch all pending approvals (rejected: unbounded payload); consume existing keyset cursor (selected).
+- Changed paths: `agent-platform/agent_platform/web/approval_inbox.py`, `agent-platform/tests/test_approval_inbox.py`, `agent-platform/IMPLEMENTATION-MATRIX.md`, `agent-platform/STATUS.md`.
+- Commits: UI `d6d634fbed5cae5e182fc776c8820dfa559a14ed`; regression `e0a7a6bb9e8c479c89448d0766282155987c6bb4`; matrix and this status record committed separately.
+- Verification: GitHub API source writes and read-back succeeded. Runtime pytest, Ruff, mypy and browser E2E were not available through this connector; no test pass count claimed.
+- Failure analysis: if a later page request fails, the current handler reports the error but clears the displayed list; this is a minor UX defect to fix. The UI is not yet tested against the mounted approval API in a running app.
+- Benchmark impact: no coding benchmark run and no model quality/token/latency improvement claimed. This removes the first-page-only limitation in a security-sensitive operator workflow.
+- Current public SDK check: official MCP Python SDK repository documents stdio, Streamable HTTP and SSE, OAuth client support, and a v2 migration guide; v2 is explicitly a distinct upgrade path. Keep the existing v1 pin until transport/auth compatibility tests are available. Source: https://github.com/modelcontextprotocol/python-sdk (checked 2026-12-24).
+- Next milestone: preserve already-rendered approvals on pagination failure, then execute approval store/API/UI tests in a local checkout. Continue with mock MCP transport lifecycle acceptance tests. No hosted CI; curriculum and `workflow-platform/` prototype untouched; no production-readiness claim.
