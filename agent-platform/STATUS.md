@@ -611,3 +611,17 @@
 - Remaining risks: approval API tests and the full MCP acceptance suite still require local execution; browser inbox does not yet trigger actual tool invocation.
 - Next: execute pytest -q tests/test_approval_api_security.py tests/test_mcp_approval_binding_regressions.py tests/test_mcp_invocation.py in a clean checkout, then continue approval-to-invocation binding.
 - No hosted CI; no curriculum or workflow-platform prototype changes; no production-readiness claim.
+
+## Quality-gate record — 2026-12-24 (MCP write dispatch failure recovery)
+
+- Re-inspected the latest approval store, invocation gate, regression suite and branch head. The invocation gate consumes a single-use approval before resolving the transport; if connection startup or dispatch then fails, the audit must report an unknown remote side-effect outcome and the same ticket must not be replayable.
+- Added `tests/test_mcp_dispatch_failure.py` to exercise connection-resolution failure after approval consumption. It asserts the write authorization audit precedes the failed/unknown outcome, and a second invocation with the same ticket is rejected without another connection attempt.
+- Alternatives: restore the ticket on transport failure (rejected: the remote operation may have reached the server before the error); automatically retry (rejected: duplicate side effects); spend approval and record outcome=unknown (selected: fail closed and require a new human review).
+- Changed path: `agent-platform/tests/test_mcp_dispatch_failure.py`.
+- Commit: `f47b38a285de12cc5ecfe6caa9eec55032ba28d8`.
+- Verification: GitHub create succeeded. Runtime pytest, Ruff, mypy and transport fault-injection were not run because the connected repository interface does not expose a checkout/runtime. No pass count is claimed; read-back is required.
+- Security note: this is a regression for the existing at-most-once approval policy, not proof of exactly-once remote side effects. A transport error can leave the remote outcome ambiguous; the product must not claim the write did not happen.
+- Benchmark impact: no general coding or Linux kernel benchmark executed; no model quality, token, latency or cost improvement claimed.
+- Remaining risks: end-to-end mock MCP server lifecycle, disconnect/reconnect, cancellation, timeout, malformed outputs and approval-to-tool invocation acceptance remain incomplete. Local runtime verification is still required.
+- Next: run `pytest -q tests/test_mcp_dispatch_failure.py tests/test_mcp_invocation.py tests/test_approval_api_security.py` in a clean checkout, then exercise the same failure against the mock Streamable HTTP server.
+- No hosted CI; curriculum and `workflow-platform/` prototype unchanged; product remains experimental and not production-ready.
