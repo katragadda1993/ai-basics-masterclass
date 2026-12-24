@@ -70,3 +70,4 @@ def test_approval_inbox_supports_keyset_pagination_without_offset():
     assert 'query.set("after_ticket"' in response.text
     assert 'node("button","Load more approvals")' in response.text
     assert "URLSearchParams({limit:\"100\"})" in response.text
+    assert "if(!more)root.replaceChildren()" in response.text
