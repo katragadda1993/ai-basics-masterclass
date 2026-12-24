@@ -571,3 +571,15 @@
 - Benchmark impact: no coding benchmark run and no model quality/token/latency improvement claimed. This removes the first-page-only limitation in a security-sensitive operator workflow.
 - Current public SDK check: official MCP Python SDK repository documents stdio, Streamable HTTP and SSE, OAuth client support, and a v2 migration guide; v2 is explicitly a distinct upgrade path. Keep the existing v1 pin until transport/auth compatibility tests are available. Source: https://github.com/modelcontextprotocol/python-sdk (checked 2026-12-24).
 - Next milestone: preserve already-rendered approvals on pagination failure, then execute approval store/API/UI tests in a local checkout. Continue with mock MCP transport lifecycle acceptance tests. No hosted CI; curriculum and `workflow-platform/` prototype untouched; no production-readiness claim.
+
+
+## Quality-gate record — 2026-12-24 (signed approval inbox cursors)
+
+- Re-inspected current main before changes: the approval inbox exposed raw expiry/ticket cursor fields as client-controlled query parameters. Operator scoping prevented cross-user reads, but callers could forge page positions and replay cursors across sessions/operators. Opaque integrity-protected cursors are a cleaner boundary.
+- Added versioned HMAC-SHA256 cursors using the existing deployment-managed CSRF secret, binding the cursor to the authenticated operator and canonical page tuple. The API rejects tampered, malformed, unknown-version and cross-operator cursors with HTTP 400. The browser now sends one opaque cursor string.
+- Alternatives: keep raw fields (rejected: caller-controlled cursor state); use server-side cursor storage (rejected for this small stateless API because it adds persistence and cleanup); signed, operator-bound stateless cursor (selected, reuses already required secret and adds no DB state).
+- Changed paths: `agent-platform/agent_platform/web/approvals.py`, `agent-platform/agent_platform/web/approval_inbox.py`, `agent-platform/tests/test_approval_web_api.py`, `agent-platform/STATUS.md`, `agent-platform/IMPLEMENTATION-MATRIX.md`.
+- Added regression tests for multi-page continuation, cursor tampering and cross-operator replay. Tests authored, not executed: GitHub connector does not provide a Python checkout/runtime.
+- Security notes: cursor payload contains only operator ID, expiry and opaque ticket ID; HMAC is verified before DB access; raw arguments and hashes remain absent from inbox responses. Existing key rotation invalidates outstanding cursors, which is acceptable for short-lived pagination state.
+- Quality gate: GitHub source read/write/read-back only; pytest, Ruff, mypy and browser E2E not run. No pass count claimed. No coding benchmark run; no task-success/token/latency gain claimed.
+- Remaining risks: HMAC secret must be stable across app workers and stored outside source; rate limiting and actual browser integration tests remain release gates. No hosted CI, no curriculum/prototype changes, not production-ready.
