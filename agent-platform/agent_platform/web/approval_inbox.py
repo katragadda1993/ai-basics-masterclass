@@ -81,6 +81,8 @@ function render(items,append=false){
  }
 }
 async function load(more=false){
+ const moreButton=more?document.getElementById("load-more"):null;
+ if(moreButton)moreButton.disabled=true;
  statusNode.textContent="Loading approvals…";
  try{
   const token=more?{token:csrf}:await request("/api/v1/approvals/csrf");
@@ -89,7 +91,11 @@ async function load(more=false){
   const data=await request("/api/v1/approvals?"+query.toString());
   csrf=token.token;nextCursor=data.next||null;render(data.items||[],more);
   statusNode.textContent=(root.querySelectorAll(".item").length)+" pending approval(s) loaded.";
- }catch(error){statusNode.textContent=error.message;root.replaceChildren();}
+ }catch(error){
+  statusNode.textContent=error.message;
+  if(more){if(moreButton)moreButton.disabled=false;}
+  else{nextCursor=null;root.replaceChildren();}
+ }
 }
 document.getElementById("refresh").addEventListener("click",load);
 load();
