@@ -44,15 +44,16 @@ button:disabled{opacity:.5;cursor:wait}button.approve{font-weight:650}
 const root=document.getElementById("items");
 const statusNode=document.getElementById("status");
 let csrf="";
+let nextCursor=null;
 function node(tag,text,cls){const e=document.createElement(tag);if(text!==undefined)e.textContent=String(text);if(cls)e.className=cls;return e;}
 async function request(path,options={}){
  const response=await fetch(path,{credentials:"same-origin",...options});
  if(!response.ok){const body=await response.json().catch(()=>({}));throw new Error(body.detail||("Request failed ("+response.status+")"));}
  return response.status===204?null:response.json();
 }
-function render(items){
- root.replaceChildren();
- if(!items.length){root.append(node("p","No pending approvals."));return;}
+function render(items,append=false){
+ if(!append)root.replaceChildren();
+ if(!items.length&&!append){root.append(node("p","No pending approvals."));return;}
  for(const item of items){
   const card=node("article",undefined,"item");
   card.append(node("h2",item.tool_name||"Tool action"));
@@ -72,12 +73,22 @@ function render(items){
   }
   card.append(actions);root.append(card);
  }
+ const oldMore=document.getElementById("load-more");
+ if(oldMore)oldMore.remove();
+ if(nextCursor){
+  const more=node("button","Load more approvals");more.id="load-more";more.type="button";
+  more.addEventListener("click",()=>load(true));root.append(more);
+ }
 }
-async function load(){
+async function load(more=false){
  statusNode.textContent="Loading approvals…";
  try{
-  const [token,data]=await Promise.all([request("/api/v1/approvals/csrf"),request("/api/v1/approvals?limit=100")]);
-  csrf=token.token;render(data.items||[]);statusNode.textContent=(data.items||[]).length+" pending approval(s).";
+  const token=more?{token:csrf}:await request("/api/v1/approvals/csrf");
+  const query=new URLSearchParams({limit:"100"});
+  if(more&&nextCursor){query.set("after_expires",String(nextCursor.after_expires));query.set("after_ticket",nextCursor.after_ticket);}
+  const data=await request("/api/v1/approvals?"+query.toString());
+  csrf=token.token;nextCursor=data.next||null;render(data.items||[],more);
+  statusNode.textContent=(root.querySelectorAll(".item").length)+" pending approval(s) loaded.";
  }catch(error){statusNode.textContent=error.message;root.replaceChildren();}
 }
 document.getElementById("refresh").addEventListener("click",load);
