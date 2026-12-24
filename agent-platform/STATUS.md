@@ -571,3 +571,18 @@
 - Benchmark impact: no coding benchmark run and no model quality/token/latency improvement claimed. This removes the first-page-only limitation in a security-sensitive operator workflow.
 - Current public SDK check: official MCP Python SDK repository documents stdio, Streamable HTTP and SSE, OAuth client support, and a v2 migration guide; v2 is explicitly a distinct upgrade path. Keep the existing v1 pin until transport/auth compatibility tests are available. Source: https://github.com/modelcontextprotocol/python-sdk (checked 2026-12-24).
 - Next milestone: preserve already-rendered approvals on pagination failure, then execute approval store/API/UI tests in a local checkout. Continue with mock MCP transport lifecycle acceptance tests. No hosted CI; curriculum and `workflow-platform/` prototype untouched; no production-readiness claim.
+
+
+## Quality-gate record — 2026-12-24 (approval inbox pagination recovery)
+
+- Re-inspected current main and found it had advanced four commits beyond the prior development branch. Created a fresh branch from current main; did not continue writing to the stale divergent branch.
+- Found a browser reliability defect: when a later keyset page failed, the generic error handler cleared the entire approval list. This discarded already-loaded pending decisions and the cursor, leaving no way to retry without a full refresh.
+- Changed the client to preserve existing cards and cursor on a subsequent-page failure, re-enable the same Load more button for retry, and disable it while a request is in flight to prevent concurrent duplicate page fetches. Initial-page failures still clear the empty/invalid view and reset the cursor.
+- Alternatives: clear all cards on every error (rejected: loses operator context); append errors and retain an active button (rejected: permits concurrent duplicate fetches); preserve current page and cursor with an in-flight guard (selected).
+- Changed paths: agent-platform/agent_platform/web/approval_inbox.py, agent-platform/tests/test_approval_inbox.py, agent-platform/IMPLEMENTATION-MATRIX.md, agent-platform/STATUS.md.
+- Tests added/authored: regression asserts subsequent-page failure retains existing content and re-enables retry; runtime pytest and browser network-failure simulation not run.
+- Verification available: current main inspection, new branch creation, source/test update and read-back. No Python runtime, pytest, Ruff, mypy or browser E2E execution through GitHub connector; no pass count claimed.
+- MCP protocol review: current official revision is 2026-07-28. It removes protocol-level HTTP sessions/initialize handshake, uses per-request metadata and supports cache hints on list results. The platform stdio/SDK-v1 client remains legacy-session based and stateless HTTP adapter is experimental; do not imply compatibility from this inbox change. Sources: https://modelcontextprotocol.org/specification/2026-07-28 and https://modelcontextprotocol.io/docs/2026-07-28/learn/versioning.
+- Benchmark impact: no general coding or Linux kernel benchmark executed; no model, token, latency or task-success improvement claimed.
+- Remaining risks: pagination test inspects emitted script rather than executing browser network failures; API and cursor concurrency behavior still need runtime integration coverage. Approval inbox remains dependent on host-provided authentication/session setup.
+- Next: add a browser-level test for failed/retried next-page requests and then validate the current stateless MCP transport adapter against the official 2026-07-28 conformance fixtures. No hosted CI; curriculum and workflow-platform prototype unchanged; no production-readiness claim.
