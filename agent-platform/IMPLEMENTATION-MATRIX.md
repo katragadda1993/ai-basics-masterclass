@@ -376,3 +376,11 @@ The earlier inbox implementation used script-src unsafe-inline despite a nonce p
 | Capability | Status | Evidence / limitation |
 |---|---|---|
 | Preserve existing approval cards after a later-page failure | implemented | Browser handler clears the list only on initial-load failure; failed Load more keeps already rendered cards and the current keyset cursor so retry remains possible. Regression assertion added; runtime pytest and browser E2E remain pending. |
+
+## Approval inbox concurrent pagination guard — 2026-12-25
+
+| Capability | Status | Evidence / limitation |
+|---|---|---|
+| Serialize approval inbox list requests | implemented | A shared in-flight guard prevents overlapping refresh/load-more calls from reusing the same keyset cursor. |
+| Disable active load-more control | implemented | The current Load more button is disabled during the request and re-enabled on failure if it remains mounted. |
+| Concurrent-click regression assertion | authored; runtime pending | `tests/test_approval_inbox.py` checks the guard and retry-state behavior. This is a source-contract assertion, not a browser concurrency test. |
