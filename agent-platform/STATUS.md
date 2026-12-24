@@ -581,3 +581,19 @@
 - Commits: UI `a443437a92c45924e775932337af99326d4d75f1`; regression `f742dd3c829513e0f38fa22b3d6fa7d57b44dac8`; matrix `9ce0d799f3cc4014fa3f1021d3d6aa0c96d71a15`; session `eecb978fcd4093509fcb07df87fb6639a56d4fa8`.
 - Current official MCP revision rechecked: `2026-07-28`; current-spec migration and transport interoperability remain experimental/planned. No coding benchmark executed; no benchmark gain claimed.
 - Next: execute inbox/API/store tests and browser fault-injection locally, then continue two-server MCP acceptance tests. No hosted CI; curriculum and prototype untouched; not production-ready.
+
+
+## Session 68 — approval API security regression coverage — 2026-12-24
+
+- Inspected the current approval API, SQLite approval store, project test configuration and the latest branch state before changing code.
+- Added `tests/test_approval_api_security.py`: a real FastAPI TestClient regression for session-bound CSRF, rejection of missing/invalid CSRF, successful approval and decision audit, operator-scoped listing/decision, and ensuring raw tool arguments are absent from inbox/audit responses.
+- Used the existing app-owned session dependency and SQLite store; no fake request header or user-supplied operator identity is trusted. Test timestamps use the live clock so approval expiry is deterministic relative to the default TTL.
+- Alternatives: test only the HMAC helper (rejected: misses routing/dependency wiring); test only the store (rejected: misses HTTP boundary); exercise the mounted API with TestClient (selected).
+- Security review: test-only CSRF secret is fixed test data, not a production credential. No external side effects or GitHub access are involved. Operator B cannot enumerate or approve operator A's ticket.
+- Changed path: `agent-platform/tests/test_approval_api_security.py`.
+- Commits: initial test `cf0e37f2707f5de5e59500d5dfe955600d5b4846`; expiry-clock correction `70ab0254a3548fce76fd68ecc97e583aaaefa7b6`. Implementation-matrix and session record updates follow separately.
+- Verification: GitHub source read-back confirms the test file contents. No local checkout/runtime is exposed through the repository connector; pytest, Ruff, mypy, Docker and browser tests were not run. No pass count is claimed.
+- Benchmark impact: no general coding or Linux kernel benchmark executed; no model success, token, latency or cost gain claimed. This adds a negative-path regression for a critical human-approval boundary.
+- Remaining risks: runtime test execution remains required; the embedding application must supply a trustworthy authenticated session dependency and deployment-managed CSRF secret. Browser E2E and approval-to-MCP invocation remain incomplete.
+- Next milestone: run the approval API/store suite in a local checkout, then implement and test the approval-to-MCP invocation path with stale-policy/catalog invalidation and exactly-once consumption.
+- No hosted CI added; curriculum and `workflow-platform/` prototype unchanged; product remains experimental and not production-ready.
