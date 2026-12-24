@@ -119,3 +119,52 @@ def test_csrf_secret_must_be_strong(tmp_path):
         assert "32 random bytes" in str(exc)
     else:
         raise AssertionError("weak CSRF secret unexpectedly accepted")
+
+
+def test_approval_pagination_cursor_is_opaque_and_operator_bound(tmp_path):
+    client, store = _app(tmp_path, operator="alice")
+    _ticket(store)
+    _ticket(store)
+    first = client.get("/api/v1/approvals?limit=1")
+    assert first.status_code == 200
+    cursor = first.json()["next"]
+    assert isinstance(cursor, str) and cursor.count(".") == 1
+
+    second = client.get("/api/v1/approvals", params={"limit": 1, "cursor": cursor})
+    assert second.status_code == 200
+    assert len(second.json()["items"]) == 1
+    assert second.json()["items"][0]["ticket"] != first.json()["items"][0]["ticket"]
+
+
+def test_approval_pagination_rejects_tampered_and_cross_operator_cursor(tmp_path):
+    alice, store = _app(tmp_path, operator="alice")
+    _ticket(store)
+    _ticket(store)
+    cursor = alice.get("/api/v1/approvals?limit=1").json()["next"]
+
+    body, signature = cursor.split(".", 1)
+    tampered = alice.get("/api/v1/approvals", params={"limit": 1, "cursor": body + "." + signature[:-1] + ("A" if signature[-1] != "A" else "B")})
+    assert tampered.status_code == 400
+
+    app = FastAPI()
+    def bob_session():
+        return ApprovalSession(session_id="bob-session", operator_id="bob")
+    app.include_router(create_approval_router(
+        store, session_dependency=bob_session, csrf_secret=SECRET,
+    ))
+    bob = TestClient(app)
+    replay = bob.get("/api/v1/approvals", params={"limit": 1, "cursor": cursor})
+    assert replay.status_code == 400
+
+
+def test_approval_pagination_rejects_noncanonical_base64_cursor(tmp_path):
+    client, store = _app(tmp_path)
+    _ticket(store)
+    _ticket(store)
+    cursor = client.get("/api/v1/approvals?limit=1").json()["next"]
+    body, signature = cursor.split(".", 1)
+    response = client.get(
+        "/api/v1/approvals",
+        params={"limit": 1, "cursor": body + "." + signature + "="},
+    )
+    assert response.status_code == 400
