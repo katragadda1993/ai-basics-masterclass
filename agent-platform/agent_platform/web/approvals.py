@@ -6,8 +6,10 @@ construct this object from request JSON or an unverified header.
 """
 from __future__ import annotations
 
+import base64
 import hashlib
 import hmac
+import json
 from dataclasses import dataclass
 from typing import Annotated, Callable
 
@@ -34,6 +36,53 @@ def _csrf_token(secret: bytes, session_id: str) -> str:
     return hmac.new(secret, b"approval-csrf-v1:" + session_id.encode("utf-8"),
                     hashlib.sha256).hexdigest()
 
+
+
+def _encode_cursor(secret: bytes, operator_id: str, expires: float, ticket: str) -> str:
+    payload = json.dumps(
+        {"v": 1, "operator": operator_id, "expires": expires, "ticket": ticket},
+        separators=(",", ":"), sort_keys=True,
+    ).encode("utf-8")
+    body = base64.urlsafe_b64encode(payload).rstrip(b"=")
+    signature = hmac.new(secret, b"approval-cursor-v1:" + body, hashlib.sha256).digest()
+    return body.decode("ascii") + "." + base64.urlsafe_b64encode(signature).rstrip(b"=").decode("ascii")
+
+
+def _decode_cursor(secret: bytes, operator_id: str, cursor: str) -> tuple[float, str]:
+    try:
+        if not isinstance(cursor, str) or len(cursor) > 2048 or cursor.count(".") != 1:
+            raise ValueError
+        body, supplied = cursor.encode("ascii").split(b".", 1)
+
+        def decode_component(value: bytes) -> bytes:
+            decoded = base64.b64decode(
+                value + b"=" * (-len(value) % 4), altchars=b"-_", validate=True,
+            )
+            if not value or not hmac.compare_digest(
+                base64.urlsafe_b64encode(decoded).rstrip(b"="), value,
+            ):
+                raise ValueError
+            return decoded
+
+        signature = decode_component(supplied)
+        if len(signature) != hashlib.sha256().digest_size:
+            raise ValueError
+        expected = hmac.new(secret, b"approval-cursor-v1:" + body, hashlib.sha256).digest()
+        if not hmac.compare_digest(expected, signature):
+            raise ValueError
+        payload = json.loads(decode_component(body))
+        if (
+            not isinstance(payload, dict) or payload.get("v") != 1
+            or payload.get("operator") != operator_id
+            or isinstance(payload.get("expires"), bool)
+            or not isinstance(payload.get("expires"), (int, float))
+            or not isinstance(payload.get("ticket"), str) or not payload["ticket"]
+            or set(payload) != {"v", "operator", "expires", "ticket"}
+        ):
+            raise ValueError
+        return float(payload["expires"]), payload["ticket"]
+    except (ValueError, UnicodeError, json.JSONDecodeError, TypeError):
+        raise HTTPException(status_code=400, detail="invalid approval cursor") from None
 
 def create_approval_router(
     store: SQLiteApprovalStore,
@@ -83,9 +132,13 @@ def create_approval_router(
     def list_pending(
         session: Annotated[ApprovalSession, Depends(current_session)],
         limit: int = Query(default=50, ge=1, le=200),
-        after_expires: float | None = Query(default=None),
-        after_ticket: str | None = Query(default=None, min_length=1, max_length=256),
+        cursor: str | None = Query(default=None, max_length=2048),
     ) -> dict[str, object]:
+        after_expires = after_ticket = None
+        if cursor is not None:
+            after_expires, after_ticket = _decode_cursor(
+                csrf_secret, session.operator_id, cursor,
+            )
         try:
             items = store.list_pending(
                 session.operator_id, limit=limit,
@@ -93,10 +146,14 @@ def create_approval_router(
             )
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from None
-        return {"items": items, "next": (
-            {"after_expires": items[-1]["expires"], "after_ticket": items[-1]["ticket"]}
+        next_cursor = (
+            _encode_cursor(
+                csrf_secret, session.operator_id,
+                float(items[-1]["expires"]), str(items[-1]["ticket"]),
+            )
             if len(items) == limit else None
-        )}
+        )
+        return {"items": items, "next": next_cursor}
 
     @router.get("/events")
     def list_events(
