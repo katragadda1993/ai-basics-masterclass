@@ -7,10 +7,12 @@ from agent_platform.mcp.approval_store import SQLiteApprovalStore
 from agent_platform.web.approvals import ApprovalSession, create_approval_router
 
 
-def _app(tmp_path, *, operator_id="operator-a"):
-    store = SQLiteApprovalStore(str(tmp_path / "approvals.sqlite3"))
+def _app(tmp_path, *, operator_id="operator-a", store=None):
+    store = store or SQLiteApprovalStore(str(tmp_path / "approvals.sqlite3"))
     secret = b"test-only-csrf-secret-that-is-at-least-32-bytes"
-    session = ApprovalSession(session_id="session-a", operator_id=operator_id)
+    session = ApprovalSession(
+        session_id=f"session-{operator_id}", operator_id=operator_id,
+    )
     app = FastAPI()
     app.include_router(
         create_approval_router(
@@ -59,12 +61,15 @@ def test_approval_api_requires_session_bound_csrf_and_hides_arguments(tmp_path):
 
 
 def test_approval_api_scopes_ticket_to_authenticated_operator(tmp_path):
-    owner, store = _app(tmp_path, operator_id="operator-a")
+    # Both clients share the same database: this proves the operator predicate,
+    # rather than accidentally passing because the second store is empty.
+    shared_store = SQLiteApprovalStore(str(tmp_path / "shared-approvals.sqlite3"))
+    owner, store = _app(tmp_path, operator_id="operator-a", store=shared_store)
     ticket = store.issue(
         "operator-a", "github", "create_issue",
         {"title": "restricted"}, policy_hash="policy-v1", now=time.time(),
     )
-    other, _ = _app(tmp_path, operator_id="operator-b")
+    other, _ = _app(tmp_path, operator_id="operator-b", store=shared_store)
 
     assert other.get("/api/v1/approvals").json()["items"] == []
     csrf = other.get("/api/v1/approvals/csrf").json()["token"]
