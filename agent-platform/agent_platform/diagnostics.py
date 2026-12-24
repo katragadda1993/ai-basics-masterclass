@@ -1,4 +1,4 @@
-"""Privacy-safe, deterministic diagnostic records for agent runs.
+""""Privacy-safe, deterministic diagnostic records for agent runs.
 
 This module stores failure metadata, never prompt bodies, tool arguments or credentials.
 """
@@ -26,20 +26,32 @@ class FailureClass(StrEnum):
 
 
 _SECRET_KEY = re.compile(r"(authorization|api[_-]?key|token|secret|password|credential)", re.I)
-_BEARER = re.compile(r"(?i)\bBearer\s+[A-Za-z0-9._~+/=-]+")
+# Token-usage counters are operational metrics, not credentials. Keep this
+# allowlist exact so access_token, api_token and arbitrary token fields redact.
+_SAFE_METRIC_KEYS = frozenset({
+    "input_tokens",
+    "output_tokens",
+    "total_tokens",
+    "prompt_tokens",
+    "completion_tokens",
+    "cached_tokens",
+    "cache_read_input_tokens",
+    "cache_creation_input_tokens",
+})
+_BEARER = re.compile(r"(?i)\\bBearer\\s+[A-Za-z0-9._~+/=-]+")
 _KEY_VALUE = re.compile(
-    r"(?i)(api[_-]?key|access[_-]?token|client[_-]?secret|password)\s*[:=]\s*[^\s,;&?#]+"
+    r"(?i)(api[_-]?key|access[_-]?token|client[_-]?secret|password)\\s*[:=]\\s*[^\\s,;&?#]+"
 )
 _QUERY_SECRET = re.compile(
-    r"(?i)([?&](?:access_token|api_key|apikey|token|client_secret|password)=)[^&#\s]+"
+    r"(?i)([?&](?:access_token|api_key|apikey|token|client_secret|password)=)[^&#\\s]+"
 )
 _OPAQUE_CREDENTIALS = re.compile(
-    r"(?i)\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|"
+    r"(?i)\\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|"
     r"AKIA[0-9A-Z]{16}|sk-[A-Za-z0-9_-]{20,}|xox[baprs]-[A-Za-z0-9-]{10,}|"
-    r"npm_[A-Za-z0-9]{20,}|AIza[0-9A-Za-z_-]{30,})\b"
+    r"npm_[A-Za-z0-9]{20,}|AIza[0-9A-Za-z_-]{30,})\\b"
 )
-_JWT = re.compile(r"\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b")
-_URL_USERINFO = re.compile(r"(https?://)[^/@\s:]+:[^/@\s]+@", re.I)
+_JWT = re.compile(r"\\beyJ[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9_-]{8,}\\b")
+_URL_USERINFO = re.compile(r"(https?://)[^/@\\s:]+:[^/@\\s]+@", re.I)
 _PRIVATE_KEY = re.compile(
     r"-----BEGIN (?:RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----.*?"
     r"-----END (?:RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----",
@@ -47,11 +59,18 @@ _PRIVATE_KEY = re.compile(
 )
 
 
+def _is_secret_key(key: object) -> bool:
+    normalized = str(key).lower().replace("-", "_")
+    if normalized in _SAFE_METRIC_KEYS:
+        return False
+    return bool(_SECRET_KEY.search(str(key)))
+
+
 def _redact_string(value: str) -> str:
     value = _BEARER.sub("Bearer [REDACTED]", value)
-    value = _KEY_VALUE.sub(r"\1=[REDACTED]", value)
-    value = _QUERY_SECRET.sub(r"\1[REDACTED]", value)
-    value = _URL_USERINFO.sub(r"\1[REDACTED]@", value)
+    value = _KEY_VALUE.sub(r"\\1=[REDACTED]", value)
+    value = _QUERY_SECRET.sub(r"\\1[REDACTED]", value)
+    value = _URL_USERINFO.sub(r"\\1[REDACTED]@", value)
     value = _OPAQUE_CREDENTIALS.sub("[REDACTED]", value)
     value = _JWT.sub("[REDACTED]", value)
     value = _PRIVATE_KEY.sub("[REDACTED PRIVATE KEY]", value)
@@ -64,7 +83,7 @@ def redact(value: Any, *, depth: int = 0) -> Any:
         return "[depth-limited]"
     if isinstance(value, Mapping):
         return {
-            str(k): "[REDACTED]" if _SECRET_KEY.search(str(k)) else redact(v, depth=depth + 1)
+            str(k): "[REDACTED]" if _is_secret_key(k) else redact(v, depth=depth + 1)
             for k, v in value.items()
         }
     if isinstance(value, (list, tuple)):
