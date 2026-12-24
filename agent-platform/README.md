@@ -213,3 +213,7 @@ dynamic UI values are rendered with `textContent`. See
 
 Focused tests: `pytest -q tests/test_approval_inbox.py tests/test_approval_web_api.py tests/test_web_sessions.py`.
 Tests are authored but not executed in the GitHub connector environment.
+
+## Approval inbox pagination concurrency guard
+
+The browser inbox serializes list requests. While a request is in flight, another refresh/load-more request is ignored and the active Load more control is disabled. If a later-page request fails, existing cards and the cursor remain available for retry; the control is re-enabled in the failure path. This prevents duplicate requests from racing against the same keyset cursor. The regression assertion is in `tests/test_approval_inbox.py`. Runtime pytest and real-browser verification are still required.
