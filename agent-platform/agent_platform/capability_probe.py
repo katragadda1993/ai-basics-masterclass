@@ -125,3 +125,47 @@ class CapabilityProbeRunner:
             output_limit=output_limit,
         )
         return ProbeRun(profile=profile, observations=tuple(results))
+
+
+def diagnostic_traces(
+    run: ProbeRun, *, task_id: str, timestamp_ms: int
+) -> tuple["DiagnosticTrace", ...]:
+    """Convert failed probe observations to privacy-safe operational traces.
+
+    Successful observations are omitted. Provider exception text is never
+    retained; only the exception class recorded by the probe runner is used.
+    """
+    from agent_platform.failure_diagnostics import (
+        FailureCategory,
+        create_diagnostic_trace,
+    )
+
+    traces = []
+    for observation in run.observations:
+        if observation.failure_kind is None:
+            continue
+        timed_out = observation.failure_kind == "timeout"
+        traces.append(
+            create_diagnostic_trace(
+                task_id=task_id,
+                category=FailureCategory.PROVIDER_PROTOCOL,
+                error_code=(
+                    "provider.capability_probe_timeout"
+                    if timed_out
+                    else "provider.capability_probe_failed"
+                ),
+                message=(
+                    "Provider capability probe timed out"
+                    if timed_out
+                    else "Provider capability probe failed"
+                ),
+                metadata={
+                    "provider_id": run.profile.provider_id,
+                    "model_id": run.profile.model_id,
+                    "stage": observation.feature,
+                    "duration_ms": observation.duration_ms,
+                },
+                timestamp_ms=timestamp_ms,
+            )
+        )
+    return tuple(traces)
