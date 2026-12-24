@@ -6,8 +6,10 @@ construct this object from request JSON or an unverified header.
 """
 from __future__ import annotations
 
+import base64
 import hashlib
 import hmac
+import json
 from dataclasses import dataclass
 from typing import Annotated, Callable
 
@@ -28,6 +30,39 @@ class ApprovalSession:
 class DecisionBody(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     ticket: str
+
+
+def _encode_cursor(secret: bytes, operator_id: str, expires: float, ticket: str) -> str:
+    """Create an opaque, operator-bound cursor; clients cannot alter page position."""
+    payload = json.dumps(
+        {"v": 1, "operator": operator_id, "expires": expires, "ticket": ticket},
+        sort_keys=True, separators=(",", ":"), allow_nan=False,
+    ).encode("utf-8")
+    body = base64.urlsafe_b64encode(payload).rstrip(b"=")
+    signature = hmac.new(secret, b"approval-cursor-v1:" + body, hashlib.sha256).digest()
+    return (body + b"." + base64.urlsafe_b64encode(signature).rstrip(b"=")).decode("ascii")
+
+
+def _decode_cursor(secret: bytes, operator_id: str, cursor: str) -> tuple[float, str]:
+    """Validate cursor integrity, version and operator binding before querying."""
+    try:
+        body, supplied = cursor.encode("ascii").split(b".", 1)
+        expected = hmac.new(secret, b"approval-cursor-v1:" + body, hashlib.sha256).digest()
+        padding = b"=" * (-len(supplied) % 4)
+        signature = base64.urlsafe_b64decode(supplied + padding)
+        if not hmac.compare_digest(expected, signature):
+            raise ValueError
+        payload = json.loads(base64.urlsafe_b64decode(body + b"=" * (-len(body) % 4)))
+        if (not isinstance(payload, dict) or payload.get("v") != 1
+                or payload.get("operator") != operator_id
+                or isinstance(payload.get("expires"), bool)
+                or not isinstance(payload.get("expires"), (int, float))
+                or not isinstance(payload.get("ticket"), str)
+                or not payload["ticket"]):
+            raise ValueError
+        return float(payload["expires"]), payload["ticket"]
+    except (ValueError, TypeError, UnicodeError, json.JSONDecodeError):
+        raise HTTPException(status_code=400, detail="invalid approval cursor") from None
 
 
 def _csrf_token(secret: bytes, session_id: str) -> str:
@@ -83,9 +118,12 @@ def create_approval_router(
     def list_pending(
         session: Annotated[ApprovalSession, Depends(current_session)],
         limit: int = Query(default=50, ge=1, le=200),
-        after_expires: float | None = Query(default=None),
-        after_ticket: str | None = Query(default=None, min_length=1, max_length=256),
+        cursor: str | None = Query(default=None, min_length=1, max_length=2048),
     ) -> dict[str, object]:
+        after_expires, after_ticket = (
+            _decode_cursor(csrf_secret, session.operator_id, cursor)
+            if cursor is not None else (None, None)
+        )
         try:
             items = store.list_pending(
                 session.operator_id, limit=limit,
@@ -94,7 +132,8 @@ def create_approval_router(
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from None
         return {"items": items, "next": (
-            {"after_expires": items[-1]["expires"], "after_ticket": items[-1]["ticket"]}
+            _encode_cursor(csrf_secret, session.operator_id,
+                           items[-1]["expires"], items[-1]["ticket"])
             if len(items) == limit else None
         )}
 
