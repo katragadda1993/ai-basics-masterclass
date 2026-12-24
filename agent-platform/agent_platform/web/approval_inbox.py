@@ -89,7 +89,7 @@ async function load(more=false){
   const data=await request("/api/v1/approvals?"+query.toString());
   csrf=token.token;nextCursor=data.next||null;render(data.items||[],more);
   statusNode.textContent=(root.querySelectorAll(".item").length)+" pending approval(s) loaded.";
- }catch(error){statusNode.textContent=error.message;root.replaceChildren();}
+ }catch(error){statusNode.textContent=error.message;if(!more)root.replaceChildren();}
 }
 document.getElementById("refresh").addEventListener("click",load);
 load();
