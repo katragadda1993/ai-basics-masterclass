@@ -47,14 +47,17 @@ def _reject_external_schema_references(value: Any, *, path: str = "$") -> None:
 
 
 _CONSEQUENTIAL_ACTION_TOKENS = frozenset({
-    "approve", "deploy", "delete", "destroy", "disable", "grant", "merge",
-    "publish", "purchase", "release", "remove", "revoke", "send", "transfer",
+    "approve", "archive", "deploy", "delete", "destroy", "disable", "grant",
+    "merge", "publish", "purchase", "release", "remove", "revoke", "review",
+    "send", "transfer",
 })
 
 
 _WRITE_ACTION_TOKENS = frozenset({
-    "close", "comment", "create", "edit", "open", "submit", "update",
-    "upload", "write",
+    "add", "assign", "cancel", "close", "comment", "create", "edit", "label",
+    "open", "pin", "reopen", "request", "resolve", "star", "submit", "unlabel",
+    "unpin", "unresolve", "unstar", "unlock", "unwatch", "update", "upload",
+    "watch", "write",
 })
 
 
