@@ -586,3 +586,6 @@
 - Public MCP check: official Python SDK release page checked 2026-12-24; v2.4.1 is latest, v2 is current stable feature line, and v1 is maintenance-only. v2.4.1 includes bounded JSON decoding, bounded elicitation lists and bounded Rich log formatting. Sources: https://github.com/modelcontextprotocol/python-sdk/releases and https://py.sdk.modelcontextprotocol.io/v2/.
 - Next: build the first active provider protocol probe/contract runner on top of existing tri-state profiles; then execute it against mock Chat Completions and Ollama endpoints. Preserve local-only mode and do not transmit prompts during capability probes.
 - No hosted CI; no curriculum or `workflow-platform/` prototype changes; not production-ready.
+
+
+- Follow-up source review: corrected regex escaping in the same source file before final verification; final read-back confirms Python regex literals contain the intended single escapes. Correction commit: `002621960f29c189dbbb7b8771de9cdcb1d9a882`. The earlier source commit is superseded by this correction; only the final branch state should be reviewed.
