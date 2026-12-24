@@ -399,3 +399,14 @@ The earlier inbox implementation used script-src unsafe-inline despite a nonce p
 | Spent approval after ambiguous dispatch failure | implemented; runtime pending | `tests/test_mcp_dispatch_failure.py` verifies a connection-resolution failure after approval consumption is recorded as an unknown write outcome and the same ticket cannot be replayed. The test is committed but not executed in the connector-only environment. |
 
 | Approval inbox request deadlines | Implemented; static regression authored; browser/runtime test pending |
+
+
+## Signed approval pagination cursors — 2026-12-24
+
+| Capability | Status | Evidence / limitation |
+|---|---|---|
+| Opaque HMAC cursor | implemented | API signs versioned cursor payloads and binds them to authenticated operator identity; validates canonical Base64, signature length, payload shape/types and finite expiry. |
+| Browser cursor integration | implemented | Browser passes opaque cursor query parameter; raw expiry/ticket cursor fields are no longer client-controlled. |
+| Tamper and cross-operator rejection | authored; runtime pending | API tests cover ordinary pagination, signature tampering, operator replay and noncanonical Base64. |
+| Separate cursor signing key | planned | Current implementation reuses CSRF secret; key separation and rotation tests remain. |
+| Runtime/browser verification | pending | GitHub read-back only; pytest, browser E2E and SQLite runtime checks not executed. |
