@@ -45,6 +45,7 @@ const root=document.getElementById("items");
 const statusNode=document.getElementById("status");
 let csrf="";
 let nextCursor=null;
+let loadGeneration=0;
 function node(tag,text,cls){const e=document.createElement(tag);if(text!==undefined)e.textContent=String(text);if(cls)e.className=cls;return e;}
 async function request(path,options={}){
  const response=await fetch(path,{credentials:"same-origin",...options});
@@ -81,6 +82,7 @@ function render(items,append=false){
  }
 }
 async function load(more=false){
+ const generation=++loadGeneration;
  const moreButton=more?document.getElementById("load-more"):null;
  if(moreButton)moreButton.disabled=true;
  statusNode.textContent="Loading approvals…";
@@ -89,15 +91,17 @@ async function load(more=false){
   const query=new URLSearchParams({limit:"100"});
   if(more&&nextCursor){query.set("after_expires",String(nextCursor.after_expires));query.set("after_ticket",nextCursor.after_ticket);}
   const data=await request("/api/v1/approvals?"+query.toString());
+  if(generation!==loadGeneration)return;
   csrf=token.token;nextCursor=data.next||null;render(data.items||[],more);
   statusNode.textContent=(root.querySelectorAll(".item").length)+" pending approval(s) loaded.";
  }catch(error){
+  if(generation!==loadGeneration)return;
   statusNode.textContent=error.message;
   if(more){if(moreButton)moreButton.disabled=false;}
   else{nextCursor=null;root.replaceChildren();}
  }
 }
-document.getElementById("refresh").addEventListener("click",load);
+document.getElementById("refresh").addEventListener("click",()=>load());
 load();
 </script>
 </body></html>"""
