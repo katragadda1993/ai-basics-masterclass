@@ -571,3 +571,18 @@
 - Benchmark impact: no coding benchmark run and no model quality/token/latency improvement claimed. This removes the first-page-only limitation in a security-sensitive operator workflow.
 - Current public SDK check: official MCP Python SDK repository documents stdio, Streamable HTTP and SSE, OAuth client support, and a v2 migration guide; v2 is explicitly a distinct upgrade path. Keep the existing v1 pin until transport/auth compatibility tests are available. Source: https://github.com/modelcontextprotocol/python-sdk (checked 2026-12-24).
 - Next milestone: preserve already-rendered approvals on pagination failure, then execute approval store/API/UI tests in a local checkout. Continue with mock MCP transport lifecycle acceptance tests. No hosted CI; curriculum and `workflow-platform/` prototype untouched; no production-readiness claim.
+
+
+## Session 65 — approval inbox pagination failure retention — 2026-12-25
+
+- Re-inspected current `main`, not prior run branches. Confirmed the browser inbox followed the API keyset cursor, but every failed page request cleared the entire approval list. A transient failure loading page N therefore erased already-rendered actionable tickets and the retry control.
+- Changed the load error path to clear the list only for a first-page/refresh failure. A failed `load(true)` preserves existing cards and the current cursor, allowing a safe retry without losing operator context.
+- Added a regression contract test asserting the append-page error path does not clear the root while first-page failure still can.
+- Alternatives: (1) clear and refetch all pages (rejected: unnecessary network calls and can reorder concurrent approvals); (2) retain stale cards but discard cursor (rejected: loses retry path); (3) preserve current cards and cursor on append failure, clear only on initial-load failure (selected).
+- Changed paths: `agent-platform/agent_platform/web/approval_inbox.py`, `agent-platform/tests/test_approval_inbox.py`.
+- Commits: implementation `bc73b5ac4a880bf0949ffc1cd37decd998044837`; regression test `c752774ae43a273773528b5ada1d34b304b67826`.
+- Verification: GitHub source writes, branch read-back and compare against main succeeded. Branch is 2 commits ahead, 0 behind. The regression test is authored but not executed; this connector provides repository operations, not a checked-out Python runtime. No pytest/Ruff/mypy/browser test pass count is claimed.
+- Failure/security analysis: retaining the existing page avoids hiding previously loaded approvals during a transient error. It does not authorize any action; approve/reject still go through the authenticated CSRF-protected API. The error message is rendered through textContent. Repeated retry is read-only and does not duplicate external side effects.
+- Benchmark impact: no coding or Linux kernel benchmark executed; no task-success, token, latency or cost improvement claimed. This is an operator UX/reliability correction.
+- Next: execute approval inbox/API/SQLite regressions in a local checkout, then test concurrent approve/reject and ambiguous write outcomes. Continue MCP lifecycle acceptance tests and provider contract probes.
+- No hosted CI; no curriculum or `workflow-platform/` prototype changes; no production-readiness claim.
