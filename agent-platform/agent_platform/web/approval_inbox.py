@@ -63,12 +63,27 @@ function render(items,append=false){
   card.append(node("p","Expires: "+(item.expires||"not available"),"meta"));
   card.append(node("p","Ticket: "+(item.ticket||""),"meta"));
   const actions=node("div",undefined,"actions");
+  let decisionPending=false;
+  const decisionButtons=[];
   for(const [label,action,cls] of [["Approve","approve","approve"],["Reject","reject",""]]){
    const button=node("button",label,cls);button.type="button";
+   decisionButtons.push(button);
    button.addEventListener("click",async()=>{
-    button.disabled=true;statusNode.textContent=label+"ing…";
-    try{await request("/api/v1/approvals/"+action,{method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":csrf},body:JSON.stringify({ticket:item.ticket})});statusNode.textContent="Decision recorded.";await load();}
-    catch(error){statusNode.textContent=error.message;button.disabled=false;}
+    if(decisionPending)return;
+    decisionPending=true;
+    for(const control of decisionButtons)control.disabled=true;
+    statusNode.textContent=label+"ing…";
+    try{
+     await request("/api/v1/approvals/"+action,{method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":csrf},body:JSON.stringify({ticket:item.ticket})});
+     card.remove();
+     statusNode.textContent="Decision recorded.";
+     await load();
+    }
+    catch(error){
+     statusNode.textContent=error.message;
+     decisionPending=false;
+     for(const control of decisionButtons)control.disabled=false;
+    }
    });
    actions.append(button);
   }
