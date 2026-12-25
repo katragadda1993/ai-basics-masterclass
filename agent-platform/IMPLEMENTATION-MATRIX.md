@@ -394,6 +394,6 @@ The earlier inbox implementation used script-src unsafe-inline despite a nonce p
 
 | Capability | Status | Evidence / limitation |
 |---|---|---|
-| Durable pre-dispatch authorization audit | implemented | Shared native/MCP dispatch consumes the exact one-time approval, then requires a successful durable authorized audit event before invoking any write or consequential tool. Missing/failing audit sink blocks dispatch; ticket remains consumed to prevent replay. |
+| Durable pre-dispatch authorization audit | implemented | Shared native/MCP dispatch consumes the exact one-time approval, then requires a successful authorized audit event before invoking any write or consequential tool. Missing/failing audit sink blocks dispatch; ticket remains consumed to prevent replay. |
 | Audit-outage regression coverage | authored; runtime pending | tests/test_secure_dispatch.py covers missing audit sink, failing audit sink and no external invocation. Existing successful write fixtures now supply an audit sink. GitHub source read-back available; pytest/Ruff/mypy not executed in repository connector environment. |
 | Post-invocation outcome audit | experimental | Success/failure telemetry remains best-effort because a logging outage after an external side effect cannot safely be represented as if the side effect did not happen. Durable pre-dispatch authorization event is mandatory. |
