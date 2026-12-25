@@ -428,3 +428,16 @@ The earlier inbox implementation used script-src unsafe-inline despite a nonce p
 | SQLite quick integrity check | implemented; runtime pending | `PRAGMA quick_check(1)` runs read-only during readiness and fails closed on corruption; runtime verification remains outstanding. |
 | Readiness recovery behavior | pending | Missing database and missing-column tests are authored; no local pytest or SQLite corruption-injection run has been executed. |
 
+
+
+## Session 67 — Ambiguous external write outcomes
+
+| Capability | Status | Evidence / limitation |
+|---|---|---|
+| Durable pre-dispatch intent marker | implemented; runtime pending | secure_dispatch now persists dispatch_started after one-time approval consumption and before invoking a write/consequential tool. A failed intent audit blocks invocation. |
+| Timeout/exception outcome classification | implemented; runtime pending | Exceptions after invocation begins are recorded as outcome_unknown, not definite failure, because the remote system may have committed before the connection failed. |
+| Write cancellation classification | implemented; runtime pending | Cancellation after invocation begins is recorded as outcome_unknown; read-only cancellation remains cancelled. Cancellation still propagates. |
+| Regression coverage | authored; runtime pending | Added timeout/connection-loss and cancellation tests asserting ordered events: authorized, dispatch_started, outcome_unknown. |
+| Idempotency/reconciliation | planned | The host cannot infer whether a remote write committed after transport loss. Tool-specific idempotency keys or read-after-write reconciliation are still required before safe automatic retry. |
+
+No local pytest, lint, type-check, or MCP server integration test ran in this connector-only session.
