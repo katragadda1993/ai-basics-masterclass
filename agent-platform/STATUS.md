@@ -696,3 +696,16 @@
 - Public check on 2026-12-25: official MCP Python SDK release page identifies v2.4.1 as latest (2026-12-21); v2 is current stable and supports stdio, Streamable HTTP and SSE. References: https://github.com/modelcontextprotocol/python-sdk/releases and https://py.sdk.modelcontextprotocol.io/v2/.
 - Benchmark impact: no general coding or Linux kernel benchmark run; no performance or task-success claim.
 - Next: run the v2 probe tests locally, then connect a credential-free local MCP fixture and verify discovery, malformed catalog handling, cancellation, timeout and reconnect. No hosted CI; curriculum and workflow-platform prototype unchanged; not production-ready.
+
+
+## Quality-gate record — 2026-12-25 (pre-validation bounds for untrusted MCP schemas)
+
+- Re-inspected the current SDK-v2 probe, its regression tests, status and implementation matrix. Found an ordering gap: catalog fingerprinting enforced depth/node/serialized-size bounds, but `validate_catalog_schemas()` called the recursive JSON Schema validator first. A deeply nested server-provided schema could therefore trigger recursion/resource exhaustion before the existing fingerprint guard ran.
+- Moved the same iterative depth/node/non-finite/type validation in front of JSON Schema validation. Schema validation now reports bounded malformed metadata as a safe invalid-schema entry rather than allowing recursion errors to escape. No tool invocation is introduced; this remains discovery-only.
+- Alternatives: validate recursively then fingerprint (rejected: guard is too late); replace JSON Schema validation with a custom validator (rejected: unnecessary compatibility risk); apply the existing iterative bounds immediately before schema validation (selected).
+- Added regressions for deep and excessively wide schemas at the validation boundary.
+- Changed paths: `agent-platform/experiments/mcp-sdk-v2/probe.py`, `agent-platform/experiments/mcp-sdk-v2/test_probe.py`, `agent-platform/IMPLEMENTATION-MATRIX.md`, `agent-platform/STATUS.md`.
+- Verification: GitHub fetch/update/read-back only. No local checkout or Python runtime is available through this connector; pytest, Ruff, mypy, lock resolution and live MCP tests were not run. No test pass count is claimed.
+- Benchmark impact: no general coding or Linux kernel benchmark run; no success/token/latency/cost improvement claimed. This closes a specific pre-validation resource-exhaustion path in the experimental discovery probe.
+- Remaining risks: the probe is not production-integrated; official GitHub MCP is not configured; v2 transport, OAuth, DNS pinning, cancellation and multi-server acceptance tests remain outstanding.
+- Next milestone: add the mock MCP fixture and exercise the v2 probe end-to-end, then wire catalog discovery into the existing external authorization gate. No hosted CI; curriculum and `workflow-platform/` remain untouched; not production-ready.
