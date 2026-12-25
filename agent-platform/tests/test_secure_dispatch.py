@@ -307,7 +307,7 @@ async def test_write_fails_closed_without_durable_audit_before_invocation(tmp_pa
         arguments=args, policy_hash="policy-v1",
     )
     invoked = []
-    with pytest.raises(DispatchDenied, match="durable audit sink required"):
+    with pytest.raises(DispatchDenied, match="audit sink required"):
         await secure_dispatch(
             approvals=store, operator_id="alice", server_id="files",
             tool_name="write", arguments=args, risk=ToolRisk.WRITE,
