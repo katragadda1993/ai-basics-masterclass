@@ -1,3 +1,17 @@
+## Quality-gate record — 2026-12-26 (database readiness endpoint)
+
+- Re-inspected the latest application factory, approval inbox, session store, invocation gate, approval store, implementation matrix and web tests on the current branch.
+- Identified an operational false-positive: `/healthz` always returned success even when the persistent SQLite database was missing or its required tables were absent. Liveness and readiness are distinct; an orchestrator must not route approval traffic to an instance that cannot access durable approval/session state.
+- Added `GET /readyz`: opens the configured database in SQLite read-only mode, checks for `approvals`, `web_sessions` and `approval_events`, executes `SELECT 1`, and returns HTTP 503 with a generic message on storage failure. It does not recreate a missing database. Kept `/healthz` as process liveness.
+- Alternatives: make `/healthz` query storage (rejected: conflates liveness and readiness and can trigger restart loops); add a write probe (rejected: readiness should not mutate state); add separate read-only `/readyz` (selected).
+- Changed paths: `agent_platform/web/app.py`, `tests/test_web_app.py`, `IMPLEMENTATION-MATRIX.md`, `STATUS.md`.
+- Commits: app `bca882edcb9e2c802a9c682603284990e23025f6`; tests `c614c674a34ad197a498bb8a9394665d35cf1767`; matrix `2acb9385b29f7675ea8616ec54b34cb726a3b4eb`; status pending.
+- Verification available this run: inspected current GitHub source; created isolated branch `agent-platform/readiness-check-2026-12-26`; pushed source and regression tests; local Python execution, pytest, Ruff, mypy, ASGI smoke and Docker checks unavailable through the GitHub connector. Tests are authored, not passed.
+- Remaining risks: SQLite read-only readiness confirms database/table availability but does not prove writes can commit, migration compatibility, file permissions under the runtime UID, or concurrent contention behavior. Approval UI still does not display an operator-safe, exact argument preview; invocation-to-approval browser flow remains incomplete.
+- Benchmark impact: no general coding or Linux kernel benchmark run; no task-success, token, latency or cost improvement claimed.
+- Next: connect the authenticated approval inbox to a durable invocation job state machine, ensuring exact action preview, one-shot authorization, restart recovery and no automatic replay after ambiguous external outcomes. Then execute web and MCP acceptance tests in a real checkout.
+- No hosted CI; no curriculum or `workflow-platform/` prototype changes; not production-ready.
+
 ## Quality-gate record — 2026-12-23 (MCP Python SDK maintenance pin)
 
 - Inspected current `main` directly. The actual `agent-platform/pyproject.toml` still pinned `mcp==1.30.0`, despite the README's earlier statement that the project was on the 1.30.1 maintenance line. This was a dependency/documentation drift.
