@@ -63,7 +63,7 @@ async def secure_dispatch(
 
     def record_required(outcome: str) -> None:
         if audit is None:
-            raise DispatchDenied("durable audit sink required before write dispatch")
+            raise DispatchDenied("audit sink required before write dispatch")
         try:
             record(outcome)
         except Exception as exc:
@@ -79,7 +79,7 @@ async def secure_dispatch(
                 approval_ticket, operator_id=operator_id, server_id=server_id,
                 tool_name=tool_name, arguments=arguments, policy_hash=policy_hash,
             )
-            # A write must have a durable authorization event before any
+            # A write must have a successful authorization audit event before any
             # external side effect. The one-time ticket is already consumed:
             # if audit persistence fails, fail closed and never replay it.
             record_required("authorized")
