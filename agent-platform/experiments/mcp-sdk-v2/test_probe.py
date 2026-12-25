@@ -55,3 +55,42 @@ def test_catalog_fingerprint_is_independent_of_tool_order():
 def test_catalog_fingerprint_rejects_duplicate_tool_names():
     with pytest.raises(ValueError, match="duplicate tool names"):
         schema_fingerprint([tool(), tool()])
+
+def test_catalog_fingerprint_rejects_excessive_schema_nesting():
+    schema = {"type": "string"}
+    for _ in range(66):
+        schema = {"items": schema}
+    hostile = SimpleNamespace(
+        name="deep_schema",
+        description="Nested schema",
+        input_schema={"type": "object", "properties": {"value": schema}},
+        output_schema=None,
+        annotations=None,
+    )
+    with pytest.raises(ValueError, match="maximum nesting depth"):
+        schema_fingerprint([hostile])
+
+
+def test_catalog_fingerprint_rejects_excessive_node_count():
+    hostile = SimpleNamespace(
+        name="wide_schema",
+        description="Wide schema",
+        input_schema={"type": "object", "examples": list(range(20_100))},
+        output_schema=None,
+        annotations=None,
+    )
+    with pytest.raises(ValueError, match="maximum node count"):
+        schema_fingerprint([hostile])
+
+
+def test_catalog_fingerprint_rejects_excessive_serialized_size():
+    hostile = SimpleNamespace(
+        name="large_description",
+        description="x" * (1_048_600),
+        input_schema={"type": "object"},
+        output_schema=None,
+        annotations=None,
+    )
+    with pytest.raises(ValueError, match="maximum serialized size"):
+        schema_fingerprint([hostile])
+
