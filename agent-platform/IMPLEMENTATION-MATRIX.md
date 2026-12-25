@@ -388,3 +388,12 @@ The earlier inbox implementation used script-src unsafe-inline despite a nonce p
 \n\n## MCP mutation-risk inference hardening — 2026-12-25\n\n| Capability | Status | Evidence / limitation |\n|---|---|---|\n| Conservative MCP mutation verb floor | implemented | Common add/assign/request/resolve/unlock/reopen/watch/star/label operations cannot be downgraded to read; review/archive/merge/delete/approve/deploy/publish remain consequential. Regression tests authored in `tests/test_mcp_mutation_risk_floor.py`; runtime execution pending. |\n| Mutation-risk inference completeness | experimental | Name-based heuristics cannot prove arbitrary third-party tool semantics. Operators must review each discovered tool and default unknown tools to write; consequential behavior must be explicitly classified. |\n
 
 | MCP dotted/camelCase mutation-name normalization | implemented | Catalog tokenizer recognizes common namespace and camelCase naming styles; seven regression cases authored; runtime execution pending. Unknown tools remain write by default. |
+
+
+## External write audit gate — 2026-12-25
+
+| Capability | Status | Evidence / limitation |
+|---|---|---|
+| Durable pre-dispatch authorization audit | implemented | Shared native/MCP dispatch consumes the exact one-time approval, then requires a successful durable authorized audit event before invoking any write or consequential tool. Missing/failing audit sink blocks dispatch; ticket remains consumed to prevent replay. |
+| Audit-outage regression coverage | authored; runtime pending | tests/test_secure_dispatch.py covers missing audit sink, failing audit sink and no external invocation. Existing successful write fixtures now supply an audit sink. GitHub source read-back available; pytest/Ruff/mypy not executed in repository connector environment. |
+| Post-invocation outcome audit | experimental | Success/failure telemetry remains best-effort because a logging outage after an external side effect cannot safely be represented as if the side effect did not happen. Durable pre-dispatch authorization event is mandatory. |
