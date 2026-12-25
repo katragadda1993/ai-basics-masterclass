@@ -94,3 +94,30 @@ def test_catalog_fingerprint_rejects_excessive_serialized_size():
     with pytest.raises(ValueError, match="maximum serialized size"):
         schema_fingerprint([hostile])
 
+
+
+def test_schema_validation_bounds_untrusted_schema_before_recursive_validation():
+    from probe import validate_catalog_schemas
+
+    schema = {"type": "string"}
+    for _ in range(66):
+        schema = {"items": schema}
+    hostile = SimpleNamespace(
+        name="deep_schema",
+        input_schema={"type": "object", "properties": {"value": schema}},
+        output_schema=None,
+    )
+    invalid = validate_catalog_schemas([hostile])
+    assert invalid == [{"tool": "deep_schema", "schema": "input", "error": "ValueError"}]
+
+
+def test_schema_validation_bounds_large_schema_before_validation():
+    from probe import validate_catalog_schemas
+
+    hostile = SimpleNamespace(
+        name="wide_schema",
+        input_schema={"type": "object", "examples": list(range(20_100))},
+        output_schema=None,
+    )
+    invalid = validate_catalog_schemas([hostile])
+    assert invalid == [{"tool": "wide_schema", "schema": "input", "error": "ValueError"}]
