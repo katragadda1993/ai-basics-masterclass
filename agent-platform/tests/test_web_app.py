@@ -57,3 +57,24 @@ def test_decision_requires_session_bound_csrf(tmp_path):
         headers={"X-CSRF-Token": csrf},
     )
     assert missing.status_code == 404
+
+
+
+def test_readiness_requires_initialized_persistent_storage(tmp_path):
+    app = create_app(tmp_path / "agent.sqlite3", csrf_secret=b"r" * 32, cookie_secure=False)
+    client = TestClient(app)
+
+    assert client.get("/healthz").status_code == 200
+    assert client.get("/readyz").json() == {"status": "ready"}
+
+
+def test_readiness_fails_when_database_is_missing_without_recreating_it(tmp_path):
+    database = tmp_path / "agent.sqlite3"
+    app = create_app(database, csrf_secret=b"s" * 32, cookie_secure=False)
+    client = TestClient(app)
+
+    database.unlink()
+    response = client.get("/readyz")
+
+    assert response.status_code == 503
+    assert not database.exists()
