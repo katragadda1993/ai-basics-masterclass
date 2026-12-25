@@ -69,6 +69,8 @@ async def secure_dispatch(
         except Exception as exc:
             raise DispatchDenied("audit sink unavailable; write dispatch blocked") from exc
 
+    invocation_started = False
+    external_effect_possible = risk is not ToolRisk.READ_ONLY
     try:
         if not has_grant(operator_id, server_id, tool_name, risk):
             raise DispatchDenied("dispatch denied")
@@ -83,6 +85,11 @@ async def secure_dispatch(
             # external side effect. The one-time ticket is already consumed:
             # if audit persistence fails, fail closed and never replay it.
             record_required("authorized")
+            # Persist intent before crossing the external side-effect boundary.
+            # If the process dies after this point, operators can distinguish an
+            # uncertain invocation from a call that was never dispatched.
+            record_required("dispatch_started")
+        invocation_started = True
         result = invoke(arguments)
         if inspect.isawaitable(result):
             result = await result
@@ -93,12 +100,18 @@ async def secure_dispatch(
         raise DispatchDenied("dispatch denied") from None
     except asyncio.CancelledError as cancellation:
         try:
-            record("cancelled")
+            record("outcome_unknown" if external_effect_possible and invocation_started
+                   else "cancelled")
         except Exception:
             cancellation.add_note("Cancellation audit sink failed; inspect audit storage health.")
         raise
     except Exception:
-        record_best_effort("failed")
+        # Once a remote write has started, an exception cannot prove that the
+        # remote side did not commit. Never label it as a definite failure.
+        record_best_effort(
+            "outcome_unknown" if external_effect_possible and invocation_started
+            else "failed"
+        )
         raise
 
 async def dispatch_catalog_tool(
