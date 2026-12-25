@@ -38,7 +38,7 @@ async def test_write_requires_approval_and_consumes_before_dispatch(tmp_path):
         approvals=store, operator_id="alice", server_id="files",
         tool_name="write", arguments=args, risk=ToolRisk.WRITE,
         approval_ticket=ticket, policy_hash="write-policy-v1",
-        has_grant=lambda *_: True, invoke=invoke,
+        has_grant=lambda *_: True, invoke=invoke, audit=lambda _event: None,
     )
     assert result == "written"
     assert seen == [args]
@@ -114,6 +114,7 @@ async def test_denied_grant_never_invokes_or_consumes_ticket(tmp_path):
         tool_name="publish", arguments=args, risk=ToolRisk.CONSEQUENTIAL,
         approval_ticket=ticket, policy_hash="policy-v1",
         has_grant=lambda *_: True, invoke=lambda value: "approved",
+        audit=lambda _event: None,
     ) == "approved"
 
 
@@ -294,3 +295,59 @@ async def test_catalog_change_invalidates_approval_before_mcp_invocation(tmp_pat
         )
 
     assert remote_invocations == []
+
+
+
+@pytest.mark.asyncio
+async def test_write_fails_closed_without_durable_audit_before_invocation(tmp_path):
+    store = AuthenticatedApprovalStore(tmp_path / "approvals.sqlite")
+    args = {"path": "important.txt", "content": "must-not-write"}
+    ticket = store.issue(
+        operator_id="alice", server_id="files", tool_name="write",
+        arguments=args, policy_hash="policy-v1",
+    )
+    invoked = []
+    with pytest.raises(DispatchDenied, match="durable audit sink required"):
+        await secure_dispatch(
+            approvals=store, operator_id="alice", server_id="files",
+            tool_name="write", arguments=args, risk=ToolRisk.WRITE,
+            approval_ticket=ticket, policy_hash="policy-v1",
+            has_grant=lambda *_: True,
+            invoke=lambda value: invoked.append(value),
+        )
+    assert invoked == []
+    # Authorization tickets are consumed before audit persistence and cannot
+    # be replayed after an audit outage.
+    with pytest.raises(DispatchDenied):
+        await secure_dispatch(
+            approvals=store, operator_id="alice", server_id="files",
+            tool_name="write", arguments=args, risk=ToolRisk.WRITE,
+            approval_ticket=ticket, policy_hash="policy-v1",
+            has_grant=lambda *_: True,
+            invoke=lambda value: invoked.append(value),
+            audit=lambda _event: None,
+        )
+    assert invoked == []
+
+
+@pytest.mark.asyncio
+async def test_write_fails_closed_when_authorization_audit_sink_errors(tmp_path):
+    store = AuthenticatedApprovalStore(tmp_path / "approvals.sqlite")
+    args = {"operation": "deploy"}
+    ticket = store.issue(
+        operator_id="alice", server_id="remote", tool_name="deploy",
+        arguments=args, policy_hash="policy-v1",
+    )
+    invoked = []
+    def broken_audit(_event):
+        raise OSError("audit database unavailable")
+    with pytest.raises(DispatchDenied, match="audit sink unavailable"):
+        await secure_dispatch(
+            approvals=store, operator_id="alice", server_id="remote",
+            tool_name="deploy", arguments=args, risk=ToolRisk.CONSEQUENTIAL,
+            approval_ticket=ticket, policy_hash="policy-v1",
+            has_grant=lambda *_: True,
+            invoke=lambda value: invoked.append(value),
+            audit=broken_audit,
+        )
+    assert invoked == []
