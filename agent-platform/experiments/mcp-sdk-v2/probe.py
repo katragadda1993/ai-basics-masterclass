@@ -57,6 +57,7 @@ def validate_catalog_schemas(tools: list[Any]) -> list[dict[str, str]]:
             try:
                 # Bound untrusted input before jsonschema performs recursive validation.
                 _validate_catalog_bounds(schema)
+                _validate_catalog_size(schema)
                 Draft202012Validator.check_schema(schema)
             except (SchemaError, ValueError, RecursionError) as exc:
                 invalid.append({
@@ -92,6 +93,16 @@ def _validate_catalog_bounds(value: Any, *, max_depth: int = 64, max_nodes: int 
                 pending.append((model_dump(mode="json", exclude_none=True), depth + 1))
             else:
                 raise ValueError("catalog contains an unsupported non-JSON value")
+
+
+def _validate_catalog_size(value: Any, *, max_bytes: int = 1_048_576) -> None:
+    """Reject oversized JSON metadata before passing it to recursive validators."""
+    normalized = _catalog_value(value)
+    encoded = json.dumps(
+        normalized, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False
+    )
+    if len(encoded.encode("utf-8")) > max_bytes:
+        raise ValueError("catalog exceeded maximum serialized size")
 
 
 def schema_fingerprint(tools: list[Any]) -> str:
