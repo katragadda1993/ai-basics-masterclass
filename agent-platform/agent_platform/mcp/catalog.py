@@ -110,7 +110,10 @@ def _requires_consequential_approval(
     return name_requires_approval or destructive_hint
 
 
-def _preflight_catalog_value(value: Any, *, max_depth: int = 64, max_nodes: int = 20_000, max_string_bytes: int = 131_072) -> None:
+def _preflight_catalog_value(
+    value: Any, *, max_depth: int = 64, max_nodes: int = 20_000,
+    max_string_bytes: int = 131_072,
+) -> None:
     """Bound raw catalog data before deepcopy, JSON encoding, or schema validation."""
     pending: list[tuple[Any, int]] = [(value, 0)]
     visited = 0
