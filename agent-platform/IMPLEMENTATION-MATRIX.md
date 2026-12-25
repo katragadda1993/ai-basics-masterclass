@@ -57,6 +57,7 @@ No capability is marked tested unless its command has actually run. The product 
 |---|---|---|
 | Explicit MCP protocol compatibility contract | implemented | `docs/MCP_PROTOCOL_COMPATIBILITY.md` documents the 2025-11-25 SDK-v1 adapter versus the experimental 2026-07-28 stateless adapter, migration alternatives and release gates. |
 | Python SDK v2 / current 2026-07-28 client integration | experimental | Isolated read-only probe under `experiments/mcp-sdk-v2/` pins `mcp==2.4.1`, negotiates via `Client`, lists catalogs and validates tool schemas. Fingerprint now covers description, input/output schemas and annotations; focused regression tests authored but not run. Not integrated into production; lockfile generation and runtime tests pending. |
+| MCP SDK v2 catalog pagination | implemented; runtime pending | Read-only probe drains tools/resources/resource templates/prompts using opaque cursors, with 100-page/10,000-item bounds and repeated/malformed cursor rejection; six offline regression tests authored, not executed. |
 | DNS-rebinding-safe remote MCP egress | planned | Host allowlisting alone is insufficient; connection-time DNS pinning or an enforced egress proxy/firewall remains required before remote untrusted endpoints are safe. |
 
 
