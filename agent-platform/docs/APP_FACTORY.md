@@ -12,13 +12,19 @@ app = create_app(
 )
 ```
 
-Run locally from `agent-platform/` after installing the package and dependencies:
+Create a host module (for example `host.py`) after generating and securely storing a stable secret:
 
-```bash
-uvicorn agent_platform.web.app:app --factory
+```python
+import os
+from agent_platform.web.app import create_app
+
+app = create_app(
+    os.environ.get("AGENT_DB", "./data/agent-platform.sqlite3"),
+    csrf_secret=bytes.fromhex(os.environ["APPROVAL_CSRF_SECRET_HEX"]),
+)
 ```
 
-For this exact command, expose an application factory callable named `app` via a small host module that calls `create_app` with a stable secret and database path. The core factory intentionally does not invent a login flow or expose session issuance over HTTP.
+Then run `uvicorn host:app`. Do not rotate the CSRF secret on every process start; store it in an OS secret store or deployment secret manager. The core factory intentionally does not invent a login flow or expose session issuance over HTTP.
 
 ## Authentication contract
 
