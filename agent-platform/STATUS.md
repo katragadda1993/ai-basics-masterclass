@@ -625,3 +625,18 @@
 - Benchmark impact: no coding or Linux benchmark run; no success, latency, token or cost improvement claimed.
 - Next: execute the expanded classifier tests in a real checkout, then complete MCP mock-server authorization/invocation tests including replay, concurrent use, stale catalog, cancellation, timeout and disconnect/reconnect. Continue provider contract tests and runnable coding workflow work.
 - No hosted CI; no curriculum or `workflow-platform/` changes; not production-ready.
+
+
+## Quality-gate record — 2026-12-25 (fail-closed audit for external writes)
+
+- Re-inspected the live default-branch mcp/secure_dispatch.py, authenticated approval store and dispatch tests. Found a fail-open gap in the unified native/MCP dispatch path: a valid write approval could be consumed and the external operation invoked even when no audit sink existed or audit persistence failed. The MCP-specific invocation gate already failed closed, but this shared dispatch helper did not.
+- Changed secure_dispatch so every non-read operation must persist an authorized audit event after consuming its one-time approval and before invoking the tool. Missing or failing audit sinks now raise DispatchDenied; the approval remains consumed to prevent replay after an ambiguous authorization attempt. Read-only behavior remains unchanged. Completion/denial telemetry remains best-effort so a post-side-effect logging failure cannot misrepresent an already-completed operation.
+- Added two regression tests: missing audit sink blocks invocation and burns the ticket; failing audit sink blocks invocation. Updated successful write fixtures to supply an audit sink.
+- Alternatives: best-effort audit for writes (rejected: external side effect can occur without durable authorization evidence); write to a local fallback file (rejected: introduces a second persistence authority and recovery semantics); require the configured durable audit sink before dispatch (selected).
+- Changed paths: agent-platform/agent_platform/mcp/secure_dispatch.py, agent-platform/tests/test_secure_dispatch.py.
+- Commits: implementation ccd85d01c3aeffd37915c890f596561928c66c1c; regression tests d3d2422bca1cab3c3b19d215d5df2f9c199aea5a.
+- Verification: GitHub writes succeeded. Local pytest, Ruff, mypy and integration tests were not run because the connected repository environment does not provide a Python checkout/runtime. No test pass count is claimed.
+- Failure semantics: the ticket is deliberately single-use and consumed before audit persistence. If the audit sink fails, the action is not dispatched; the operator must prepare and approve a new request only after audit storage recovers. A process crash after the authorization audit but before/after transport invocation remains an ambiguous external outcome and must not be auto-retried.
+- Benchmark impact: no general coding or Linux kernel benchmark run; no quality/latency/token/cost improvement claimed. This closes a security prerequisite for safely evaluating real tool workflows.
+- Next: exercise this behavior through the actual MCP mock server and authenticated browser approval flow; add crash-window/idempotency tests. Then resume provider contract tests and the runnable repository-aware coding workflow.
+- No hosted CI; no curriculum or workflow-platform prototype changes; not production-ready.
