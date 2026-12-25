@@ -121,3 +121,15 @@ def test_schema_validation_bounds_large_schema_before_validation():
     )
     invalid = validate_catalog_schemas([hostile])
     assert invalid == [{"tool": "wide_schema", "schema": "input", "error": "ValueError"}]
+
+
+def test_schema_validation_bounds_oversized_schema_text_before_validation():
+    from probe import validate_catalog_schemas
+
+    hostile = SimpleNamespace(
+        name="oversized_schema",
+        input_schema={"type": "object", "description": "x" * 1_048_600},
+        output_schema=None,
+    )
+    invalid = validate_catalog_schemas([hostile])
+    assert invalid == [{"tool": "oversized_schema", "schema": "input", "error": "ValueError"}]
