@@ -36,3 +36,24 @@ def test_factory_rejects_weak_csrf_secret(tmp_path):
 
     with pytest.raises(ValueError, match="32 random bytes"):
         create_app(tmp_path / "agent.sqlite3", csrf_secret=b"short")
+
+
+def test_decision_requires_session_bound_csrf(tmp_path):
+    app = create_app(tmp_path / "agent.sqlite3", csrf_secret=b"z" * 32, cookie_secure=False)
+    client = TestClient(app)
+    response = Response()
+    issue_operator_session(app, response, "operator-1")
+    cookie = response.headers["set-cookie"].split(";", 1)[0]
+    name, value = cookie.split("=", 1)
+    client.cookies.set(name, value)
+
+    denied = client.post("/api/v1/approvals/approve", json={"ticket": "not-a-ticket"})
+    assert denied.status_code == 403
+
+    csrf = client.get("/api/v1/approvals/csrf").json()["token"]
+    missing = client.post(
+        "/api/v1/approvals/approve",
+        json={"ticket": "not-a-ticket"},
+        headers={"X-CSRF-Token": csrf},
+    )
+    assert missing.status_code == 404
