@@ -64,9 +64,30 @@ def create_app(
                         "SELECT name FROM sqlite_master WHERE type='table'"
                     )
                 }
-                required = {"approvals", "web_sessions", "approval_events"}
-                if not required.issubset(rows):
+                required = {
+                    "approvals": {
+                        "id", "operator_id", "server_id", "tool_name",
+                        "args_hash", "expires", "state", "policy_hash",
+                    },
+                    "web_sessions": {
+                        "token_hash", "operator_id", "created_at", "expires_at",
+                    },
+                    "approval_events": {
+                        "event_id", "ticket_id", "operator_id", "server_id",
+                        "tool_name", "decision", "occurred_at",
+                    },
+                }
+                if not set(required).issubset(rows):
                     raise RuntimeError("required database tables are missing")
+                for table, expected_columns in required.items():
+                    columns = {
+                        row[1] for row in db.execute(f'PRAGMA table_info("{table}")')
+                    }
+                    if not expected_columns.issubset(columns):
+                        raise RuntimeError("required database columns are missing")
+                integrity = db.execute("PRAGMA quick_check(1)").fetchone()
+                if integrity is None or integrity[0] != "ok":
+                    raise RuntimeError("database integrity check failed")
                 db.execute("SELECT 1").fetchone()
         except (sqlite3.Error, OSError, RuntimeError):
             from fastapi import HTTPException
