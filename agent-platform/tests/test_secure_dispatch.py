@@ -351,3 +351,34 @@ async def test_write_fails_closed_when_authorization_audit_sink_errors(tmp_path)
             audit=broken_audit,
         )
     assert invoked == []
+
+
+@pytest.mark.asyncio
+async def test_approval_ticket_is_consumed_once_under_concurrent_dispatch(tmp_path):
+    from concurrent.futures import ThreadPoolExecutor
+
+    store = AuthenticatedApprovalStore(tmp_path / "approvals.sqlite")
+    args = {"operation": "publish", "target": "release-notes"}
+    ticket = store.issue(
+        operator_id="alice", server_id="remote", tool_name="publish",
+        arguments=args, policy_hash="policy-v1",
+    )
+
+    def attempt(_):
+        try:
+            store.consume(
+                ticket, operator_id="alice", server_id="remote",
+                tool_name="publish", arguments=args, policy_hash="policy-v1",
+            )
+            return "consumed"
+        except Exception as exc:
+            from agent_platform.mcp.authenticated_approval import ApprovalDenied
+            if isinstance(exc, ApprovalDenied):
+                return "denied"
+            raise
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        outcomes = list(pool.map(attempt, range(8)))
+
+    assert outcomes.count("consumed") == 1
+    assert outcomes.count("denied") == 7
