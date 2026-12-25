@@ -96,8 +96,12 @@ def _requires_consequential_approval(
                        {"run", "workflow"}, {"trigger", "workflow"},
                        {"start", "workflow"}, {"schedule", "workflow"},
                        {"run", "pipeline"}, {"execute", "pipeline"},
-                       {"execute", "job"}, {"launch", "deployment"},
-                       {"start", "deployment"})
+                       {"execute", "job"}, {"execute", "workflow"},
+                       {"run", "job"}, {"start", "pipeline"},
+                       {"trigger", "pipeline"}, {"schedule", "job"},
+                       {"launch", "workflow"}, {"launch", "deployment"},
+                       {"start", "deployment"}, {"rerun", "workflow"},
+                       {"rerun", "job"})
     )
     destructive_hint = (
         isinstance(annotations, dict) and annotations.get("destructiveHint") is True
