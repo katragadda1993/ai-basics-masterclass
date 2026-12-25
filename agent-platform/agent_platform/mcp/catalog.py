@@ -51,6 +51,7 @@ _CONSEQUENTIAL_ACTION_TOKENS = frozenset({
     "approve", "archive", "deploy", "delete", "destroy", "disable", "grant",
     "fork", "invite", "merge", "publish", "purchase", "release", "remove",
     "revoke", "review", "send", "transfer", "push", "dispatch",
+    "deployment",
 })
 
 
