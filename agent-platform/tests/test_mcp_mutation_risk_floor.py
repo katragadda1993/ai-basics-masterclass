@@ -41,6 +41,10 @@ def tool(name, *, annotations=None):
         ("actions.dispatchWorkflow", "consequential"),
         ("github.workflow_dispatch", "consequential"),
         ("repository.push_changes", "consequential"),
+        ("deploy_application", "consequential"),
+        ("create_deployment", "consequential"),
+        ("actions.runWorkflow", "consequential"),
+        ("automation.trigger_workflow", "consequential"),
     ],
 )
 def test_common_external_mutations_cannot_be_downgraded_to_read(name, expected):
