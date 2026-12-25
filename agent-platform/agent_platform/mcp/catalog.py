@@ -92,7 +92,8 @@ def _requires_consequential_approval(
     name_requires_approval = bool(tokens & _CONSEQUENTIAL_ACTION_TOKENS) or any(
         phrase <= tokens
         for phrase in ({"create", "pull", "request"}, {"open", "pull", "request"},
-                       {"push", "change"}, {"push", "changes"})
+                       {"push", "change"}, {"push", "changes"},
+                       {"run", "workflow"}, {"trigger", "workflow"})
     )
     destructive_hint = (
         isinstance(annotations, dict) and annotations.get("destructiveHint") is True
