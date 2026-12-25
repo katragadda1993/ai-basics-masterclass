@@ -416,3 +416,5 @@ The earlier inbox implementation used script-src unsafe-inline despite a nonce p
 | Probe deadline validation | implemented | Rejects non-finite, non-positive, boolean, non-numeric and greater-than-300-second timeouts before connecting. Offline tests authored; runtime execution pending. |
 | Probe catalog identity regression tests | implemented | Covers description/annotation invalidation, order-independent fingerprints and duplicate-name rejection. Offline tests authored; runtime execution pending. |
 | MCP v2 isolated probe runtime / lockfile | experimental | No uv resolution, uv.lock generation, pytest run or live stdio/HTTP server negotiation performed in this session. |
+
+| FastAPI approval application factory | implemented; runtime pending | Composes the durable SQLite approval/session stores, authenticated JSON API, CSRF enforcement and browser inbox; `/healthz` is available. No login endpoint is exposed. Tests cover unauthenticated access, host-issued session, CSRF and weak-secret rejection; runtime execution pending. |
