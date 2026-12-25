@@ -709,3 +709,26 @@ async def test_catalog_refresh_during_write_intent_audit_blocks_dispatch(tmp_pat
         {"value": "approved"},
         policy_hash="stale-policy",
     ) is False
+
+
+@pytest.mark.asyncio
+async def test_dispatch_started_audit_failure_blocks_external_write(tmp_path):
+    events = []
+
+    async def audit(event):
+        events.append(event["outcome"])
+        if event["outcome"] == "dispatch_started":
+            raise OSError("journal unavailable")
+
+    gate, connection, _ = setup(tmp_path, audit=audit)
+    ticket = gate.prepare(
+        "alice-session", "local", "write_item", {"value": "once"}
+    )
+    assert ticket and gate.approvals.approve(ticket, "alice")
+    with pytest.raises(PermissionError, match="audit sink unavailable"):
+        await gate.invoke(
+            "alice-session", "local", "write_item", {"value": "once"},
+            approval_ticket=ticket,
+        )
+    assert events == ["write_intent", "write_authorized", "dispatch_started"]
+    assert connection.calls == []
