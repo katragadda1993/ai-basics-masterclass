@@ -640,3 +640,17 @@
 - Benchmark impact: no general coding or Linux kernel benchmark run; no quality/latency/token/cost improvement claimed. This closes a security prerequisite for safely evaluating real tool workflows.
 - Next: exercise this behavior through the actual MCP mock server and authenticated browser approval flow; add crash-window/idempotency tests. Then resume provider contract tests and the runnable repository-aware coding workflow.
 - No hosted CI; no curriculum or workflow-platform prototype changes; not production-ready.
+
+
+## Quality-gate record — 2026-12-25 (single-use approval concurrency)
+
+- Inspected the latest secure dispatcher, approval store, regression tests, implementation matrix and preceding session status before making changes. The approval store already uses SQLite `BEGIN IMMEDIATE` and a conditional `UPDATE ... consumed_at IS NULL`; however, no regression directly exercised simultaneous consumers of the same approval ticket.
+- Added an eight-worker concurrency regression in `agent-platform/tests/test_secure_dispatch.py`. All workers race to consume one operator/server/tool/arguments/policy-bound ticket; the objective is exactly one consume and seven denials. This targets duplicate side effects at the authorization boundary rather than relying only on sequential replay tests.
+- Alternatives: serialize calls only in the async dispatcher (rejected: does not protect multiple processes); rely on SQLite implementation without a test (rejected: concurrency invariant remains undocumented); add a cross-process regression against the existing transactional store (selected; no production code change needed).
+- Changed paths: `agent-platform/tests/test_secure_dispatch.py`, `agent-platform/IMPLEMENTATION-MATRIX.md`, `agent-platform/STATUS.md`.
+- Test commit: `79223a0e967616087d5d8ebde15a1c5410b9890b`. Matrix and status commits are recorded below after GitHub read-back.
+- Verification: source and prior commits inspected through the connected GitHub repository app; source write succeeded. Local pytest, Ruff, mypy, type checks and integration tests were not executed because no checkout/runtime is exposed by the repository connector. No test pass count is claimed.
+- Adversarial cases considered: duplicate parallel dispatch, stale policy hash, replay after audit outage, concurrent process access and cancellation. This test validates only atomic ticket consumption; it does not prove exactly-once behavior across a crash after the authorization audit but before/after the external server applies a side effect. Remote idempotency keys or reconciliation remain necessary for that boundary.
+- Benchmark impact: no coding or Linux kernel benchmark executed; no task-success, token, latency or cost gain claimed.
+- Public protocol check: official MCP Python SDK v2.4.1 was released 2026-12-21 and adds bounded JSON decoding and logging improvements. SDK v2 is the stable line (Python 3.11+) and supports stdio, Streamable HTTP and SSE. The product remains pinned to v1.30.1 intentionally pending a tested migration; do not upgrade solely on the release headline. Sources: https://github.com/modelcontextprotocol/python-sdk/releases and https://py.sdk.modelcontextprotocol.io/v2/.
+- Next smallest milestone: run the complete secure-dispatch and approval-store tests in a local checkout, then exercise simultaneous HTTP approval and MCP dispatch against the mock server. Continue provider protocol contract probes after that. No hosted CI; curriculum and workflow-platform prototype unchanged; not production-ready.
