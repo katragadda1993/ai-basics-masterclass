@@ -45,6 +45,12 @@ def tool(name, *, annotations=None):
         ("create_deployment", "consequential"),
         ("actions.runWorkflow", "consequential"),
         ("automation.trigger_workflow", "consequential"),
+        ("workflow.startWorkflow", "consequential"),
+        ("workflow.schedule_workflow", "consequential"),
+        ("ci.runPipeline", "consequential"),
+        ("jobs.execute_job", "consequential"),
+        ("release.launchDeployment", "consequential"),
+        ("deployment.start_deployment", "consequential"),
     ],
 )
 def test_common_external_mutations_cannot_be_downgraded_to_read(name, expected):
