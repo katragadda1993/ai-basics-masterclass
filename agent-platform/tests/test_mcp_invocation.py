@@ -496,7 +496,7 @@ async def test_connection_lookup_failure_is_audited_as_unknown_write(tmp_path):
         )
 
     assert [event["outcome"] for event in events] == [
-        "write_intent", "write_authorized", "failed"
+        "write_intent", "write_authorized", "dispatch_started", "failed"
     ]
     assert events[-1]["side_effect_status"] == "unknown"
     # The consumed approval is not replayable after an ambiguous dispatch failure.
