@@ -94,7 +94,17 @@ def _validate_catalog_bounds(value: Any, *, max_depth: int = 64, max_nodes: int 
 
 def schema_fingerprint(tools: list[Any]) -> str:
     """Fingerprint every model-visible/dispatch-relevant tool catalog field."""
-    _validate_catalog_bounds(tools)
+    bounded_values = [
+        {
+            "name": tool.name,
+            "description": getattr(tool, "description", None),
+            "input_schema": tool.input_schema,
+            "output_schema": getattr(tool, "output_schema", None),
+            "annotations": getattr(tool, "annotations", None),
+        }
+        for tool in tools
+    ]
+    _validate_catalog_bounds(bounded_values)
     names = [tool.name for tool in tools]
     if any(not isinstance(name, str) or not name for name in names):
         raise ValueError("catalog tool names must be non-empty strings")
