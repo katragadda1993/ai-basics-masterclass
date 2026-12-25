@@ -10,11 +10,12 @@ transitive dependency graph before running:
 
 ```bash
 uv lock
-uv sync
+uv sync --extra dev
 ```
 
-The direct SDK pin is `mcp==2.4.0`. SDK v2 uses `httpx2`, not the v1
-`httpx` transport types. Do not pass an `httpx.AsyncClient` into this SDK.
+The direct SDK pin is `mcp==2.4.1`. Install the isolated test extra with `uv sync --extra dev`. SDK v2 uses `httpx2`, not the v1 `httpx` transport types. Do not pass an `httpx.AsyncClient` into this SDK.
+
+Run the offline contract tests with `uv run pytest -q`. They cover finite timeout bounds, deterministic catalog identity, and invalid duplicate tool names; they do not require a live MCP server.
 
 ## Run
 
