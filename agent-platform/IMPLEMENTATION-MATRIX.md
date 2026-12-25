@@ -419,3 +419,12 @@ The earlier inbox implementation used script-src unsafe-inline despite a nonce p
 | MCP v2 isolated probe runtime / lockfile | experimental | No uv resolution, uv.lock generation, pytest run or live stdio/HTTP server negotiation performed in this session. |
 
 | FastAPI approval application factory | implemented; runtime pending | Composes the durable SQLite approval/session stores, authenticated JSON API, CSRF enforcement and browser inbox; `/healthz` is available. No login endpoint is exposed. Tests cover unauthenticated access, host-issued session, CSRF and weak-secret rejection; runtime execution pending. |
+
+## Readiness schema and integrity hardening — 2026-12-26
+
+| Capability | Status | Evidence / limitation |
+|---|---|---|
+| SQLite readiness schema validation | implemented; runtime pending | `/readyz` verifies required columns in approval, session and audit tables rather than only table names; missing-column regression authored. |
+| SQLite quick integrity check | implemented; runtime pending | `PRAGMA quick_check(1)` runs read-only during readiness and fails closed on corruption; runtime verification remains outstanding. |
+| Readiness recovery behavior | pending | Missing database and missing-column tests are authored; no local pytest or SQLite corruption-injection run has been executed. |
+
