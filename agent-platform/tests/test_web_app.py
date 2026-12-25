@@ -78,3 +78,18 @@ def test_readiness_fails_when_database_is_missing_without_recreating_it(tmp_path
 
     assert response.status_code == 503
     assert not database.exists()
+
+def test_readiness_fails_when_required_column_is_missing(tmp_path):
+    import sqlite3
+
+    database = tmp_path / "agent.sqlite3"
+    app = create_app(database, csrf_secret=b"c" * 32, cookie_secure=False)
+    client = TestClient(app)
+
+    with sqlite3.connect(database) as db:
+        db.execute("ALTER TABLE approvals DROP COLUMN policy_hash")
+
+    response = client.get("/readyz")
+    assert response.status_code == 503
+    assert response.json()["detail"] == "approval storage unavailable"
+
