@@ -10,7 +10,7 @@ Status meanings: implemented means source exists; tested means tests have actual
 | MCP server lifecycle registry | experimental | Injectable policy-enforcing factory; stdio and HTTP config union; stateless connections negotiated before tool discovery; no durable config or reconnect supervisor |
 | Privacy-safe diagnostic trace schema | implemented | Bounded recursive redaction in the primary schema; secondary trace serializer now redacts every free-form field and validates optional metadata; regression tests authored, not runtime-verified |
 | Diagnostic failure classification | implemented | Stable error-code precedence; tests authored, not runtime-verified |
-| MCP catalog cache | implemented | Deterministic digest; schema normalization and deep-copy isolation |
+| MCP catalog cache | implemented | Deterministic digest; schema normalization and deep-copy isolation; SDK-v2 probe bounds untrusted schema depth/node count before recursive JSON Schema validation |
 | MCP connection lookup failure auditing | implemented | Transport factory/registry lookup now executes inside the guarded dispatch region; regression test asserts failed outcome, unknown write side-effect status and consumed approval. Runtime execution pending |
 | MCP dispatch audit outage semantics | implemented | Preserves result/error if post-outcome audit callback fails; durable transactional audit not yet available |
 | MCP JSON Schema validation | implemented | Validation before dispatch; schema and argument isolation |
