@@ -397,3 +397,11 @@ The earlier inbox implementation used script-src unsafe-inline despite a nonce p
 | Durable pre-dispatch authorization audit | implemented | Shared native/MCP dispatch consumes the exact one-time approval, then requires a successful authorized audit event before invoking any write or consequential tool. Missing/failing audit sink blocks dispatch; ticket remains consumed to prevent replay. |
 | Audit-outage regression coverage | authored; runtime pending | tests/test_secure_dispatch.py covers missing audit sink, failing audit sink and no external invocation. Existing successful write fixtures now supply an audit sink. GitHub source read-back available; pytest/Ruff/mypy not executed in repository connector environment. |
 | Post-invocation outcome audit | experimental | Success/failure telemetry remains best-effort because a logging outage after an external side effect cannot safely be represented as if the side effect did not happen. Durable pre-dispatch authorization event is mandatory. |
+
+
+## One-time approval concurrency regression — 2026-12-25
+
+| Capability | Status | Evidence / limitation |
+|---|---|---|
+| Atomic one-time ticket consumption under concurrent callers | implemented; runtime pending | Added an eight-worker SQLite regression asserting exactly one successful consume and seven denials for the same ticket. Relies on BEGIN IMMEDIATE plus conditional UPDATE. Test authored, not executed in repository connector environment. |
+| End-to-end duplicate external side-effect prevention | experimental | Store-level atomicity is tested in source only; dispatcher-level concurrency and crash-after-authorization-before-invocation remain unverified until local integration tests run. |
