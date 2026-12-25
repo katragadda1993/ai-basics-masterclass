@@ -654,3 +654,16 @@
 - Benchmark impact: no coding or Linux kernel benchmark executed; no task-success, token, latency or cost gain claimed.
 - Public protocol check: official MCP Python SDK v2.4.1 was released 2026-12-21 and adds bounded JSON decoding and logging improvements. SDK v2 is the stable line (Python 3.11+) and supports stdio, Streamable HTTP and SSE. The product remains pinned to v1.30.1 intentionally pending a tested migration; do not upgrade solely on the release headline. Sources: https://github.com/modelcontextprotocol/python-sdk/releases and https://py.sdk.modelcontextprotocol.io/v2/.
 - Next smallest milestone: run the complete secure-dispatch and approval-store tests in a local checkout, then exercise simultaneous HTTP approval and MCP dispatch against the mock server. Continue provider protocol contract probes after that. No hosted CI; curriculum and workflow-platform prototype unchanged; not production-ready.
+
+
+## Quality-gate record — 2026-12-25 (cross-connection approval race)
+
+- Re-inspected the approval store and its existing two-thread regression. The store opens a fresh SQLite connection per operation and uses `BEGIN IMMEDIATE`, but the existing test had only two contenders and no synchronized start.
+- Added a 16-worker barrier-synchronized test using 16 independently constructed `AuthenticatedApprovalStore` instances against one database file. It asserts one successful consume and fifteen denials.
+- Alternatives: test only async tasks (rejected: synchronous SQLite calls do not create a meaningful async race); retain two unsynchronized threads (weak contention); synchronize independent connections across 16 workers (selected).
+- Changed path: `agent-platform/tests/test_authenticated_approval.py`.
+- Commit: `5f90c9bc1d1b1375ba041397cbfe0f58ac206be1`.
+- Verification: GitHub update succeeded and the exact new test was fetched back. No local pytest/Ruff/mypy execution is available through the GitHub connector; runtime verification remains pending.
+- Failure boundary: this verifies atomic ticket consumption across concurrent SQLite connections, not exactly-once delivery after a crash between authorization and remote side effect. Remote write idempotency/reconciliation remains required.
+- Benchmark impact: no general coding or Linux kernel benchmark run; no measured quality, latency, token or cost gain.
+- Next: run approval-store and secure-dispatch suites locally, then exercise concurrent dispatch through the authenticated approval API and mock MCP server. No hosted CI; curriculum and `workflow-platform/` remain untouched; not production-ready.
