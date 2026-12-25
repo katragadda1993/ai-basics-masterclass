@@ -1,5 +1,5 @@
 from fastapi.testclient import TestClient
-from fastapi import FastAPI, Response
+from fastapi import Response
 
 from agent_platform.web.app import create_app, issue_operator_session
 
