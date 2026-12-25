@@ -31,10 +31,12 @@ Read-only stdio discovery:
 uv run python probe.py --command uv --arg run --arg mcp-server-everything
 ```
 
-The probe negotiates through the SDK's `Client`, lists tools and the
-resources/prompts advertised by the server, validates every advertised tool
-input schema and (when present) output schema as JSON Schema Draft 2020-12,
-and prints a deterministic schema fingerprint. Fingerprinting fails closed on
+The probe negotiates through the SDK's `Client`, drains every page of tools,
+resources, resource templates and prompts using opaque SDK cursors, validates
+every advertised tool input schema and (when present) output schema as JSON
+Schema Draft 2020-12, and prints a deterministic schema fingerprint. Pagination
+is bounded to 100 pages and 10,000 items per catalog; repeated or malformed
+cursors fail closed rather than returning a silently truncated catalog. Fingerprinting fails closed on
 non-finite numbers, non-string object keys, empty tool names and duplicate tool
 names rather than silently coercing ambiguous values into cache identity.
 Invalid-schema diagnostics
