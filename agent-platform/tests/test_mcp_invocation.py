@@ -633,3 +633,79 @@ def test_consequential_actions_remain_above_write_floor(tool_name):
     tool = catalog.find("remote", tool_name)
     assert tool is not None
     assert tool["_risk"] == "consequential"
+
+@pytest.mark.asyncio
+async def test_catalog_refresh_during_write_intent_audit_blocks_dispatch(tmp_path):
+    events = []
+    catalog = CatalogCache()
+    catalog.update(
+        "local",
+        [{
+            "name": "write_item",
+            "inputSchema": {
+                "type": "object",
+                "properties": {"value": {"type": "string"}},
+                "required": ["value"],
+                "additionalProperties": False,
+            },
+        }],
+        risk_overrides={"write_item": "write"},
+    )
+    connection = Connection()
+    store = SQLiteApprovalStore(str(tmp_path / "catalog-race.db"))
+
+    async def audit(event):
+        events.append(event["outcome"])
+        if event["outcome"] == "write_intent":
+            # Simulate a server capability/schema refresh while the gate is
+            # suspended at its mandatory pre-dispatch audit boundary.
+            catalog.update(
+                "local",
+                [{
+                    "name": "write_item",
+                    "inputSchema": {
+                        "type": "object",
+                        "properties": {
+                            "value": {"type": "string", "maxLength": 8}
+                        },
+                        "required": ["value"],
+                        "additionalProperties": False,
+                    },
+                }],
+                risk_overrides={"write_item": "write"},
+            )
+
+    gate = MCPInvocationGate(
+        catalog,
+        store,
+        lambda _server: connection,
+        lambda *_args: True,
+        lambda credential: "alice" if credential == "alice-session" else None,
+        audit,
+    )
+    ticket = gate.prepare(
+        "alice-session", "local", "write_item", {"value": "approved"}
+    )
+    assert ticket and store.approve(ticket, "alice")
+
+    with pytest.raises(PermissionError, match="catalog policy changed"):
+        await gate.invoke(
+            "alice-session",
+            "local",
+            "write_item",
+            {"value": "approved"},
+            approval_ticket=ticket,
+        )
+
+    assert events == ["write_intent", "approval_denied"]
+    assert connection.calls == []
+    # The stale ticket was not consumed and cannot authorize the refreshed
+    # catalog; the operator must prepare and approve against the new schema.
+    assert store.consume(
+        ticket,
+        "alice",
+        "local",
+        "write_item",
+        {"value": "approved"},
+        policy_hash="stale-policy",
+    ) is False
