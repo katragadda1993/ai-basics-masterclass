@@ -61,6 +61,14 @@ async def secure_dispatch(
                 RuntimeWarning, stacklevel=2,
             )
 
+    def record_required(outcome: str) -> None:
+        if audit is None:
+            raise DispatchDenied("durable audit sink required before write dispatch")
+        try:
+            record(outcome)
+        except Exception as exc:
+            raise DispatchDenied("audit sink unavailable; write dispatch blocked") from exc
+
     try:
         if not has_grant(operator_id, server_id, tool_name, risk):
             raise DispatchDenied("dispatch denied")
@@ -71,6 +79,10 @@ async def secure_dispatch(
                 approval_ticket, operator_id=operator_id, server_id=server_id,
                 tool_name=tool_name, arguments=arguments, policy_hash=policy_hash,
             )
+            # A write must have a durable authorization event before any
+            # external side effect. The one-time ticket is already consumed:
+            # if audit persistence fails, fail closed and never replay it.
+            record_required("authorized")
         result = invoke(arguments)
         if inspect.isawaitable(result):
             result = await result
