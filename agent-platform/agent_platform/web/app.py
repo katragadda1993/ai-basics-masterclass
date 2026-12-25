@@ -6,6 +6,7 @@ never exposes a login/session-issuance HTTP endpoint.
 from __future__ import annotations
 
 from pathlib import Path
+import sqlite3
 from typing import Any
 
 from fastapi import FastAPI, Response
@@ -49,7 +50,28 @@ def create_app(
 
     @app.get("/healthz", tags=["operations"])
     def healthz() -> dict[str, str]:
+        """Liveness only: confirms the ASGI process can answer requests."""
         return {"status": "ok"}
+
+    @app.get("/readyz", tags=["operations"])
+    def readyz() -> dict[str, str]:
+        """Read-only readiness check; never creates a missing database."""
+        database_uri = path.resolve().as_uri() + "?mode=ro"
+        try:
+            with sqlite3.connect(database_uri, uri=True, timeout=1.0) as db:
+                rows = {
+                    row[0] for row in db.execute(
+                        "SELECT name FROM sqlite_master WHERE type='table'"
+                    )
+                }
+                required = {"approvals", "web_sessions", "approval_events"}
+                if not required.issubset(rows):
+                    raise RuntimeError("required database tables are missing")
+                db.execute("SELECT 1").fetchone()
+        except (sqlite3.Error, OSError, RuntimeError):
+            from fastapi import HTTPException
+            raise HTTPException(status_code=503, detail="approval storage unavailable") from None
+        return {"status": "ready"}
 
     app.include_router(create_approval_router(
         approvals, session_dependency=require_session, csrf_secret=csrf_secret,
