@@ -55,8 +55,10 @@ def validate_catalog_schemas(tools: list[Any]) -> list[dict[str, str]]:
             schemas.append(("output", output_schema))
         for schema_kind, schema in schemas:
             try:
+                # Bound untrusted input before jsonschema performs recursive validation.
+                _validate_catalog_bounds(schema)
                 Draft202012Validator.check_schema(schema)
-            except SchemaError as exc:
+            except (SchemaError, ValueError, RecursionError) as exc:
                 invalid.append({
                     "tool": tool.name,
                     "schema": schema_kind,
