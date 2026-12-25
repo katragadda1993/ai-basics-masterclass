@@ -54,7 +54,7 @@ No capability is marked tested unless its command has actually run. The product 
 | Capability | Status | Evidence / limitation |
 |---|---|---|
 | Explicit MCP protocol compatibility contract | implemented | `docs/MCP_PROTOCOL_COMPATIBILITY.md` documents the 2025-11-25 SDK-v1 adapter versus the experimental 2026-07-28 stateless adapter, migration alternatives and release gates. |
-| Python SDK v2 / current 2026-07-28 client integration | experimental | Isolated read-only probe under `experiments/mcp-sdk-v2/` pins `mcp==2.4.0`, negotiates via `Client`, lists catalogs and validates tool schemas. Fingerprint now covers description, input/output schemas and annotations; focused regression tests authored but not run. Not integrated into production; lockfile generation and runtime tests pending. |
+| Python SDK v2 / current 2026-07-28 client integration | experimental | Isolated read-only probe under `experiments/mcp-sdk-v2/` pins `mcp==2.4.1`, negotiates via `Client`, lists catalogs and validates tool schemas. Fingerprint now covers description, input/output schemas and annotations; focused regression tests authored but not run. Not integrated into production; lockfile generation and runtime tests pending. |
 | DNS-rebinding-safe remote MCP egress | planned | Host allowlisting alone is insufficient; connection-time DNS pinning or an enforced egress proxy/firewall remains required before remote untrusted endpoints are safe. |
 
 
@@ -406,3 +406,12 @@ The earlier inbox implementation used script-src unsafe-inline despite a nonce p
 | Atomic one-time ticket consumption under concurrent callers | implemented; runtime pending | Added an eight-worker SQLite regression asserting exactly one successful consume and seven denials for the same ticket. Relies on BEGIN IMMEDIATE plus conditional UPDATE. Test authored, not executed in repository connector environment. |
 | End-to-end duplicate external side-effect prevention | experimental | Store-level atomicity is tested in source only; dispatcher-level concurrency and crash-after-authorization-before-invocation remain unverified until local integration tests run. |
 | Cross-connection approval race regression | implemented | Sixteen independent SQLite store instances synchronize on a barrier and race one ticket; asserts exactly one consume and fifteen denials. Source read-back verified; runtime execution pending |
+
+## MCP SDK v2 probe hardening — 2026-12-25
+
+| Capability | Status | Evidence / limitation |
+|---|---|---|
+| MCP SDK v2.4.1 isolated probe pin | implemented | Updated the non-production experiment from v2.4.0 to v2.4.1 after the official 2026-12-21 release. Production adapter remains on its separate v1 dependency. |
+| Probe deadline validation | implemented | Rejects non-finite, non-positive, boolean, non-numeric and greater-than-300-second timeouts before connecting. Offline tests authored; runtime execution pending. |
+| Probe catalog identity regression tests | implemented | Covers description/annotation invalidation, order-independent fingerprints and duplicate-name rejection. Offline tests authored; runtime execution pending. |
+| MCP v2 isolated probe runtime / lockfile | experimental | No uv resolution, uv.lock generation, pytest run or live stdio/HTTP server negotiation performed in this session. |
