@@ -93,7 +93,11 @@ def _requires_consequential_approval(
         phrase <= tokens
         for phrase in ({"create", "pull", "request"}, {"open", "pull", "request"},
                        {"push", "change"}, {"push", "changes"},
-                       {"run", "workflow"}, {"trigger", "workflow"})
+                       {"run", "workflow"}, {"trigger", "workflow"},
+                       {"start", "workflow"}, {"schedule", "workflow"},
+                       {"run", "pipeline"}, {"execute", "pipeline"},
+                       {"execute", "job"}, {"launch", "deployment"},
+                       {"start", "deployment"})
     )
     destructive_hint = (
         isinstance(annotations, dict) and annotations.get("destructiveHint") is True
