@@ -147,3 +147,31 @@ def test_consume_rejects_invalid_clock_and_arguments_without_consuming_ticket(tm
         consume(store, ticket, arguments=[])
     # Invalid attempts must not mutate the durable ticket.
     consume(store, ticket)
+
+
+
+def test_many_independent_store_instances_race_for_one_ticket(tmp_path):
+    """Exercise SQLite's cross-connection transaction, not just async scheduling."""
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    path = tmp_path / "cross-connection-race.sqlite"
+    issuer = AuthenticatedApprovalStore(path)
+    ticket = issue(issuer)
+    workers = 16
+    stores = [AuthenticatedApprovalStore(path) for _ in range(workers)]
+    barrier = Barrier(workers)
+
+    def attempt(store):
+        barrier.wait(timeout=5)
+        try:
+            consume(store, ticket)
+            return "consumed"
+        except ApprovalDenied:
+            return "denied"
+
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        results = list(pool.map(attempt, stores))
+
+    assert results.count("consumed") == 1
+    assert results.count("denied") == workers - 1
