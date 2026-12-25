@@ -109,6 +109,37 @@ def _requires_consequential_approval(
     return name_requires_approval or destructive_hint
 
 
+def _preflight_catalog_value(value: Any, *, max_depth: int = 64, max_nodes: int = 20_000, max_string_bytes: int = 131_072) -> None:
+    """Bound raw catalog data before deepcopy, JSON encoding, or schema validation."""
+    pending: list[tuple[Any, int]] = [(value, 0)]
+    visited = 0
+    string_bytes = 0
+    while pending:
+        current, depth = pending.pop()
+        visited += 1
+        if depth > max_depth:
+            raise ValueError("MCP catalog exceeded the maximum nesting depth")
+        if visited > max_nodes:
+            raise ValueError("MCP catalog exceeded the maximum node count")
+        if isinstance(current, dict):
+            for key, child in current.items():
+                if not isinstance(key, str):
+                    raise ValueError("MCP catalog object keys must be strings")
+                string_bytes += len(key.encode("utf-8"))
+                pending.append((child, depth + 1))
+        elif isinstance(current, (list, tuple)):
+            pending.extend((child, depth + 1) for child in current)
+        elif isinstance(current, str):
+            string_bytes += len(current.encode("utf-8"))
+        elif isinstance(current, float):
+            if not math.isfinite(current):
+                raise ValueError("MCP catalog contains a non-finite number")
+        elif current is not None and not isinstance(current, (bool, int)):
+            raise ValueError("MCP catalog contains a non-JSON value")
+        if string_bytes > max_string_bytes:
+            raise ValueError("MCP catalog exceeded the string-data limit")
+
+
 class CatalogCache:
     """Bounded deterministic cache for untrusted MCP tool catalogs.
 
@@ -147,7 +178,12 @@ class CatalogCache:
         for item in tools:
             if not isinstance(item, dict) and not hasattr(item, "model_dump"):
                 raise ValueError("tool definition must be an object")
-            row = item.model_dump(mode="json", by_alias=True, exclude_none=True) if hasattr(item, "model_dump") else copy.deepcopy(dict(item))
+            if hasattr(item, "model_dump"):
+                row = item.model_dump(mode="json", by_alias=True, exclude_none=True)
+                _preflight_catalog_value(row, max_string_bytes=self.max_tool_bytes)
+            else:
+                _preflight_catalog_value(item, max_string_bytes=self.max_tool_bytes)
+                row = copy.deepcopy(dict(item))
             if "inputSchema" not in row and "input_schema" in row:
                 row["inputSchema"] = row.pop("input_schema")
             name = row.get("name")
