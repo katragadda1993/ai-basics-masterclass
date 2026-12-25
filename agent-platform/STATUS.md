@@ -682,3 +682,17 @@
 - Benchmark impact: no general coding or Linux kernel benchmark executed; no performance, success, token or cost improvement claimed.
 - Next: generate the isolated v2 lockfile and execute its tests in a real Python 3.11+ environment; then wire a local fixture server for 2025 and 2026 protocol discovery and test cancellation/reconnect. Continue provider capability contract suite and coding workflow delivery.
 - No hosted CI; curriculum and `workflow-platform/` prototype unchanged; product remains experimental and not production-ready.
+
+## Quality-gate record — 2026-12-25 (MCP v2 catalog resource bounds)
+
+- Re-inspected the latest repository status, v2 probe, and probe tests. The read-only v2 experiment normalized untrusted tool descriptions, schemas, output schemas and annotations recursively before fingerprinting, but had no explicit depth/node/serialized-size budget. A malicious server could advertise deeply nested or very large metadata and consume excessive CPU, memory or recursion depth during discovery.
+- Added iterative pre-validation of normalized catalog metadata with maximum nesting depth 64, maximum 20,000 nodes, string-only object keys, finite numeric values and supported JSON-like values. Added a 1 MiB serialized catalog ceiling after canonical serialization. This is a client-side resource bound; it does not replace HTTP response/body limits or SDK parser limits.
+- Added three offline regression tests for excessive nesting, node count and serialized size in experiments/mcp-sdk-v2/test_probe.py.
+- Changed paths: agent-platform/experiments/mcp-sdk-v2/probe.py, agent-platform/experiments/mcp-sdk-v2/test_probe.py.
+- Commits: implementation 82c07dd8d9e873f07fa92f986ad8803199217fcf; normalized-boundary correction e9c2fcaf73244789e3e1ba92aabaec135b17e6f3; regression tests a97d2f0d779f1ad77d311998cb771372868ebaaf.
+- Verification: GitHub source writes succeeded. Local Python/uv runtime is unavailable through the connector; pytest, Ruff, mypy, lock generation and live MCP negotiation were not executed. No test pass count claimed.
+- Alternatives: rely solely on SDK HTTP/parser limits (rejected: stdio and post-parse metadata still need host bounds); recursively catch RecursionError (rejected: does not bound wide structures or total bytes); iterative depth/node checks plus canonical serialized-size cap (selected).
+- Remaining risks: SDK object conversion still occurs before normalized checks for some Pydantic values; the transport must enforce response byte limits before decoding. OAuth, full fixture integration, provider probes and runnable application remain incomplete.
+- Public check on 2026-12-25: official MCP Python SDK release page identifies v2.4.1 as latest (2026-12-21); v2 is current stable and supports stdio, Streamable HTTP and SSE. References: https://github.com/modelcontextprotocol/python-sdk/releases and https://py.sdk.modelcontextprotocol.io/v2/.
+- Benchmark impact: no general coding or Linux kernel benchmark run; no performance or task-success claim.
+- Next: run the v2 probe tests locally, then connect a credential-free local MCP fixture and verify discovery, malformed catalog handling, cancellation, timeout and reconnect. No hosted CI; curriculum and workflow-platform prototype unchanged; not production-ready.
