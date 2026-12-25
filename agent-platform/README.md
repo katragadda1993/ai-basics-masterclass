@@ -240,3 +240,35 @@ The test is committed and read-back verified; execution is pending because the G
 ## Approval web application factory
 
 A composable FastAPI application now mounts the operator approval inbox and session/CSRF-protected approval API. See [the application factory guide](docs/APP_FACTORY.md). The host application remains responsible for authenticating operators before calling `issue_operator_session`; no unauthenticated login or session-issuance route is provided. Runtime tests have been authored but are not yet verified in a local checkout.
+
+
+## Durable MCP dispatch-start marker (2026-12-26)
+
+Consequential/write invocations now require a third durable audit event,
+`dispatch_started`, after the exact approval has been consumed and
+`write_authorized` has been recorded, but before connection lookup or transport
+invocation. If the audit sink cannot persist this marker, the host fails closed
+and does not contact the remote server. This narrows the crash-recovery ambiguity:
+a durable `dispatch_started` event means dispatch may have reached the remote
+service; absence of that event means this host did not begin the transport call.
+A timeout, cancellation, or exception after the marker remains an **unknown remote
+outcome** and must not be automatically retried. The approval ticket remains
+single-use.
+
+Regression coverage: `tests/test_mcp_invocation.py` includes a failure-injection
+case proving that a failed `dispatch_started` audit write produces zero transport
+calls. Run `pytest -q tests/test_mcp_invocation.py` locally; the GitHub connector
+cannot execute Python, so runtime results remain unverified here.
+
+### MCP SDK compatibility decision
+
+The official Python MCP SDK now has a stable v2 line; release `2.4.1` was
+published on 2026-12-21 and requires Python 3.11+. The current production legacy
+Streamable HTTP adapter remains pinned to `mcp==1.30.1` because its redirect
+handling is part of the existing security contract. The stateless 2026-07-28
+adapter is still experimental and does not make the package v2-compatible.
+Do not bump the dependency as a routine update: first implement and test a v2
+adapter against stdio and Streamable HTTP, OAuth credential isolation, same-origin
+redirect behavior, cancellation, pagination and malformed response handling.
+See the [official v2 SDK release notes](https://github.com/modelcontextprotocol/python-sdk/releases)
+and [v2 installation requirements](https://py.sdk.modelcontextprotocol.io/get-started/installation/).
