@@ -16,7 +16,6 @@ from agent_platform.web.approvals import create_approval_router
 from agent_platform.web.sessions import (
     SQLiteSessionStore,
     approval_session_dependency,
-    clear_session_cookie,
     set_session_cookie,
 )
 
@@ -74,13 +73,3 @@ def issue_operator_session(
     set_session_cookie(
         response, token, secure=bool(app.state.cookie_secure),
     )
-
-
-def revoke_operator_session(app: FastAPI, response: Response) -> None:
-    """Revoke the current session and clear its browser cookie."""
-    store: Any = getattr(app.state, "session_store", None)
-    if not isinstance(store, SQLiteSessionStore):
-        raise RuntimeError("application was not created by create_app")
-    token = response  # keep the public signature narrow; cookie is read below
-    del token
-    clear_session_cookie(response, secure=bool(app.state.cookie_secure))
