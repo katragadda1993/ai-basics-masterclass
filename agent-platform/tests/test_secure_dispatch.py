@@ -382,3 +382,59 @@ async def test_approval_ticket_is_consumed_once_under_concurrent_dispatch(tmp_pa
 
     assert outcomes.count("consumed") == 1
     assert outcomes.count("denied") == 7
+
+
+@pytest.mark.asyncio
+async def test_write_exception_is_audited_as_outcome_unknown(tmp_path):
+    store = AuthenticatedApprovalStore(tmp_path / "approvals.sqlite")
+    args = {"operation": "publish"}
+    ticket = store.issue(
+        operator_id="alice", server_id="remote", tool_name="publish",
+        arguments=args, policy_hash="policy-v1",
+    )
+    events = []
+
+    async def ambiguous_remote_write(_):
+        raise TimeoutError("connection lost after request transmission")
+
+    with pytest.raises(TimeoutError):
+        await secure_dispatch(
+            approvals=store, operator_id="alice", server_id="remote",
+            tool_name="publish", arguments=args, risk=ToolRisk.CONSEQUENTIAL,
+            approval_ticket=ticket, policy_hash="policy-v1",
+            has_grant=lambda *_: True, invoke=ambiguous_remote_write,
+            audit=events.append,
+        )
+
+    outcomes = [event["outcome"] for event in events]
+    assert outcomes == ["authorized", "dispatch_started", "outcome_unknown"]
+
+
+@pytest.mark.asyncio
+async def test_write_cancellation_is_audited_as_outcome_unknown(tmp_path):
+    store = AuthenticatedApprovalStore(tmp_path / "approvals.sqlite")
+    args = {"operation": "deploy"}
+    ticket = store.issue(
+        operator_id="alice", server_id="remote", tool_name="deploy",
+        arguments=args, policy_hash="policy-v1",
+    )
+    events = []
+    started = asyncio.Event()
+
+    async def remote_write(_):
+        started.set()
+        await asyncio.Event().wait()
+
+    task = asyncio.create_task(secure_dispatch(
+        approvals=store, operator_id="alice", server_id="remote",
+        tool_name="deploy", arguments=args, risk=ToolRisk.CONSEQUENTIAL,
+        approval_ticket=ticket, policy_hash="policy-v1",
+        has_grant=lambda *_: True, invoke=remote_write, audit=events.append,
+    ))
+    await started.wait()
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+
+    outcomes = [event["outcome"] for event in events]
+    assert outcomes == ["authorized", "dispatch_started", "outcome_unknown"]
