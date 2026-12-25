@@ -611,3 +611,17 @@
 - Current MCP SDK check (2026-12-25): official Python SDK v2.4.1 is latest, published 2026-12-21; v2 is stable and v1 is maintenance-only. v2.4.1 adds bounded JSON decoding and logging/elicitation bounds. Keep the existing v1.30.1 adapter until transport, OAuth, cancellation and reconnect migration tests pass. Sources: https://github.com/modelcontextprotocol/python-sdk/releases and https://py.sdk.modelcontextprotocol.io/v2/.
 - Remaining risks: lexical heuristics cannot classify all custom tool semantics; authenticated approval UI, complete mock-server acceptance suite, remote egress enforcement and model-provider runtime probes remain incomplete.
 - Next: run focused catalog tests in a real Python checkout, then integrate GitHub-shaped and local MCP fixture tests. No hosted CI; curriculum and workflow-platform prototype unchanged; not production-ready.
+
+
+## Quality-gate record — 2026-12-25 (MCP workflow action risk patterns)
+
+- Re-inspected the latest MCP catalog classifier, its parameterized regression suite, status and implementation matrix. Extended the conservative consequential-action phrase set to cover execute-workflow, run-job, start/trigger-pipeline, schedule-job, launch-workflow and rerun-workflow/job naming patterns. Existing token-level rules continue to cover deploy, deployment, push and dispatch.
+- Added eight regression cases. The classifier remains a minimum risk heuristic, not authorization: exact grants and human approval remain required for consequential actions; tool descriptions and annotations remain untrusted.
+- Changed paths: `agent-platform/agent_platform/mcp/catalog.py`, `agent-platform/tests/test_mcp_mutation_risk_floor.py`.
+- Commits: implementation `27208d6232a18f9926d10eb6ad4d007b6f2ab46c`; regression tests `b84ea2ad5dffe6b1e16c0ec03a0a6ae749c83e0f`.
+- Verification: GitHub update succeeded and both files were fetched again; expected source phrases and all eight regression cases were present. No local Python runtime is available through the connector, so pytest/Ruff/mypy and MCP integration tests were not run. No pass count is claimed.
+- Alternatives considered: classify every tool with generic verbs such as `run` as consequential (rejected: excessive false positives); depend only on server annotations (rejected: untrusted); add explicit workflow/job/pipeline phrase combinations while preserving grants and approvals (selected).
+- Failure modes still open: naming heuristics cannot identify arbitrary opaque tool names or side effects hidden behind innocent names. Production policy must retain operator-reviewed per-tool risk and deny-by-default grants; approval must be enforced at invocation, not inferred from a name.
+- Benchmark impact: no coding or Linux benchmark run; no success, latency, token or cost improvement claimed.
+- Next: execute the expanded classifier tests in a real checkout, then complete MCP mock-server authorization/invocation tests including replay, concurrent use, stale catalog, cancellation, timeout and disconnect/reconnect. Continue provider contract tests and runnable coding workflow work.
+- No hosted CI; no curriculum or `workflow-platform/` changes; not production-ready.
