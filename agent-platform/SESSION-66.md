@@ -34,6 +34,7 @@ Date: 2026-12-25
 - App cleanup: `d3f75640ac27ce726d9cd7636ddbfaf61ca20152`
 - Guide correction: `c5574140b89cafd0d9d70c123396c23c2b07f61d`
 - CSRF regression: `a0afe574979bb2622f7953dceaf4dd54a18134a9`
+- Test import cleanup: `3c26cd78932871893f735ceeca8942c8536e89d9`
 - Matrix: `4e23fb53eaee3d8468651e6603eabfcfa44a6ac5`
 - README: `130d6324a3217ccc1b40569c5d54ba1e7a093a80`
 
