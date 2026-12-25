@@ -272,3 +272,8 @@ adapter against stdio and Streamable HTTP, OAuth credential isolation, same-orig
 redirect behavior, cancellation, pagination and malformed response handling.
 See the [official v2 SDK release notes](https://github.com/modelcontextprotocol/python-sdk/releases)
 and [v2 installation requirements](https://py.sdk.modelcontextprotocol.io/get-started/installation/).
+
+
+## MCP SDK v2 migration decision
+
+The migration boundary and required v2 acceptance matrix are recorded in [ADR-0007](docs/ADR-0007-MCP-SDK-v2-migration.md). The current production SDK v1 pin remains intentional until the isolated v2 adapter passes those tests; the experimental stateless HTTP adapter is not a substitute for SDK v2.
