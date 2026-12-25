@@ -141,6 +141,46 @@ def schema_fingerprint(tools: list[Any]) -> str:
     return hashlib.sha256(encoded.encode("utf-8")).hexdigest()
 
 
+async def list_all_pages(
+    client: Any,
+    method_name: str,
+    items_attribute: str,
+    *,
+    max_pages: int = 100,
+    max_items: int = 10_000,
+) -> list[Any]:
+    """Drain one MCP list endpoint using opaque cursors and strict resource bounds."""
+    if (
+        isinstance(max_pages, bool) or not isinstance(max_pages, int) or max_pages < 1
+        or isinstance(max_items, bool) or not isinstance(max_items, int) or max_items < 1
+    ):
+        raise ValueError("pagination limits must be positive integers")
+    method = getattr(client, method_name, None)
+    if not callable(method):
+        raise ValueError("MCP client does not expose the requested list method")
+    cursor: str | None = None
+    seen_cursors: set[str] = set()
+    collected: list[Any] = []
+    for page_number in range(max_pages):
+        page = await method(cursor=cursor)
+        items = getattr(page, items_attribute, None)
+        if not isinstance(items, list):
+            raise ValueError("MCP list response has an invalid item collection")
+        if len(collected) + len(items) > max_items:
+            raise ValueError("MCP catalog exceeded the configured item limit")
+        collected.extend(items)
+        next_cursor = getattr(page, "next_cursor", None)
+        if next_cursor is None:
+            return collected
+        if not isinstance(next_cursor, str) or not next_cursor:
+            raise ValueError("MCP pagination returned an invalid cursor")
+        if next_cursor in seen_cursors or next_cursor == cursor:
+            raise ValueError("MCP pagination cursor repeated")
+        seen_cursors.add(next_cursor)
+        cursor = next_cursor
+    raise ValueError("MCP pagination exceeded the configured page limit")
+
+
 async def inspect(args: argparse.Namespace) -> dict[str, Any]:
     server: str | StdioServerParameters
     if args.endpoint:
@@ -150,13 +190,13 @@ async def inspect(args: argparse.Namespace) -> dict[str, Any]:
 
     async with asyncio.timeout(validate_timeout(args.timeout)):
         async with Client(server) as client:
-            tools_result = await client.list_tools()
-            tools = tools_result.tools
+            tools = await list_all_pages(client, "list_tools", "tools")
             invalid = validate_catalog_schemas(tools)
 
             capabilities = client.server_capabilities
-            resources = await client.list_resources() if capabilities.resources else None
-            prompts = await client.list_prompts() if capabilities.prompts else None
+            resources = await list_all_pages(client, "list_resources", "resources") if capabilities.resources else []
+            prompts = await list_all_pages(client, "list_prompts", "prompts") if capabilities.prompts else []
+            resource_templates = await list_all_pages(client, "list_resource_templates", "resource_templates") if capabilities.resources else []
             info = client.server_info
             return {
                 "probe": "mcp-sdk-v2-readonly",
@@ -169,8 +209,9 @@ async def inspect(args: argparse.Namespace) -> dict[str, Any]:
                 },
                 "counts": {
                     "tools": len(tools),
-                    "resources": len(resources.resources) if resources else 0,
-                    "prompts": len(prompts.prompts) if prompts else 0,
+                    "resources": len(resources),
+                    "resource_templates": len(resource_templates),
+                    "prompts": len(prompts),
                 },
                 "tool_schema_fingerprint": schema_fingerprint(tools),
                 "invalid_tool_schemas": invalid,
