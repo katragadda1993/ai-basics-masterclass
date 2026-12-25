@@ -235,3 +235,8 @@ pytest -q tests/test_mcp_invocation.py -k catalog_refresh_during_write_intent_au
 ```
 
 The test is committed and read-back verified; execution is pending because the GitHub connector does not provide a Python runtime.
+
+
+## Approval web application factory
+
+A composable FastAPI application now mounts the operator approval inbox and session/CSRF-protected approval API. See [the application factory guide](docs/APP_FACTORY.md). The host application remains responsible for authenticating operators before calling `issue_operator_session`; no unauthenticated login or session-issuance route is provided. Runtime tests have been authored but are not yet verified in a local checkout.
