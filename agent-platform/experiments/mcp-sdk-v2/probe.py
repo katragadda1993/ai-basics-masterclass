@@ -65,8 +65,36 @@ def validate_catalog_schemas(tools: list[Any]) -> list[dict[str, str]]:
     return invalid
 
 
+def _validate_catalog_bounds(value: Any, *, max_depth: int = 64, max_nodes: int = 20_000) -> None:
+    """Bound untrusted SDK catalog metadata before recursive conversion/serialization."""
+    pending: list[tuple[Any, int]] = [(value, 0)]
+    visited = 0
+    while pending:
+        current, depth = pending.pop()
+        visited += 1
+        if depth > max_depth:
+            raise ValueError("catalog exceeded maximum nesting depth")
+        if visited > max_nodes:
+            raise ValueError("catalog exceeded maximum node count")
+        if isinstance(current, dict):
+            if any(not isinstance(key, str) for key in current):
+                raise ValueError("catalog object keys must be strings")
+            pending.extend((item, depth + 1) for item in current.values())
+        elif isinstance(current, (list, tuple)):
+            pending.extend((item, depth + 1) for item in current)
+        elif isinstance(current, float) and not math.isfinite(current):
+            raise ValueError("catalog contains a non-finite number")
+        elif current is not None and not isinstance(current, (str, int, float, bool)):
+            model_dump = getattr(current, "model_dump", None)
+            if callable(model_dump):
+                pending.append((model_dump(mode="json", exclude_none=True), depth + 1))
+            else:
+                raise ValueError("catalog contains an unsupported non-JSON value")
+
+
 def schema_fingerprint(tools: list[Any]) -> str:
     """Fingerprint every model-visible/dispatch-relevant tool catalog field."""
+    _validate_catalog_bounds(tools)
     names = [tool.name for tool in tools]
     if any(not isinstance(name, str) or not name for name in names):
         raise ValueError("catalog tool names must be non-empty strings")
@@ -85,6 +113,8 @@ def schema_fingerprint(tools: list[Any]) -> str:
     encoded = json.dumps(
         catalog, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False
     )
+    if len(encoded.encode("utf-8")) > 1_048_576:
+        raise ValueError("catalog exceeded maximum serialized size")
     return hashlib.sha256(encoded.encode("utf-8")).hexdigest()
 
 
