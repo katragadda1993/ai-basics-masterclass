@@ -4,6 +4,7 @@ Status meanings: implemented means source exists; tested means tests have actual
 
 | Capability | Status | Evidence / limitation |
 |---|---|---|
+| Readiness endpoint | implemented; runtime pending | `/readyz` performs a read-only SQLite check for required approval/session tables and returns 503 without creating a missing database; regression tests authored, not executed |
 | Python package metadata | implemented | Direct dependencies pinned; official MCP Python SDK v1.30.1 maintenance release applied; no transitive lockfile yet |
 | MCP stdio subprocess client | experimental | Official SDK adapter; allowlisted command, bounded argv, timeout and workspace cwd containment; runtime tests not run |
 | MCP Streamable HTTP client | experimental | Official SDK v1 transport; literal IP destinations only, exact host allowlist, HTTPS except literal loopback, URL credential/query/fragment rejection, bounded timeouts. DNS-name endpoints fail closed because this adapter has no enforced connection-time pinning hook; use the separate stateless adapter with trusted egress proxy for remote DNS names |
