@@ -17,12 +17,7 @@ from mcp import Client, StdioServerParameters
 
 
 def _catalog_value(value: Any) -> Any:
-    """Convert SDK/Pydantic catalog values to deterministic JSON data.
-
-    Unknown objects are rejected: type-only placeholders can collide when two
-    opaque values have different semantics, while repr() can leak secrets or
-    unstable memory addresses. SDK models must be normalized explicitly.
-    """
+    """Convert SDK/Pydantic catalog values to deterministic JSON data."""
     if value is None or isinstance(value, (str, int, bool)):
         return value
     if isinstance(value, float):
@@ -41,8 +36,17 @@ def _catalog_value(value: Any) -> Any:
     raise ValueError("catalog contains an unsupported non-JSON value")
 
 
+def validate_timeout(value: float) -> float:
+    """Require a finite, positive deadline no greater than five minutes."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ValueError("timeout must be finite and in (0, 300]")
+    if not math.isfinite(value) or not 0 < value <= 300:
+        raise ValueError("timeout must be finite and in (0, 300]")
+    return float(value)
+
+
 def validate_catalog_schemas(tools: list[Any]) -> list[dict[str, str]]:
-    """Validate advertised input and output JSON Schemas without echoing schema data."""
+    """Validate advertised input/output JSON Schemas without echoing schema data."""
     invalid: list[dict[str, str]] = []
     for tool in tools:
         schemas = [("input", tool.input_schema)]
@@ -78,7 +82,9 @@ def schema_fingerprint(tools: list[Any]) -> str:
         }
         for tool in sorted(tools, key=lambda item: item.name)
     ]
-    encoded = json.dumps(catalog, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False)
+    encoded = json.dumps(
+        catalog, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False
+    )
     return hashlib.sha256(encoded.encode("utf-8")).hexdigest()
 
 
@@ -89,7 +95,7 @@ async def inspect(args: argparse.Namespace) -> dict[str, Any]:
     else:
         server = StdioServerParameters(command=args.command, args=args.arg)
 
-    async with asyncio.timeout(args.timeout):
+    async with asyncio.timeout(validate_timeout(args.timeout)):
         async with Client(server) as client:
             tools_result = await client.list_tools()
             tools = tools_result.tools
@@ -125,14 +131,16 @@ def parse_args() -> argparse.Namespace:
     transport.add_argument("--command", help="Local stdio server executable")
     parser.add_argument("--arg", action="append", default=[], help="stdio argument (repeatable)")
     parser.add_argument("--timeout", type=float, default=15.0)
-    return parser.parse_args()
+    args = parser.parse_args()
+    try:
+        args.timeout = validate_timeout(args.timeout)
+    except ValueError as exc:
+        parser.error(str(exc))
+    return args
 
 
 def main() -> int:
     args = parse_args()
-    if args.timeout <= 0:
-        print("timeout must be positive", file=sys.stderr)
-        return 2
     try:
         result = asyncio.run(inspect(args))
     except TimeoutError:
