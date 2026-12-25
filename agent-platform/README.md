@@ -222,3 +222,16 @@ The browser inbox serializes list requests. While a request is in flight, anothe
 ## Cross-connection approval race regression
 
 `tests/test_authenticated_approval.py::test_many_independent_store_instances_race_for_one_ticket` starts sixteen independent SQLite store instances simultaneously and asserts exactly one successful ticket consumption. Run it with `pytest -q tests/test_authenticated_approval.py -k many_independent_store_instances`. The test is committed; runtime execution remains pending in environments without a local Python checkout.
+
+
+## MCP catalog-refresh race regression
+
+`tests/test_mcp_invocation.py::test_catalog_refresh_during_write_intent_audit_blocks_dispatch` simulates a capability/schema refresh while the mandatory pre-dispatch audit sink is awaited. The invocation must fail closed, record `approval_denied`, and make zero transport calls. The ticket is not accepted against the refreshed policy; a fresh prepare/approve cycle is required.
+
+Run locally:
+
+```bash
+pytest -q tests/test_mcp_invocation.py -k catalog_refresh_during_write_intent_audit
+```
+
+The test is committed and read-back verified; execution is pending because the GitHub connector does not provide a Python runtime.
