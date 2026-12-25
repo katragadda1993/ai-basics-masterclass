@@ -405,3 +405,4 @@ The earlier inbox implementation used script-src unsafe-inline despite a nonce p
 |---|---|---|
 | Atomic one-time ticket consumption under concurrent callers | implemented; runtime pending | Added an eight-worker SQLite regression asserting exactly one successful consume and seven denials for the same ticket. Relies on BEGIN IMMEDIATE plus conditional UPDATE. Test authored, not executed in repository connector environment. |
 | End-to-end duplicate external side-effect prevention | experimental | Store-level atomicity is tested in source only; dispatcher-level concurrency and crash-after-authorization-before-invocation remain unverified until local integration tests run. |
+| Cross-connection approval race regression | implemented | Sixteen independent SQLite store instances synchronize on a barrier and race one ticket; asserts exactly one consume and fifteen denials. Source read-back verified; runtime execution pending |
