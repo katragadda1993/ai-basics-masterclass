@@ -167,6 +167,14 @@ class MCPInvocationGate:
             validated = final_arguments
             tool = final_tool
 
+        if risk != "read":
+            # Durable dispatch marker closes the crash window between consuming
+            # approval and handing the request to an external transport. If this
+            # write fails, fail closed: do not contact the remote server.
+            await self._record(
+                "dispatch_started", server_id, tool_name, risk, required=True
+            )
+
         try:
             # Resolve the transport inside the guarded region: connector startup,
             # reconnect and lookup failures must be visible in the audit trail.
