@@ -420,3 +420,5 @@ The earlier inbox implementation used script-src unsafe-inline despite a nonce p
 | FastAPI approval application factory | implemented; runtime pending | Composes the durable SQLite approval/session stores, authenticated JSON API, CSRF enforcement and browser inbox; `/healthz` is available. No login endpoint is exposed. Tests cover unauthenticated access, host-issued session, CSRF and weak-secret rejection; runtime execution pending. |
 
 | Capability probe metadata preflight | implemented; runtime pending | Rejects empty/oversized provider, model and protocol identifiers plus non-positive, boolean or non-integer context/output limits before any probe callback can run; 13 negative cases authored. |
+
+| Repeated-cancellation-safe terminal MCP audit | implemented | Caller cancellation after dispatch is deferred until the terminal audit event completes; regression covers a second cancellation while the audit sink is blocked. Runtime execution pending. |
