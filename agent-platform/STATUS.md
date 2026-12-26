@@ -768,3 +768,17 @@
 - Failure boundary: terminal audit remains best-effort if the configured sink itself fails (existing _record behavior warns for non-required events). This change prevents caller cancellation from aborting the audit attempt; it does not make a non-durable sink durable, nor establish whether a remote write completed after timeout/cancellation.
 - Benchmark impact: no general coding or Linux kernel benchmark executed; no task-success, token, latency or cost improvement claimed. No hosted CI added; curriculum and workflow-platform prototype unchanged.
 - Next milestone: run the MCP invocation, approval, concurrency and provider contract suites in a real Python 3.11+ checkout; then add an integration test against the local MCP fixture that exercises cancellation through the actual transport lifecycle. Product remains experimental and not production-ready.
+
+## Quality-gate record — 2026-12-27 (strict MCP grant callback contract)
+
+- Inspected current MCP invocation gate and recent grant-revocation tests. Python does not enforce the GrantCheck bool annotation; truthy non-boolean callback values could be interpreted as authorization.
+- Added _has_grant and routed all authorization checks through it. Only literal True authorizes; integer, string, list and mapping values fail closed.
+- Added four parameterized negative cases. They assert denial, no transport invocation and a denied audit event.
+- Alternatives: trust type annotation (rejected); bool coercion (rejected); identity check against True (selected).
+- Changed paths: agent-platform/agent_platform/mcp/invocation.py, agent-platform/tests/test_mcp_grant_revocation.py, agent-platform/IMPLEMENTATION-MATRIX.md, agent-platform/STATUS.md.
+- Commits: initial implementation a9c94903b2830dead3b90c7ad02b3243ac60ad5b; tests b99e18cd8285f661f2416cf4f844b5a889bfb441; constructor correction 460301ad4f2e435f8de5f3d0b83d867de8c4bcf2. The first implementation had an indentation defect, detected by immediate source read-back and corrected; the final constructor assignments were restored and helper moved outside __init__.
+- Verification: GitHub source/test fetch and structural read-back completed. No local Python runtime; pytest, Ruff, mypy, install and smoke checks not run. No test pass count claimed.
+- Benchmark impact: none measured.
+- Remaining risk: strict callback typing does not make cross-process revocation atomic; a versioned grant lease/contract remains future work.
+- Next: execute the MCP invocation/grant regression tests in a local checkout, then continue real MCP server integration and provider contract testing.
+- No hosted CI; curriculum and workflow-platform prototype unchanged; not production-ready.
