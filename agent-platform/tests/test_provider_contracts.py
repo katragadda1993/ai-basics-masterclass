@@ -368,3 +368,21 @@ def test_responses_stream_enforces_event_and_argument_budgets():
 def test_responses_stream_rejects_orphaned_or_wrong_kind_deltas(events, message):
     with pytest.raises(ProviderProtocolError, match=message):
         assemble_responses_stream(events)
+
+
+def test_tool_result_payloads_are_bounded_before_context_reuse():
+    turn = normalize_chat_completion(response([call()]))
+    oversized = [{"tool_call_id": "call-1", "content": "x" * 5}]
+    with pytest.raises(ProviderProtocolError, match="content limit"):
+        associate_tool_results(turn.tool_calls, oversized, max_result_chars=4)
+
+
+@pytest.mark.parametrize("limit", [0, -1, True, 1.5, "10"])
+def test_tool_result_limit_must_be_positive_integer(limit):
+    turn = normalize_chat_completion(response([call()]))
+    with pytest.raises(ValueError, match="max_result_chars"):
+        associate_tool_results(
+            turn.tool_calls,
+            [{"tool_call_id": "call-1", "content": "ok"}],
+            max_result_chars=limit,
+        )
