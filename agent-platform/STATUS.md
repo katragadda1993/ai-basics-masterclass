@@ -1,3 +1,18 @@
+## Quality-gate record — 2026-12-27 (grant revalidation inside scheduled MCP dispatch)
+
+- Inspected the current invocation gate and grant-revocation regressions. The gate rechecked the grant before calling connection_for, but then passed a coroutine to asyncio.wait_for, which schedules it as a task. A synchronous connection lookup could revoke the grant after the preflight check and before the scheduled transport coroutine began.
+- Added a final grant check inside the coroutine scheduled by wait_for, immediately before entering the transport coroutine. Added a private _GrantRevoked exception so a remote transport's own PermissionError is recorded as a transport failure, not misreported as a local authorization denial.
+- Added regressions for revocation during connection lookup and for remote PermissionError classification. Existing post-audit revocation regression remains.
+- Alternatives: keep the preflight-only check (rejected: scheduling/lookup gap); hold a broad lock for the full remote operation (rejected: unnecessarily blocks revocation during long calls and requires all grant writers to share that lock); revalidate within the scheduled dispatch coroutine (selected).
+- Changed paths: agent-platform/agent_platform/mcp/invocation.py, agent-platform/tests/test_mcp_grant_revocation.py, agent-platform/IMPLEMENTATION-MATRIX.md, agent-platform/STATUS.md.
+- Commits: implementation 7047c0ab5e96c1214a819be378fa7c09ee9e6037; grant-race regression 3ed3ab91aa31e7df19ced98fa0aa8ca851b3f8fb; exception classification d1c8a2276dc893f0d97427c4f5c732bc0cdd43c0; transport-error regression d63c470ba9e4a62fdde072844df842fcf912deef; matrix cf785ccc16d649415e04a508d784e566781950dc.
+- Public protocol check (2026-12-27): official MCP protocol remains 2026-07-28, with stateless request handling, per-request protocol metadata, optional server/discover, cacheable deterministic list responses and explicit pagination. Official Python SDK v2.4.1 remains latest, released 2026-12-21; it supports the 2026-07-28 protocol. v1 remains maintenance-only. Sources: https://modelcontextprotocol.io/specification/2026-07-28 ; https://github.com/modelcontextprotocol/python-sdk/releases ; https://py.sdk.modelcontextprotocol.io/v2/.
+- Verification: GitHub source updates and subsequent read-back are the available checks. Local pytest, Ruff, mypy, package install, MCP integration and Docker smoke tests were not run; no runtime pass count is claimed.
+- Benchmark impact: no general coding or Linux kernel benchmark executed; no model, token, latency or task-success improvement claimed.
+- Remaining risk: a permission revoked after the remote request has actually started cannot retract an in-flight external operation. Its side-effect status must remain unknown until the server response/audit is reconciled. The grant provider also needs a documented concurrency contract for cross-thread or cross-process revocation.
+- Next: execute pytest -q tests/test_mcp_grant_revocation.py tests/test_mcp_invocation.py in a real checkout, then define a versioned grant-provider/dispatch lease contract if the grant source is concurrently mutable outside the event loop. Continue the mock plus GitHub MCP acceptance suite and provider contract work.
+- No hosted CI; curriculum and workflow-platform prototype unchanged; no production-readiness claim.
+
 ## Quality-gate record — 2026-12-23 (MCP Python SDK maintenance pin)
 
 - Inspected current `main` directly. The actual `agent-platform/pyproject.toml` still pinned `mcp==1.30.0`, despite the README's earlier statement that the project was on the 1.30.1 maintenance line. This was a dependency/documentation drift.
