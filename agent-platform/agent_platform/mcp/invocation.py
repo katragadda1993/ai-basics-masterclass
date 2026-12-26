@@ -167,6 +167,14 @@ class MCPInvocationGate:
             validated = final_arguments
             tool = final_tool
 
+        # Write-intent and authorization audit operations await external storage.
+        # Re-check the operator grant after those awaits, immediately before
+        # resolving/dispatching the transport, so a revoked grant cannot be used
+        # through a stale approval ticket.
+        if not self.grant_check(operator_id, server_id, tool_name, risk):
+            await self._record("denied", server_id, tool_name, risk)
+            raise PermissionError("operator grant was revoked before dispatch")
+
         try:
             # Resolve the transport inside the guarded region: connector startup,
             # reconnect and lookup failures must be visible in the audit trail.
@@ -217,8 +225,7 @@ class MCPInvocationGate:
         risk: str,
         *,
         side_effect_status: str,
-    ) -> None:
-        """Finish auditing a dispatched operation despite repeated caller cancellation.
+    ) -> None:        """Finish auditing a dispatched operation despite repeated caller cancellation.
 
         Once dispatch has started, a cancellation cannot establish whether a
         remote side effect occurred. Keep the audit write alive until it reaches
