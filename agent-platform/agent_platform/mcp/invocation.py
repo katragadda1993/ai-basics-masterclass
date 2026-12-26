@@ -189,7 +189,7 @@ class MCPInvocationGate:
             )
             raise
         except asyncio.CancelledError:
-            await self._record(
+            await self._record_terminal(
                 "cancelled", server_id, tool_name, risk,
                 side_effect_status="unknown" if risk != "read" else "not_applicable",
             )
@@ -208,6 +208,36 @@ class MCPInvocationGate:
             side_effect_status="completed" if risk != "read" else "not_applicable",
         )
         return result
+
+    async def _record_terminal(
+        self,
+        outcome: str,
+        server_id: str,
+        tool_name: str,
+        risk: str,
+        *,
+        side_effect_status: str,
+    ) -> None:
+        """Finish auditing a dispatched operation despite repeated caller cancellation.
+
+        Once dispatch has started, a cancellation cannot establish whether a
+        remote side effect occurred. Keep the audit write alive until it reaches
+        a terminal state, then let the original cancellation propagate.
+        """
+        audit_task = asyncio.create_task(
+            self._record(
+                outcome, server_id, tool_name, risk,
+                side_effect_status=side_effect_status,
+            )
+        )
+        while not audit_task.done():
+            try:
+                await asyncio.shield(audit_task)
+            except asyncio.CancelledError:
+                # Repeated cancellation must not erase the only record of an
+                # operation whose remote outcome may be unknown.
+                continue
+        audit_task.result()
 
     async def _record_completion(
         self,
