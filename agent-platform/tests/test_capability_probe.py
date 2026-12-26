@@ -126,3 +126,45 @@ async def test_non_callable_probe_is_rejected_before_execution():
 def test_runner_rejects_unsafe_limits(kwargs):
     with pytest.raises(ValueError):
         CapabilityProbeRunner(**kwargs)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("provider_id", ""),
+        ("provider_id", " "),
+        ("model_id", ""),
+        ("api_protocol", ""),
+        ("provider_id", "x" * 129),
+        ("model_id", "x" * 129),
+        ("api_protocol", "x" * 129),
+        ("context_limit", 0),
+        ("context_limit", -1),
+        ("context_limit", True),
+        ("output_limit", 0),
+        ("output_limit", -1),
+        ("output_limit", False),
+    ],
+)
+async def test_invalid_configuration_is_rejected_before_probe_execution(
+    field, value
+):
+    called = []
+
+    async def probe():
+        called.append(True)
+        return True
+
+    kwargs = {
+        "provider_id": "local",
+        "model_id": "example-model",
+        "api_protocol": "chat-completions",
+        "probes": {"tool_calling": probe},
+    }
+    kwargs[field] = value
+
+    with pytest.raises(ValueError):
+        await CapabilityProbeRunner().run(**kwargs)
+
+    assert called == []
