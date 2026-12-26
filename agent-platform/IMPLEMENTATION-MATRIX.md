@@ -451,3 +451,14 @@ No local pytest, lint, type-check, or MCP server integration test ran in this co
 | Tool-only approval fingerprint | implemented | Existing `tool_schema_fingerprint` remains scoped to tool schemas and annotations so approval identity is not broadened unexpectedly. |
 | Complete discovery catalog fingerprint | implemented; runtime pending | SDK v2 probe now separately fingerprints tools, resources, resource templates and prompts. Canonical sorting makes list order irrelevant; bounded serialization rejects oversized metadata. |
 | Cache invalidation regression tests | authored; runtime pending | Four tests cover resource changes, prompt changes, order independence and oversized resource metadata. No pytest execution or lockfile resolution occurred in this connector-only run. |
+
+
+## Session 64 — MCP catalog capability invalidation
+
+| Capability | Status | Evidence / limitation |
+|---|---|---|
+| Complete catalog fingerprint includes negotiated capabilities | implemented | The SDK v2 read-only probe now fingerprints the tools/resources/resource-templates/prompts collections and the advertised tools/resources/prompts capability flags. A capability-only change therefore changes the catalog cache identity even when all listed entries remain identical. |
+| Capability invalidation regression | authored; runtime pending | Added tests proving a capability change alters the fingerprint and an unchanged capability snapshot remains stable. Source committed and read-back verified; pytest/Ruff/mypy were not run in the GitHub connector environment. |
+| MCP v2 runtime compatibility | experimental | No live server negotiation or full runtime suite was executed. The production adapter remains separately pinned to its existing v1 dependency pending a migration and integration test plan. |
+
+Decision: retain a separate tool-schema fingerprint for approval binding; include capability flags only in the broader catalog-cache fingerprint. A resources/prompts capability change must invalidate discovery cache but must not revoke a tool approval when the callable tool schema itself is unchanged.
