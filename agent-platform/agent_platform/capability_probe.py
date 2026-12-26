@@ -67,6 +67,38 @@ class CapabilityProbeRunner:
             raise ValueError("at least one feature probe is required")
         from agent_platform.provider_capabilities import SUPPORTED_FEATURES
 
+        # Reject malformed model metadata before any provider adapter can make
+        # a network request. CapabilityProfile performs the same checks when
+        # constructed, but that is too late: probes have already run by then.
+        for field, value in (
+            ("provider_id", provider_id),
+            ("model_id", model_id),
+            ("api_protocol", api_protocol),
+        ):
+            if (
+                not isinstance(value, str)
+                or not value.strip()
+                or len(value) > 128
+            ):
+                raise ValueError(
+                    f"{field} must be a non-empty string "
+                    "of at most 128 chars"
+                )
+
+        for field, value in (
+            ("context_limit", context_limit),
+            ("output_limit", output_limit),
+        ):
+            if value is not None and (
+                isinstance(value, bool)
+                or not isinstance(value, int)
+                or value <= 0
+            ):
+                raise ValueError(
+                    f"{field} must be a positive integer or None"
+                )
+
+
         invalid_names = [
             name for name in probes
             if not isinstance(name, str) or not name or name not in SUPPORTED_FEATURES
