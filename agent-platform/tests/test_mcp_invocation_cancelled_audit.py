@@ -74,6 +74,7 @@ async def test_cancellation_during_authorized_audit_never_dispatches_or_replays(
         )
     assert connection.calls == []
 
+
 @pytest.mark.asyncio
 async def test_cancellation_during_write_intent_audit_keeps_ticket_retryable(tmp_path):
     entered_audit = asyncio.Event()
