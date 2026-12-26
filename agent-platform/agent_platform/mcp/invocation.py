@@ -16,6 +16,11 @@ class ToolConnection(Protocol):
 
 GrantCheck = Callable[[str, str, str, str], bool]
 AuditSink = Callable[[dict[str, Any]], Awaitable[None]]
+
+
+class _GrantRevoked(PermissionError):
+    """Distinguish local authorization denial from transport PermissionError."""
+
 ConnectionLookup = Callable[[str], ToolConnection]
 IdentityResolver = Callable[[str], str | None]
 
@@ -185,7 +190,7 @@ class MCPInvocationGate:
                 # task, immediately before entering the transport coroutine, so a
                 # revocation between lookup and task start cannot use stale auth.
                 if not self.grant_check(operator_id, server_id, tool_name, risk):
-                    raise PermissionError("operator grant was revoked before transport dispatch")
+                    raise _GrantRevoked("operator grant was revoked before transport dispatch")
                 schema_aware_call = getattr(connection, "call_tool_with_schema", None)
                 if callable(schema_aware_call):
                     call = schema_aware_call(
@@ -199,7 +204,7 @@ class MCPInvocationGate:
                 dispatch_if_still_granted(),
                 timeout=self.tool_timeout_seconds,
             )
-        except PermissionError:
+        except _GrantRevoked:
             await self._record("denied", server_id, tool_name, risk)
             raise
         except TimeoutError:
