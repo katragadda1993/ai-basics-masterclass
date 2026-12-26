@@ -422,3 +422,10 @@ The earlier inbox implementation used script-src unsafe-inline despite a nonce p
 | Capability probe metadata preflight | implemented; runtime pending | Rejects empty/oversized provider, model and protocol identifiers plus non-positive, boolean or non-integer context/output limits before any probe callback can run; 13 negative cases authored. |
 
 | Repeated-cancellation-safe terminal MCP audit | implemented | Caller cancellation after dispatch is deferred until the terminal audit event completes; regression covers a second cancellation while the audit sink is blocked. Runtime execution pending. |
+
+
+## MCP grant revocation race — 2026-12-27
+
+| Capability | Status | Evidence / limitation |
+|---|---|---|
+| Revalidate grants immediately before MCP dispatch | implemented | Write/consequential invocation rechecks the operator's exact server/tool/risk grant after awaited audit operations and immediately before transport lookup/call. Revocation after approval authorization therefore blocks dispatch; the one-time ticket remains consumed. Regression test authored in `tests/test_mcp_grant_revocation.py`; runtime execution pending. |
