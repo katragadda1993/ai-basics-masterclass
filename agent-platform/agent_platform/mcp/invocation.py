@@ -14,7 +14,7 @@ class ToolConnection(Protocol):
     async def call_tool(self, name: str, arguments: dict[str, Any]) -> Any: ...
 
 
-GrantCheck = Callable[[str, str, str, str], object]
+GrantCheck = Callable[[str, str, str, str], bool]
 AuditSink = Callable[[dict[str, Any]], Awaitable[None]]
 
 
