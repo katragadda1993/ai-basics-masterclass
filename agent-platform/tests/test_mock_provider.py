@@ -143,3 +143,23 @@ def test_mock_provider_rejects_invalid_tool_timeout():
     for value in (0, -1, 301, True, float("inf"), float("nan")):
         with pytest.raises(ValueError, match="tool_timeout_seconds"):
             MockChatCompletionProvider([response()], tool_timeout_seconds=value)
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"max_rounds": 0},
+        {"max_rounds": 65},
+        {"max_rounds": True},
+        {"max_rounds": 1.5},
+        {"max_rounds": "8"},
+        {"max_tool_calls": 0},
+        {"max_tool_calls": 257},
+        {"max_tool_calls": False},
+        {"max_tool_calls": 1.5},
+        {"max_tool_calls": "32"},
+    ],
+)
+def test_mock_provider_rejects_invalid_loop_budgets(kwargs):
+    with pytest.raises(ValueError):
+        MockChatCompletionProvider([response()], **kwargs)
