@@ -78,3 +78,61 @@ async def test_revoked_grant_after_authorization_audit_blocks_dispatch(tmp_path)
             {"value": "approved"},
             approval_ticket=ticket,
         )
+
+
+
+@pytest.mark.asyncio
+async def test_revoked_grant_during_connection_lookup_blocks_scheduled_dispatch(tmp_path):
+    granted = True
+    events = []
+    connection = Connection()
+    catalog = CatalogCache()
+    catalog.update(
+        "remote",
+        [{
+            "name": "write_item",
+            "inputSchema": {
+                "type": "object",
+                "properties": {"value": {"type": "string"}},
+                "required": ["value"],
+                "additionalProperties": False,
+            },
+        }],
+        risk_overrides={"write_item": "write"},
+    )
+
+    async def audit(event):
+        events.append(event["outcome"])
+
+    def connection_for(_server):
+        nonlocal granted
+        # Simulate permission revocation after the gate's preflight check but
+        # before asyncio.wait_for starts the scheduled dispatch coroutine.
+        granted = False
+        return connection
+
+    gate = MCPInvocationGate(
+        catalog,
+        SQLiteApprovalStore(str(tmp_path / "lookup-revocation.db")),
+        connection_for,
+        lambda *_args: granted,
+        lambda credential: "alice" if credential == "alice-session" else None,
+        audit,
+    )
+    ticket = gate.prepare(
+        "alice-session", "remote", "write_item", {"value": "approved"}
+    )
+    assert ticket is not None
+    assert gate.approvals.approve(ticket, "alice")
+
+    with pytest.raises(PermissionError, match="revoked before transport dispatch"):
+        await gate.invoke(
+            "alice-session",
+            "remote",
+            "write_item",
+            {"value": "approved"},
+            approval_ticket=ticket,
+        )
+
+    assert connection.calls == []
+    assert events == ["write_intent", "write_authorized", "denied"]
