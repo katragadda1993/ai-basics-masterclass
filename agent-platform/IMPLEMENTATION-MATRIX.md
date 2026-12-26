@@ -442,3 +442,12 @@ The earlier inbox implementation used script-src unsafe-inline despite a nonce p
 | Idempotency/reconciliation | planned | The host cannot infer whether a remote write committed after transport loss. Tool-specific idempotency keys or read-after-write reconciliation are still required before safe automatic retry. |
 
 No local pytest, lint, type-check, or MCP server integration test ran in this connector-only session.
+
+
+## MCP complete-catalog cache invalidation — 2026-12-26
+
+| Capability | Status | Evidence / limitation |
+|---|---|---|
+| Tool-only approval fingerprint | implemented | Existing `tool_schema_fingerprint` remains scoped to tool schemas and annotations so approval identity is not broadened unexpectedly. |
+| Complete discovery catalog fingerprint | implemented; runtime pending | SDK v2 probe now separately fingerprints tools, resources, resource templates and prompts. Canonical sorting makes list order irrelevant; bounded serialization rejects oversized metadata. |
+| Cache invalidation regression tests | authored; runtime pending | Four tests cover resource changes, prompt changes, order independence and oversized resource metadata. No pytest execution or lockfile resolution occurred in this connector-only run. |
