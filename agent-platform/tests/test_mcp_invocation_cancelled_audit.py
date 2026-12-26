@@ -208,3 +208,66 @@ async def test_cancellation_during_completion_audit_finishes_audit_before_propag
     # finish and remain truthful even though the caller receives cancellation.
     assert events == ["write_intent", "write_authorized", "succeeded"]
     assert connection.calls == [("update_record", {"value": "approved"})]
+
+@pytest.mark.asyncio
+async def test_repeated_cancellation_does_not_abandon_completion_audit(tmp_path):
+    completion_audit_entered = asyncio.Event()
+    release_completion_audit = asyncio.Event()
+    events: list[str] = []
+    connection = Connection()
+    catalog = CatalogCache()
+    catalog.update(
+        "local",
+        [{
+            "name": "update_record",
+            "inputSchema": {
+                "type": "object",
+                "properties": {"value": {"type": "string"}},
+                "required": ["value"],
+                "additionalProperties": False,
+            },
+        }],
+        risk_overrides={"update_record": "write"},
+    )
+
+    async def audit(event: dict[str, object]) -> None:
+        outcome = str(event["outcome"])
+        if outcome == "succeeded":
+            completion_audit_entered.set()
+            await release_completion_audit.wait()
+        events.append(outcome)
+
+    gate = MCPInvocationGate(
+        catalog,
+        SQLiteApprovalStore(str(tmp_path / "repeated-cancel.sqlite")),
+        lambda _server: connection,
+        lambda *_args: True,
+        lambda credential: "operator-1" if credential == "trusted-session" else None,
+        audit,
+    )
+    ticket = gate.prepare(
+        "trusted-session", "local", "update_record", {"value": "approved"}
+    )
+    assert ticket is not None
+    assert gate.approvals.approve(ticket, "operator-1")
+
+    invocation = asyncio.create_task(
+        gate.invoke(
+            "trusted-session", "local", "update_record", {"value": "approved"},
+            approval_ticket=ticket,
+        )
+    )
+    await asyncio.wait_for(completion_audit_entered.wait(), timeout=1)
+    assert connection.calls == [("update_record", {"value": "approved"})]
+
+    invocation.cancel()
+    await asyncio.sleep(0)
+    invocation.cancel()
+    await asyncio.sleep(0)
+    release_completion_audit.set()
+
+    with pytest.raises(asyncio.CancelledError):
+        await invocation
+
+    assert events == ["write_intent", "write_authorized", "succeeded"]
+    assert connection.calls == [("update_record", {"value": "approved"})]
