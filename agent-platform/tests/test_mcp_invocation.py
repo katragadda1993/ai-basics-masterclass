@@ -709,3 +709,50 @@ async def test_catalog_refresh_during_write_intent_audit_blocks_dispatch(tmp_pat
         {"value": "approved"},
         policy_hash="stale-policy",
     ) is False
+
+
+@pytest.mark.asyncio
+async def test_repeated_cancellation_cannot_interrupt_terminal_audit(tmp_path):
+    import asyncio
+
+    audit_started = asyncio.Event()
+    release_audit = asyncio.Event()
+    events = []
+
+    async def blocking_audit(event):
+        events.append(event)
+        if event["outcome"] == "cancelled":
+            audit_started.set()
+            await release_audit.wait()
+
+    gate, conn, _ = setup(tmp_path, audit=blocking_audit)
+    call_started = asyncio.Event()
+
+    async def waiting_call(name, arguments):
+        call_started.set()
+        await asyncio.Event().wait()
+
+    conn.call_tool = waiting_call
+    task = asyncio.create_task(
+        gate.invoke("alice-session", "local", "read_item", {"id": 7})
+    )
+    await call_started.wait()
+    task.cancel()
+    await audit_started.wait()
+
+    # A second cancellation arrives while the terminal audit is suspended.
+    task.cancel()
+    await asyncio.sleep(0)
+    assert not task.done()
+
+    release_audit.set()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+
+    assert events[-1] == {
+        "outcome": "cancelled",
+        "server_id": "local",
+        "tool_name": "read_item",
+        "risk": "read",
+        "side_effect_status": "not_applicable",
+    }
