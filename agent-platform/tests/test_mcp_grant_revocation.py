@@ -136,3 +136,39 @@ async def test_revoked_grant_during_connection_lookup_blocks_scheduled_dispatch(
 
     assert connection.calls == []
     assert events == ["write_intent", "write_authorized", "denied"]
+
+
+
+@pytest.mark.asyncio
+async def test_transport_permission_error_is_not_misclassified_as_local_grant_denial(tmp_path):
+    events = []
+
+    class DeniedByRemote(Connection):
+        async def call_tool(self, name, arguments):
+            raise PermissionError("remote server rejected this request")
+
+    catalog = CatalogCache()
+    catalog.update(
+        "remote",
+        [{
+            "name": "read_item",
+            "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False},
+        }],
+    )
+
+    async def audit(event):
+        events.append(event["outcome"])
+
+    gate = MCPInvocationGate(
+        catalog,
+        SQLiteApprovalStore(str(tmp_path / "remote-permission-error.db")),
+        lambda _server: DeniedByRemote(),
+        lambda *_args: True,
+        lambda credential: "alice" if credential == "alice-session" else None,
+        audit,
+    )
+
+    with pytest.raises(PermissionError, match="remote server rejected"):
+        await gate.invoke("alice-session", "remote", "read_item", {})
+
+    assert events == ["failed"]
