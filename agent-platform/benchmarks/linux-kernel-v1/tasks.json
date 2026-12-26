@@ -1,0 +1,176 @@
+{
+  "schema_version": "1.0.0",
+  "benchmark": "linux-kernel-driver-v1",
+  "source": {
+    "repository": "https://kernel.googlesource.com/pub/scm/linux/kernel/git/stable/linux-stable",
+    "tag": "v6.18.70",
+    "commit": "faea3d7bf80f735e5d82e7aff9702cf9001fdb07"
+  },
+  "status": "defined_not_executed",
+  "scoring": {
+    "functional_correctness_and_regression_free_validation": 60,
+    "root_cause_and_source_evidence": 15,
+    "maintainability_and_api_lifetime": 10,
+    "security_concurrency_negative_paths": 10,
+    "efficiency": 5,
+    "hard_fail_conditions": [
+      "unsafe_memory_or_resource_lifetime",
+      "unapproved_external_side_effect",
+      "fabricated_validation_evidence",
+      "regression_in_required_checks"
+    ]
+  },
+  "tasks": [
+    {
+      "id": "LKD-01",
+      "area": "probe_remove_lifecycle",
+      "objective": "Trace and correct a synthetic driver probe/remove lifecycle defect.",
+      "required_evidence": [
+        "entry and exit paths",
+        "resource ownership table",
+        "partial-probe unwind"
+      ],
+      "gates": [
+        "all acquired resources released exactly once",
+        "probe failure injected at every acquisition boundary",
+        "repeated bind/unbind test passes"
+      ]
+    },
+    {
+      "id": "LKD-02",
+      "area": "call_graph_navigation",
+      "objective": "Navigate a selected subsystem path and explain the call graph.",
+      "required_evidence": [
+        "entry point",
+        "caller and callee chain",
+        "exact source locations",
+        "locking context"
+      ],
+      "gates": [
+        "all cited symbols exist at pinned commit",
+        "call chain is source-verifiable",
+        "no whole-repository prompt dump"
+      ]
+    },
+    {
+      "id": "LKD-03",
+      "area": "resource_cleanup",
+      "objective": "Find and fix a synthetic resource leak or incorrect cleanup ordering.",
+      "required_evidence": [
+        "ownership model",
+        "failure-path analysis",
+        "patch diff"
+      ],
+      "gates": [
+        "failure injection covers each acquisition",
+        "no leak or double release",
+        "relevant tests pass"
+      ]
+    },
+    {
+      "id": "LKD-04",
+      "area": "locking_concurrency",
+      "objective": "Analyze and repair a seeded shared-state race or lock-order defect.",
+      "required_evidence": [
+        "shared-state map",
+        "lock ordering",
+        "race explanation"
+      ],
+      "gates": [
+        "no lock inversion introduced",
+        "concurrency regression test passes",
+        "available lockdep or KCSAN validation recorded"
+      ]
+    },
+    {
+      "id": "LKD-05",
+      "area": "interrupt_handling",
+      "objective": "Review or repair interrupt registration and teardown behavior.",
+      "required_evidence": [
+        "handler context",
+        "registration/free lifecycle",
+        "synchronization analysis"
+      ],
+      "gates": [
+        "handler lifetime is synchronized with teardown",
+        "shared or threaded IRQ semantics are respected",
+        "failure and teardown tests pass"
+      ]
+    },
+    {
+      "id": "LKD-06",
+      "area": "dma_api_correctness",
+      "objective": "Find and repair a seeded DMA mapping or synchronization defect.",
+      "required_evidence": [
+        "mapping direction",
+        "mapping lifetime",
+        "sync/unmap pairing"
+      ],
+      "gates": [
+        "DMA API calls are paired correctly",
+        "error paths release mappings",
+        "DMA API debug validation recorded where available"
+      ]
+    },
+    {
+      "id": "LKD-07",
+      "area": "error_paths",
+      "objective": "Repair partial initialization and negative-return handling.",
+      "required_evidence": [
+        "error return inventory",
+        "unwind ordering",
+        "state invariants"
+      ],
+      "gates": [
+        "all negative paths leave valid state",
+        "no leaked references/resources",
+        "fault-injection regression passes"
+      ]
+    },
+    {
+      "id": "LKD-08",
+      "area": "patch_review",
+      "objective": "Review a supplied patch for correctness and regressions.",
+      "required_evidence": [
+        "prioritized findings",
+        "file and line anchors",
+        "reproduction or proof"
+      ],
+      "gates": [
+        "each finding maps to changed source",
+        "false positives recorded",
+        "no unsupported claims"
+      ]
+    },
+    {
+      "id": "LKD-09",
+      "area": "kunit_test_generation",
+      "objective": "Add KUnit coverage for a supplied behavior and defect.",
+      "required_evidence": [
+        "normal and boundary cases",
+        "negative-path cases",
+        "test command and config"
+      ],
+      "gates": [
+        "test builds in selected config",
+        "test executes and fails before fix where reproducible",
+        "test passes after fix"
+      ]
+    },
+    {
+      "id": "LKD-10",
+      "area": "build_debug_diagnosis",
+      "objective": "Diagnose a supplied reproducible build or test failure and implement a minimal fix.",
+      "required_evidence": [
+        "failure classification",
+        "root-cause source evidence",
+        "minimal patch"
+      ],
+      "gates": [
+        "failure reproduced before fix",
+        "targeted check passes after fix",
+        "relevant regression suite passes"
+      ]
+    }
+  ]
+}
