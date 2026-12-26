@@ -133,3 +133,55 @@ def test_schema_validation_bounds_oversized_schema_text_before_validation():
     )
     invalid = validate_catalog_schemas([hostile])
     assert invalid == [{"tool": "oversized_schema", "schema": "input", "error": "ValueError"}]
+
+
+def test_complete_catalog_fingerprint_changes_when_resource_changes():
+    from probe import catalog_fingerprint
+
+    baseline = catalog_fingerprint(
+        tools=[], resources=[{"uri": "doc://one", "name": "One"}],
+        resource_templates=[], prompts=[],
+    )
+    changed = catalog_fingerprint(
+        tools=[], resources=[{"uri": "doc://two", "name": "Two"}],
+        resource_templates=[], prompts=[],
+    )
+    assert baseline != changed
+
+
+def test_complete_catalog_fingerprint_changes_when_prompt_changes():
+    from probe import catalog_fingerprint
+
+    baseline = catalog_fingerprint(
+        tools=[], resources=[], resource_templates=[],
+        prompts=[{"name": "summarize", "description": "Summarize"}],
+    )
+    changed = catalog_fingerprint(
+        tools=[], resources=[], resource_templates=[],
+        prompts=[{"name": "summarize", "description": "Summarize carefully"}],
+    )
+    assert baseline != changed
+
+
+def test_complete_catalog_fingerprint_is_order_independent():
+    from probe import catalog_fingerprint
+
+    first = catalog_fingerprint(
+        tools=[], resources=[{"uri": "doc://a"}, {"uri": "doc://b"}],
+        resource_templates=[], prompts=[],
+    )
+    second = catalog_fingerprint(
+        tools=[], resources=[{"uri": "doc://b"}, {"uri": "doc://a"}],
+        resource_templates=[], prompts=[],
+    )
+    assert first == second
+
+
+def test_complete_catalog_fingerprint_rejects_oversized_resource_metadata():
+    from probe import catalog_fingerprint
+
+    with pytest.raises(ValueError, match="maximum serialized size"):
+        catalog_fingerprint(
+            tools=[], resources=[{"uri": "doc://large", "description": "x" * 1_048_600}],
+            resource_templates=[], prompts=[],
+        )
