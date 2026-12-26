@@ -214,8 +214,55 @@ async def inspect(args: argparse.Namespace) -> dict[str, Any]:
                     "prompts": len(prompts),
                 },
                 "tool_schema_fingerprint": schema_fingerprint(tools),
+                "catalog_fingerprint": catalog_fingerprint(
+                    tools=tools, resources=resources,
+                    resource_templates=resource_templates, prompts=prompts,
+                ),
                 "invalid_tool_schemas": invalid,
             }
+
+
+def catalog_fingerprint(
+    *,
+    tools: list[Any],
+    resources: list[Any],
+    resource_templates: list[Any],
+    prompts: list[Any],
+) -> str:
+    """Fingerprint the complete discovered catalog, not only callable tools.
+
+    Tool-only fingerprints remain the approval binding. This broader digest is
+    for cache invalidation when resources, templates, prompts, or capabilities
+    change without changing the callable tool set.
+    """
+    catalog = {
+        "tools": tools,
+        "resources": resources,
+        "resource_templates": resource_templates,
+        "prompts": prompts,
+    }
+    normalized: dict[str, list[Any]] = {}
+    for kind, entries in catalog.items():
+        if not isinstance(entries, list):
+            raise ValueError("catalog collections must be lists")
+        values = [_catalog_value(entry) for entry in entries]
+        # Sorting by canonical JSON makes ordering irrelevant while preserving
+        # duplicate entries: duplicates are still meaningful server output.
+        normalized[kind] = sorted(
+            values,
+            key=lambda item: json.dumps(
+                item, sort_keys=True, separators=(",", ":"), ensure_ascii=False,
+                allow_nan=False,
+            ),
+        )
+    _validate_catalog_bounds(normalized)
+    encoded = json.dumps(
+        normalized, sort_keys=True, separators=(",", ":"),
+        ensure_ascii=False, allow_nan=False,
+    )
+    if len(encoded.encode("utf-8")) > 1_048_576:
+        raise ValueError("catalog exceeded maximum serialized size")
+    return hashlib.sha256(encoded.encode("utf-8")).hexdigest()
 
 
 def parse_args() -> argparse.Namespace:
