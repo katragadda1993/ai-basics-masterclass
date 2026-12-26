@@ -200,11 +200,37 @@ class MCPInvocationGate:
                 side_effect_status="unknown" if risk != "read" else "not_applicable",
             )
             raise
-        await self._record(
-            "succeeded", server_id, tool_name, risk,
+        # Once the remote call returns, cancellation must not interrupt the
+        # durable completion audit. Otherwise the side effect may have happened
+        # while the caller sees cancellation and the audit trail says nothing.
+        await self._record_completion(
+            server_id, tool_name, risk,
             side_effect_status="completed" if risk != "read" else "not_applicable",
         )
         return result
+
+    async def _record_completion(
+        self,
+        server_id: str,
+        tool_name: str,
+        risk: str,
+        *,
+        side_effect_status: str,
+    ) -> None:
+        audit_task = asyncio.create_task(
+            self._record(
+                "succeeded", server_id, tool_name, risk,
+                side_effect_status=side_effect_status,
+            )
+        )
+        try:
+            await asyncio.shield(audit_task)
+        except asyncio.CancelledError:
+            # Finish the already-started audit write before propagating caller
+            # cancellation. The remote operation has returned successfully;
+            # reporting it as cancelled/unknown would be misleading.
+            await asyncio.shield(audit_task)
+            raise
 
     async def _record(
         self,
