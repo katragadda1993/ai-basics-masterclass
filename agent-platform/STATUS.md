@@ -782,3 +782,16 @@
 - Remaining risk: strict callback typing does not make cross-process revocation atomic; a versioned grant lease/contract remains future work.
 - Next: execute the MCP invocation/grant regression tests in a local checkout, then continue real MCP server integration and provider contract testing.
 - No hosted CI; curriculum and workflow-platform prototype unchanged; not production-ready.
+
+
+## Quality-gate record — 2026-12-27 (MCP invocation syntax and trust-boundary correction)
+
+- Re-inspected the default-branch implementation and prior run's grant-revocation work. Source read-back exposed a malformed same-line docstring after the _record_terminal signature, which makes invocation.py fail Python parsing. The prior run's statement that constructor structure was corrected was not sufficient: this later helper still contained a syntax defect.
+- Fixed the function signature/docstring newline and changed GrantCheck's return annotation from bool to object. The callback is an untrusted runtime boundary; its declared type must not imply that Python enforces the contract. _has_grant continues to authorize only the literal True singleton.
+- Changed path: agent-platform/agent_platform/mcp/invocation.py. Commit: 16b58ef548514e8ae9b8fd6f834780cae47ae0e2.
+- Verification: fetched the committed file again and confirmed the docstring is on its own indented line and GrantCheck returns object. No local interpreter/checkout was available; py_compile, pytest, Ruff, mypy, install and smoke tests were not run. No runtime pass is claimed.
+- Design alternatives: (1) retain bool annotation and rely on convention (rejected: Python does not enforce it); (2) coerce truthy values (rejected: unsafe authorization); (3) annotate the external callback as object and enforce identity with True at runtime (selected). The docstring syntax issue is fixed directly rather than obscured by formatting tooling.
+- Failure/recovery note: malformed source prevented every runtime path from loading, including the grant tests. The syntax check must become an explicit first-stage quality gate before behavioral tests. If tests still fail after parsing, classify separately as orchestration/security regression rather than treating source read-back as verification.
+- Benchmark impact: none measured; no model or Linux kernel benchmark run.
+- Next: run compileall/py_compile first, then the focused invocation/grant tests, followed by the full MCP security suite in a real checkout. Continue MCP transport integration only after the baseline package parses.
+- No hosted CI added; curriculum and workflow-platform prototype unchanged; product remains experimental and not production-ready.
