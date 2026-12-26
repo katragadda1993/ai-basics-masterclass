@@ -17,6 +17,7 @@ Status meanings: implemented means source exists; tested means tests have actual
 | MCP JSON Schema validation | implemented | Validation before dispatch; schema and argument isolation |
 | MCP destructive annotation risk floor | implemented | Server-supplied `destructiveHint=true` raises minimum tool risk to consequential even if an operator override says read; `readOnlyHint` never lowers configured risk. Regression tests authored; runtime execution pending |
 | MCP read/write grants | experimental | Exact server/tool/risk grants; tools default to write |
+| MCP grant callback typing | implemented | GrantCheck is statically bool; runtime remains fail-closed on literal True only; truthy non-boolean regression exists in test_mcp_grant_revocation.py |
 | MCP grant revalidation at scheduled transport dispatch | implemented | Grant is rechecked inside the coroutine scheduled by `asyncio.wait_for`, after connection lookup and immediately before entering the transport coroutine; regression covers revocation during lookup and preserves remote `PermissionError` as a transport failure. Tests authored, runtime pending |
 | MCP invocation timeout configuration | implemented | Constructor rejects booleans, non-numeric, non-finite, non-positive and over-300-second deadlines; timeout and cancellation remain audited; regression tests authored, not runtime-verified |
 
