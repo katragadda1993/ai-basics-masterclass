@@ -49,13 +49,13 @@ class MCPInvocationGate:
         self.approvals = approvals
         self.connection_for = connection_for
         self.grant_check = grant_check
+        self.authenticate = authenticate
+        self.audit = audit
+        self.tool_timeout_seconds = tool_timeout_seconds
 
     def _has_grant(self, operator_id: str, server_id: str, tool_name: str, risk: str) -> bool:
         """Treat only the literal boolean True as an affirmative authorization."""
         return self.grant_check(operator_id, server_id, tool_name, risk) is True
-        self.authenticate = authenticate
-        self.audit = audit
-        self.tool_timeout_seconds = tool_timeout_seconds
 
     def _operator(self, credential: str) -> str:
         if not isinstance(credential, str) or not credential:
