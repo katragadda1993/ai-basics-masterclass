@@ -431,3 +431,11 @@ The earlier inbox implementation used script-src unsafe-inline despite a nonce p
 |---|---|---|
 | Revalidate grants immediately before MCP dispatch | implemented | Write/consequential invocation rechecks the operator's exact server/tool/risk grant after awaited audit operations and immediately before transport lookup/call. Revocation after approval authorization therefore blocks dispatch; the one-time ticket remains consumed. Regression test authored in `tests/test_mcp_grant_revocation.py`; runtime execution pending. |
 | MCP grant callback type safety | implemented; runtime pending | Invocation accepts only literal boolean `True` from the grant provider; truthy strings, integers and containers are denied. Regression cases added; not executed in this connector environment. |
+
+
+## 2026-12-27 — invocation source parse correction
+
+| Capability | Status | Evidence / limitation |
+|---|---|---|
+| MCP invocation helper syntax | corrected in source; runtime pending | Fixed a malformed same-line docstring after the _record_terminal signature. Re-fetched committed file and confirmed the newline/indentation. py_compile/compileall has not run, so parsing is not yet claimed as tested. |
+| Grant callback trust contract | implemented; runtime pending | GrantCheck is typed as returning object; _has_grant accepts only is True. This accurately models an untrusted callback boundary and avoids implying static annotations enforce authorization. Existing four non-boolean negative cases remain authored, runtime pending. |
