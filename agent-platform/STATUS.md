@@ -795,3 +795,17 @@
 - Benchmark impact: none measured; no model or Linux kernel benchmark run.
 - Next: run compileall/py_compile first, then the focused invocation/grant tests, followed by the full MCP security suite in a real checkout. Continue MCP transport integration only after the baseline package parses.
 - No hosted CI added; curriculum and workflow-platform prototype unchanged; product remains experimental and not production-ready.
+
+
+## Quality-gate record — 2026-12-27 (MCP grant callback type contract)
+
+- Inspected the latest `invocation.py`, grant-revocation regressions, package metadata and MCP protocol compatibility record. The runtime correctly accepted only literal `True`, and negative tests covered truthy non-boolean values, but the public `GrantCheck` alias had been widened to `object`. That contradicted the callback contract and weakened static checking for every adapter implementation.
+- Changed `GrantCheck` to `Callable[[str, str, str, str], bool]`. Runtime authorization remains strict (`is True`); the annotation does not replace runtime enforcement.
+- Alternatives: retain `object` (rejected: obscures the intended interface); use a Protocol returning `object` (rejected: same loss of static contract); restore `bool` while preserving strict runtime validation (selected).
+- Changed paths: `agent-platform/agent_platform/mcp/invocation.py`, `agent-platform/IMPLEMENTATION-MATRIX.md`, `agent-platform/STATUS.md`.
+- Commit: source `6d0fb766fb2d0004604a220cbcd9080fc9ab47cf`; documentation commits follow.
+- Verification: GitHub update accepted. Local Python compilation, pytest, Ruff and mypy were not available through this connector; no runtime pass count is claimed. Next verification is the focused grant-revocation and invocation test suite in a real checkout.
+- Benchmark impact: none measured; no coding or Linux kernel benchmark executed.
+- Remaining risk: static typing and runtime behavior are not yet verified together by mypy/pytest. Remote side effects that begin before cancellation/revocation still require outcome reconciliation.
+- Next: establish a runnable local quality gate and run the complete MCP grant, approval, timeout, cancellation and malformed-output suite; then continue the v2 dual-track transport test matrix.
+- No hosted CI; curriculum and `workflow-platform/` prototype unchanged; no production-readiness claim.
