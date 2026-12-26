@@ -240,3 +240,22 @@ The test is committed and read-back verified; execution is pending because the G
 ## Approval web application factory
 
 A composable FastAPI application now mounts the operator approval inbox and session/CSRF-protected approval API. See [the application factory guide](docs/APP_FACTORY.md). The host application remains responsible for authenticating operators before calling `issue_operator_session`; no unauthenticated login or session-issuance route is provided. Runtime tests have been authored but are not yet verified in a local checkout.
+
+## Completion-audit cancellation invariant (2026-12-26)
+
+After an MCP transport call returns successfully, the host starts the succeeded audit event in a shielded task. If the invoking coroutine is cancelled while that audit write is in progress, the host waits for the audit write to finish before propagating cancellation. This avoids returning cancellation while silently dropping the only durable record that the external action completed.
+
+The behavior is covered by tests/test_mcp_invocation_cancelled_audit.py::test_cancellation_during_completion_audit_finishes_audit_before_propagating. Run:
+
+    pytest -q tests/test_mcp_invocation_cancelled_audit.py
+
+This does not make remote writes transactional. A timeout or connection loss during the remote call can still leave the side-effect outcome unknown; consumed approval tickets must not be replayed automatically.
+
+## MCP SDK compatibility watch (2026-12-26)
+
+The official Python MCP SDK v2 is now the stable release line. The upstream release page lists v2.4.1 (2026-12-21); v2 implements protocol revision 2026-07-28 and also serves earlier protocol clients. SDK v1 is in maintenance mode. The current package pin mcp==1.30.1 is intentionally unchanged in this commit: migrating imports/transports without running the full legacy and stateless transport/security suite would be unsafe. The next migration spike must compare (a) retaining v1 plus the experimental stateless adapter, (b) moving the SDK client to v2 with explicit compatibility tests, and (c) isolating v1/v2 behind separate transport adapters. No SDK migration or compatibility claim is implied here.
+
+References:
+- https://github.com/modelcontextprotocol/python-sdk/releases
+- https://py.sdk.modelcontextprotocol.io/v2/
+- https://modelcontextprotocol.io/specification/2026-07-28
