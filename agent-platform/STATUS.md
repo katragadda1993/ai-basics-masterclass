@@ -723,3 +723,19 @@
 - Benchmark impact: no coding or Linux kernel benchmark executed; no task success, latency, token or cost improvement claimed.
 - Current official MCP SDK check (2026-12-25): Python SDK v2.4.1 released 2026-12-21; v2.4.0 added OAuth client helpers and v2 is the current stable line. The production adapter remains explicitly on v1.30.1 while v2 stays isolated pending migration/transport tests. Sources: https://github.com/modelcontextprotocol/python-sdk/releases and https://py.sdk.modelcontextprotocol.io/v2/.
 - Next: run this new regression module and existing MCP catalog/invocation tests in a real checkout, then exercise local stdio discovery -> permission gate -> approval -> dispatch against the credential-free fixture. No hosted CI; curriculum and `workflow-platform/` prototype unchanged; not production-ready.
+
+## Quality-gate record — 2026-12-26 (provider capability probe preflight)
+
+- Re-inspected the current `agent-platform/` source and existing probe tests before applying the prior session's prepared patch. The earlier patch targeted a stale `src/agent_platform/` path; the live package is `agent_platform/`. Corrected the target rather than applying the patch blindly.
+- Added preflight validation in `agent_platform/capability_probe.py` before any provider probe callback can execute. Provider/model/protocol identifiers must be non-empty strings of at most 128 characters. Context/output limits must be positive integers or None; booleans are explicitly rejected despite Python's bool-is-int relationship.
+- Added 13 parameterized negative cases asserting malformed configuration raises ValueError and invokes zero probe callbacks.
+- Updated `IMPLEMENTATION-MATRIX.md` to distinguish implemented source from runtime-pending verification.
+- Alternatives considered: validate only in CapabilityProfile (rejected: happens after external probe side effects); validate in each provider adapter (rejected: duplicated and inconsistent); validate once at the orchestration boundary (selected: prevents any callback from running on invalid metadata).
+- Security/reliability review: invalid model metadata cannot trigger outbound provider requests; validation is deterministic and side-effect-free. Existing probe timeout/cancellation behavior remains unchanged. No credentials, prompts or repository contents are added to diagnostics.
+- Changed paths: `agent-platform/agent_platform/capability_probe.py`, `agent-platform/tests/test_capability_probe.py`, `agent-platform/IMPLEMENTATION-MATRIX.md`.
+- Commits: implementation `013f7d6f437bfd1979be45397cef42335a783481`; tests `97067ce815348d5512494db27d368da8f8c641ad`; matrix `4761f2ab84196ead19666273e7c8578d3bfed439`.
+- Verification: GitHub write responses confirmed each commit. Read-back and local execution were not available within this connector-only runtime; pytest, Ruff, mypy, security scan and Docker smoke test were not run. No test pass count is claimed.
+- Benchmark impact: no general coding or Linux kernel benchmark run; no task-success, token, latency or cost improvement claimed. This hardens the provider-probe boundary only.
+- Remaining risks: model/provider protocol contract tests, trace classification and MCP approval-dispatch security still need local runtime execution. Full installable application, UI, VS Code extension, sandbox, transitive lockfile and release gates remain incomplete.
+- Next milestone: inspect MCP invocation gate for authorization/approval race and cancellation semantics; add focused regression tests before further SDK migration. Keep the MCP SDK v1.30.1 pin until the v2.4.1 transport/OAuth migration matrix is executed.
+- No hosted CI; curriculum and `workflow-platform/` prototype unchanged; no production-readiness claim.
