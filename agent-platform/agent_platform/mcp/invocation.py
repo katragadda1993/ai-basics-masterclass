@@ -179,17 +179,29 @@ class MCPInvocationGate:
             # Resolve the transport inside the guarded region: connector startup,
             # reconnect and lookup failures must be visible in the audit trail.
             connection = self.connection_for(server_id)
-            schema_aware_call = getattr(connection, "call_tool_with_schema", None)
-            if callable(schema_aware_call):
-                call = schema_aware_call(
-                    tool_name, validated, input_schema=tool["inputSchema"]
-                )
-            else:
-                call = connection.call_tool(tool_name, validated)
+
+            async def dispatch_if_still_granted() -> Any:
+                # wait_for schedules this coroutine. Recheck inside the scheduled
+                # task, immediately before entering the transport coroutine, so a
+                # revocation between lookup and task start cannot use stale auth.
+                if not self.grant_check(operator_id, server_id, tool_name, risk):
+                    raise PermissionError("operator grant was revoked before transport dispatch")
+                schema_aware_call = getattr(connection, "call_tool_with_schema", None)
+                if callable(schema_aware_call):
+                    call = schema_aware_call(
+                        tool_name, validated, input_schema=tool["inputSchema"]
+                    )
+                else:
+                    call = connection.call_tool(tool_name, validated)
+                return await call
+
             result = await asyncio.wait_for(
-                call,
+                dispatch_if_still_granted(),
                 timeout=self.tool_timeout_seconds,
             )
+        except PermissionError:
+            await self._record("denied", server_id, tool_name, risk)
+            raise
         except TimeoutError:
             await self._record(
                 "timed_out", server_id, tool_name, risk,
