@@ -45,10 +45,18 @@ class MockChatCompletionProvider:
         max_tool_calls: int = 32,
         tool_timeout_seconds: float = 30.0,
     ) -> None:
-        if not 1 <= max_rounds <= 64:
-            raise ValueError("max_rounds must be in [1, 64]")
-        if not 1 <= max_tool_calls <= 256:
-            raise ValueError("max_tool_calls must be in [1, 256]")
+        if (
+            isinstance(max_rounds, bool)
+            or not isinstance(max_rounds, int)
+            or not 1 <= max_rounds <= 64
+        ):
+            raise ValueError("max_rounds must be an integer in [1, 64]")
+        if (
+            isinstance(max_tool_calls, bool)
+            or not isinstance(max_tool_calls, int)
+            or not 1 <= max_tool_calls <= 256
+        ):
+            raise ValueError("max_tool_calls must be an integer in [1, 256]")
         if not responses:
             raise ValueError("at least one scripted response is required")
         if (
