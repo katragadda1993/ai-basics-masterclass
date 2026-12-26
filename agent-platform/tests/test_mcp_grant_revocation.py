@@ -1,0 +1,80 @@
+from __future__ import annotations
+
+import pytest
+
+from agent_platform.mcp.approval_store import SQLiteApprovalStore
+from agent_platform.mcp.catalog import CatalogCache
+from agent_platform.mcp.invocation import MCPInvocationGate
+
+
+class Connection:
+    def __init__(self):
+        self.calls = []
+
+    async def call_tool(self, name, arguments):
+        self.calls.append((name, arguments))
+        return {"ok": True}
+
+
+@pytest.mark.asyncio
+async def test_revoked_grant_after_authorization_audit_blocks_dispatch(tmp_path):
+    granted = True
+    events = []
+    connection = Connection()
+    catalog = CatalogCache()
+    catalog.update(
+        "remote",
+        [{
+            "name": "write_item",
+            "inputSchema": {
+                "type": "object",
+                "properties": {"value": {"type": "string"}},
+                "required": ["value"],
+                "additionalProperties": False,
+            },
+        }],
+        risk_overrides={"write_item": "write"},
+    )
+
+    async def audit(event):
+        nonlocal granted
+        events.append(event["outcome"])
+        if event["outcome"] == "write_authorized":
+            # Simulate an operator revoking access while the mandatory
+            # authorization audit write is suspended.
+            granted = False
+
+    gate = MCPInvocationGate(
+        catalog,
+        SQLiteApprovalStore(str(tmp_path / "revoked-grant.db")),
+        lambda _server: connection,
+        lambda *_args: granted,
+        lambda credential: "alice" if credential == "alice-session" else None,
+        audit,
+    )
+    ticket = gate.prepare(
+        "alice-session", "remote", "write_item", {"value": "approved"}
+    )
+    assert ticket is not None
+    assert gate.approvals.approve(ticket, "alice")
+
+    with pytest.raises(PermissionError, match="grant was revoked before dispatch"):
+        await gate.invoke(
+            "alice-session",
+            "remote",
+            "write_item",
+            {"value": "approved"},
+            approval_ticket=ticket,
+        )
+
+    assert connection.calls == []
+    assert events == ["write_intent", "write_authorized", "denied"]
+    # Approval is single-use even when a grant is revoked after authorization.
+    with pytest.raises(PermissionError, match="valid, unexpired approval"):
+        await gate.invoke(
+            "alice-session",
+            "remote",
+            "write_item",
+            {"value": "approved"},
+            approval_ticket=ticket,
+        )
