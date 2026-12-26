@@ -739,3 +739,17 @@
 - Remaining risks: model/provider protocol contract tests, trace classification and MCP approval-dispatch security still need local runtime execution. Full installable application, UI, VS Code extension, sandbox, transitive lockfile and release gates remain incomplete.
 - Next milestone: inspect MCP invocation gate for authorization/approval race and cancellation semantics; add focused regression tests before further SDK migration. Keep the MCP SDK v1.30.1 pin until the v2.4.1 transport/OAuth migration matrix is executed.
 - No hosted CI; curriculum and `workflow-platform/` prototype unchanged; no production-readiness claim.
+
+
+## Quality-gate record — 2026-12-26 (MCP terminal audit under repeated cancellation)
+
+- Re-inspected the current MCP invocation gate, regression suite and implementation matrix. The dispatcher already audited timeouts and cancellation, but the cancellation handler awaited the audit sink directly. A second cancellation while that sink was suspended could interrupt the only terminal record after a tool call had been dispatched.
+- Added _record_terminal(...), which runs the terminal outcome audit in its own task and shields it from repeated caller cancellation. The original cancellation propagates only after the audit task reaches a terminal state. Applied to the post-dispatch cancellation branch; no change to pre-dispatch authorization or approval semantics.
+- Added a deterministic async regression: block the cancellation audit, cancel the caller a second time, verify the invocation remains pending, release the sink, then assert cancellation propagates and the audit event records the correct outcome. This test uses a read tool to isolate audit durability from approval-ticket behavior.
+- Alternatives: leave direct await (rejected: repeated cancellation can lose the event); suppress cancellation indefinitely (rejected: violates caller cancellation); shield only one await (rejected: repeated cancellation can interrupt it); loop over shield until audit task completes, then propagate (selected).
+- Changed paths: agent-platform/agent_platform/mcp/invocation.py, agent-platform/tests/test_mcp_invocation.py, agent-platform/IMPLEMENTATION-MATRIX.md.
+- Commits: implementation b2414da4800dd53e52f8677949b1fd7a7d2f7fb2; regression 6f2dc9c330b0ec792396a4e617405a117cf4642e; matrix 81557ad4002dd6a3abba3c44c4df6c716f3160b9.
+- Verification: GitHub writes succeeded and implementation, regression and matrix were fetched back. No Python runtime is available through the repository connector; pytest, Ruff, mypy, dependency/security scans and Docker smoke tests were not executed. No test pass count is claimed.
+- Failure boundary: terminal audit remains best-effort if the configured sink itself fails (existing _record behavior warns for non-required events). This change prevents caller cancellation from aborting the audit attempt; it does not make a non-durable sink durable, nor establish whether a remote write completed after timeout/cancellation.
+- Benchmark impact: no general coding or Linux kernel benchmark executed; no task-success, token, latency or cost improvement claimed. No hosted CI added; curriculum and workflow-platform prototype unchanged.
+- Next milestone: run the MCP invocation, approval, concurrency and provider contract suites in a real Python 3.11+ checkout; then add an integration test against the local MCP fixture that exercises cancellation through the actual transport lifecycle. Product remains experimental and not production-ready.
