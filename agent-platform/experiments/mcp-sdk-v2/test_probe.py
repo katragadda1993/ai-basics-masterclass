@@ -185,3 +185,27 @@ def test_complete_catalog_fingerprint_rejects_oversized_resource_metadata():
             tools=[], resources=[{"uri": "doc://large", "description": "x" * 1_048_600}],
             resource_templates=[], prompts=[],
         )
+
+
+def test_complete_catalog_fingerprint_changes_when_capabilities_change():
+    from probe import catalog_fingerprint
+
+    baseline = catalog_fingerprint(
+        tools=[], resources=[], resource_templates=[], prompts=[],
+        capabilities=[{"tools": True, "resources": False, "prompts": False}],
+    )
+    changed = catalog_fingerprint(
+        tools=[], resources=[], resource_templates=[], prompts=[],
+        capabilities=[{"tools": True, "resources": True, "prompts": False}],
+    )
+    assert baseline != changed
+
+
+def test_complete_catalog_fingerprint_is_stable_for_same_capabilities():
+    from probe import catalog_fingerprint
+
+    kwargs = {
+        "tools": [], "resources": [], "resource_templates": [], "prompts": [],
+        "capabilities": [{"tools": True, "resources": True, "prompts": True}],
+    }
+    assert catalog_fingerprint(**kwargs) == catalog_fingerprint(**kwargs)
