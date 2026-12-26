@@ -14,7 +14,7 @@ class ToolConnection(Protocol):
     async def call_tool(self, name: str, arguments: dict[str, Any]) -> Any: ...
 
 
-GrantCheck = Callable[[str, str, str, str], bool]
+GrantCheck = Callable[[str, str, str, str], object]
 AuditSink = Callable[[dict[str, Any]], Awaitable[None]]
 
 
@@ -246,7 +246,8 @@ class MCPInvocationGate:
         risk: str,
         *,
         side_effect_status: str,
-    ) -> None:        """Finish auditing a dispatched operation despite repeated caller cancellation.
+    ) -> None:
+        """Finish auditing a dispatched operation despite repeated caller cancellation.
 
         Once dispatch has started, a cancellation cannot establish whether a
         remote side effect occurred. Keep the audit write alive until it reaches
