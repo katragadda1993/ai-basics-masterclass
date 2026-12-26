@@ -223,14 +223,21 @@ class MCPInvocationGate:
                 side_effect_status=side_effect_status,
             )
         )
-        try:
-            await asyncio.shield(audit_task)
-        except asyncio.CancelledError:
-            # Finish the already-started audit write before propagating caller
-            # cancellation. The remote operation has returned successfully;
-            # reporting it as cancelled/unknown would be misleading.
-            await asyncio.shield(audit_task)
-            raise
+        cancellation_requested = False
+        while not audit_task.done():
+            try:
+                await asyncio.shield(audit_task)
+            except asyncio.CancelledError:
+                # Repeated caller cancellation must not abandon an audit task
+                # after the remote operation has already returned successfully.
+                # Keep waiting; propagate cancellation only after the audit
+                # task has reached a terminal state.
+                cancellation_requested = True
+        # Surface audit failures (including a cancelled audit task) rather than
+        # disguising them as caller cancellation.
+        audit_task.result()
+        if cancellation_requested:
+            raise asyncio.CancelledError
 
     async def _record(
         self,
