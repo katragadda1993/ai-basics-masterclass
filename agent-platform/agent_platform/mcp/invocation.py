@@ -49,6 +49,10 @@ class MCPInvocationGate:
         self.approvals = approvals
         self.connection_for = connection_for
         self.grant_check = grant_check
+
+    def _has_grant(self, operator_id: str, server_id: str, tool_name: str, risk: str) -> bool:
+        """Treat only the literal boolean True as an affirmative authorization."""
+        return self.grant_check(operator_id, server_id, tool_name, risk) is True
         self.authenticate = authenticate
         self.audit = audit
         self.tool_timeout_seconds = tool_timeout_seconds
@@ -72,7 +76,7 @@ class MCPInvocationGate:
         policy_hash, tool = snapshot
         risk = tool["_risk"]
         validated = self.catalog.validate_tool_arguments(tool, tool_name, arguments)
-        if not self.grant_check(operator_id, server_id, tool_name, risk):
+        if not self._has_grant(operator_id, server_id, tool_name, risk):
             raise PermissionError("operator has no grant for this tool and risk")
         if risk == "read":
             return None
@@ -101,7 +105,7 @@ class MCPInvocationGate:
         policy_hash, tool = snapshot
         risk = tool["_risk"]
         validated = self.catalog.validate_tool_arguments(tool, tool_name, arguments)
-        if not self.grant_check(operator_id, server_id, tool_name, risk):
+        if not self._has_grant(operator_id, server_id, tool_name, risk):
             await self._record("denied", server_id, tool_name, risk)
             raise PermissionError("operator has no grant for this tool and risk")
         if risk != "read":
@@ -176,7 +180,7 @@ class MCPInvocationGate:
         # Re-check the operator grant after those awaits, immediately before
         # resolving/dispatching the transport, so a revoked grant cannot be used
         # through a stale approval ticket.
-        if not self.grant_check(operator_id, server_id, tool_name, risk):
+        if not self._has_grant(operator_id, server_id, tool_name, risk):
             await self._record("denied", server_id, tool_name, risk)
             raise PermissionError("operator grant was revoked before dispatch")
 
@@ -189,7 +193,7 @@ class MCPInvocationGate:
                 # wait_for schedules this coroutine. Recheck inside the scheduled
                 # task, immediately before entering the transport coroutine, so a
                 # revocation between lookup and task start cannot use stale auth.
-                if not self.grant_check(operator_id, server_id, tool_name, risk):
+                if not self._has_grant(operator_id, server_id, tool_name, risk):
                     raise _GrantRevoked("operator grant was revoked before transport dispatch")
                 schema_aware_call = getattr(connection, "call_tool_with_schema", None)
                 if callable(schema_aware_call):
