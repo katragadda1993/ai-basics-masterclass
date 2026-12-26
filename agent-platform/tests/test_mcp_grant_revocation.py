@@ -172,3 +172,39 @@ async def test_transport_permission_error_is_not_misclassified_as_local_grant_de
         await gate.invoke("alice-session", "remote", "read_item", {})
 
     assert events == ["failed"]
+
+@pytest.mark.parametrize("grant_result", [1, "yes", [True], {"granted": True}])
+@pytest.mark.asyncio
+async def test_truthy_non_boolean_grant_result_fails_closed(tmp_path, grant_result):
+    events = []
+    connection = Connection()
+    catalog = CatalogCache()
+    catalog.update(
+        "remote",
+        [{
+            "name": "read_item",
+            "inputSchema": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": False,
+            },
+        }],
+    )
+
+    async def audit(event):
+        events.append(event["outcome"])
+
+    gate = MCPInvocationGate(
+        catalog,
+        SQLiteApprovalStore(str(tmp_path / "non-boolean-grant.db")),
+        lambda _server: connection,
+        lambda *_args: grant_result,
+        lambda credential: "alice" if credential == "alice-session" else None,
+        audit,
+    )
+
+    with pytest.raises(PermissionError, match="no grant"):
+        await gate.invoke("alice-session", "remote", "read_item", {})
+
+    assert connection.calls == []
+    assert events == ["denied"]
