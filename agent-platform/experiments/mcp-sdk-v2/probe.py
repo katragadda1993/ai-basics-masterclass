@@ -217,11 +217,11 @@ async def inspect(args: argparse.Namespace) -> dict[str, Any]:
                 "catalog_fingerprint": catalog_fingerprint(
                     tools=tools, resources=resources,
                     resource_templates=resource_templates, prompts=prompts,
-                    capabilities={
+                    capabilities=[{
                         "tools": capabilities.tools is not None,
                         "resources": capabilities.resources is not None,
                         "prompts": capabilities.prompts is not None,
-                    },
+                    }],
                 ),
                 "invalid_tool_schemas": invalid,
             }
@@ -233,7 +233,7 @@ def catalog_fingerprint(
     resources: list[Any],
     resource_templates: list[Any],
     prompts: list[Any],
-    capabilities: Any = None,
+    capabilities: list[Any] | None = None,
 ) -> str:
     """Fingerprint the complete discovered catalog, not only callable tools.
 
@@ -246,7 +246,7 @@ def catalog_fingerprint(
         "resources": resources,
         "resource_templates": resource_templates,
         "prompts": prompts,
-        "capabilities": capabilities,
+        "capabilities": capabilities or [],
     }
     normalized: dict[str, list[Any]] = {}
     for kind, entries in catalog.items():
