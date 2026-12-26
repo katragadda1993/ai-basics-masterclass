@@ -418,3 +418,5 @@ The earlier inbox implementation used script-src unsafe-inline despite a nonce p
 | MCP v2 isolated probe runtime / lockfile | experimental | No uv resolution, uv.lock generation, pytest run or live stdio/HTTP server negotiation performed in this session. |
 
 | FastAPI approval application factory | implemented; runtime pending | Composes the durable SQLite approval/session stores, authenticated JSON API, CSRF enforcement and browser inbox; `/healthz` is available. No login endpoint is exposed. Tests cover unauthenticated access, host-issued session, CSRF and weak-secret rejection; runtime execution pending. |
+
+| Capability probe metadata preflight | implemented; runtime pending | Rejects empty/oversized provider, model and protocol identifiers plus non-positive, boolean or non-integer context/output limits before any probe callback can run; 13 negative cases authored. |
