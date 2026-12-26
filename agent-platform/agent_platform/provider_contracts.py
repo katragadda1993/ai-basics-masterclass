@@ -126,8 +126,16 @@ def normalize_chat_completion(
 def associate_tool_results(
     calls: tuple[NormalizedToolCall, ...],
     results: list[Mapping[str, Any]],
+    *,
+    max_result_chars: int = 256_000,
 ) -> tuple[NormalizedToolResult, ...]:
-    """Associate results by exact call ID; reject missing, duplicate or foreign IDs."""
+    """Associate bounded results by exact call ID; reject malformed or oversized output."""
+    if (
+        isinstance(max_result_chars, bool)
+        or not isinstance(max_result_chars, int)
+        or max_result_chars <= 0
+    ):
+        raise ValueError("max_result_chars must be a positive integer")
     # Public dataclasses and type hints do not enforce runtime types. Validate
     # untrusted identifiers before set/dict membership to prevent raw TypeError.
     if not isinstance(calls, tuple):
@@ -153,6 +161,8 @@ def associate_tool_results(
             raise ProviderProtocolError("tool result has unknown or duplicate call ID")
         if not isinstance(content, str):
             raise ProviderProtocolError("tool result content must be text")
+        if len(content) > max_result_chars:
+            raise ProviderProtocolError("tool result content limit exceeded")
         is_error = result.get("is_error", False)
         if not isinstance(is_error, bool):
             raise ProviderProtocolError("tool result is_error must be Boolean")
