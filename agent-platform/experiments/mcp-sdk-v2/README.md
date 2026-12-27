@@ -66,3 +66,22 @@ Exit codes: 0 success, 1 connection/protocol failure, 2 invalid CLI input,
 
 This experiment is not evidence that the production host has migrated or that
 any configured GitHub server is connected.
+
+## In-memory integration contract tests
+
+The separate `test_inmemory_servers.py` module uses the SDK v2 `Client`
+against two in-process `MCPServer` instances: a generic local fixture and a
+GitHub-shaped read-only fixture. It checks discovery, generated argument
+schemas, successful read calls, wrong-type arguments and unknown-tool
+rejection. It makes no network requests and uses no GitHub credentials.
+The GitHub-shaped fixture is not the official GitHub MCP server.
+
+Run from this directory after `uv sync --extra dev`:
+
+```bash
+uv run pytest -q test_probe.py test_inmemory_servers.py
+```
+
+These tests cover the SDK's in-memory protocol boundary only. They do not
+verify the product's host-side grants, approval tickets, transport reconnect,
+pagination across multiple pages, OAuth, or remote GitHub access.
