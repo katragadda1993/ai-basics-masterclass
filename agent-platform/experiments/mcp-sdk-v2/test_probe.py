@@ -133,3 +133,35 @@ def test_schema_validation_bounds_oversized_schema_text_before_validation():
     )
     invalid = validate_catalog_schemas([hostile])
     assert invalid == [{"tool": "oversized_schema", "schema": "input", "error": "ValueError"}]
+
+
+
+def test_catalog_fingerprint_changes_when_output_schema_changes():
+    original = tool()
+    changed = SimpleNamespace(
+        name=original.name,
+        description=original.description,
+        input_schema=original.input_schema,
+        output_schema={"type": "array", "items": {"type": "string"}},
+        annotations=original.annotations,
+    )
+    assert schema_fingerprint([original]) != schema_fingerprint([changed])
+
+
+def test_schema_validation_rejects_invalid_output_schema():
+    from probe import validate_catalog_schemas
+
+    malformed = SimpleNamespace(
+        name="malformed_output",
+        input_schema={"type": "object"},
+        output_schema={"type": "not-a-json-schema-type"},
+    )
+    assert validate_catalog_schemas([malformed]) == [
+        {"tool": "malformed_output", "schema": "output", "error": "SchemaError"}
+    ]
+
+
+def test_schema_validation_accepts_valid_input_and_output_schemas():
+    from probe import validate_catalog_schemas
+
+    assert validate_catalog_schemas([tool()]) == []
