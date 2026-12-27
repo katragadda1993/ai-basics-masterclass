@@ -930,3 +930,18 @@
 - Benchmark impact: no coding or Linux kernel benchmark was run; no task-success, token, latency or cost improvement claimed. This is catalog completeness and denial-of-service hardening, not an agent benchmark result.
 - Remaining risks: catalog fingerprinting still occurs after full bounded collection; catalog contents are not yet integrated with production host cache invalidation or authorization refresh. SDK v2 remains isolated, and no live GitHub MCP server is configured.
 - Next: run the isolated pytest suite in a clean Python 3.11+ environment, then connect the bounded collector to the production catalog-cache boundary and test invalidation on server capability changes. No hosted CI; curriculum and workflow-platform prototype unchanged; no production-readiness claim.
+
+
+## Quality-gate record — 2026-12-28 (approval ticket restart integration)
+
+- Re-inspected the latest catalog persistence implementation, invocation gate and SQLite approval store. The previous run tested catalog fingerprints across restart, but did not prove the complete approval path would reject a previously approved write before reaching a transport.
+- Added `tests/test_mcp_approval_restart_integration.py`: it creates a real SQLite approval ticket, approves it, reconstructs the catalog as a restarted backend would, then attempts invocation using the old ticket. The required invariant is a PermissionError and exactly zero transport calls.
+- Alternatives considered: test only fingerprint inequality (insufficient because it bypasses approval consumption and invocation); mock the approval store (insufficient because it misses durable ticket persistence); use both real SQLite stores with a fake transport (selected).
+- Changed path: `agent-platform/tests/test_mcp_approval_restart_integration.py`.
+- Commit: `3957ccae3901b0c1b2ac9ef62f920f89dc7a5d72`.
+- Verification: GitHub create-file succeeded. Runtime pytest was not run because this connected repository environment does not provide a checkout/runtime. No pass count is claimed.
+- Run locally: `cd agent-platform && pytest -q tests/test_mcp_approval_restart_integration.py tests/test_mcp_catalog_persistence.py tests/test_mcp_catalog_revision_approval.py tests/test_mcp_invocation.py`.
+- Benchmark impact: no model or coding benchmark executed; no measured task-success/token/latency improvement claimed. This adds an end-to-end negative security regression for durable approval freshness.
+- Remaining risks: the SQLite catalog store remains optional and must be instantiated with the same shared path in production composition; worker/deployment epoch semantics still need a documented multi-worker lifecycle. Full suite, lint and concurrent worker tests remain pending.
+- Next: wire durable catalog storage into the actual application composition and define a deployment-scoped epoch shared across workers; then execute the focused suite in a real checkout.
+- No hosted CI; no curriculum or prototype changes; product is not release-ready.
