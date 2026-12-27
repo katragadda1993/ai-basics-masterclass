@@ -168,3 +168,38 @@ async def test_invalid_configuration_is_rejected_before_probe_execution(
         await CapabilityProbeRunner().run(**kwargs)
 
     assert called == []
+
+
+def test_capability_profile_rejects_output_limit_above_context_limit():
+    from agent_platform.provider_capabilities import CapabilityProfile
+
+    with pytest.raises(ValueError, match="output_limit cannot exceed context_limit"):
+        CapabilityProfile(
+            provider_id="p",
+            model_id="m",
+            api_protocol="chat-completions",
+            features={},
+            context_limit=4096,
+            output_limit=8192,
+        )
+
+
+@pytest.mark.asyncio
+async def test_probe_runner_rejects_impossible_limits_before_calling_provider():
+    called = []
+
+    async def probe():
+        called.append(True)
+        return True
+
+    with pytest.raises(ValueError, match="output_limit cannot exceed context_limit"):
+        await CapabilityProbeRunner().run(
+            provider_id="p",
+            model_id="m",
+            api_protocol="chat-completions",
+            probes={"tool_calling": probe},
+            context_limit=4096,
+            output_limit=8192,
+        )
+
+    assert called == []
