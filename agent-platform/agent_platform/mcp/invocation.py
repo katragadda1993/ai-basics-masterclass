@@ -14,7 +14,9 @@ class ToolConnection(Protocol):
     async def call_tool(self, name: str, arguments: dict[str, Any]) -> Any: ...
 
 
-GrantCheck = Callable[[str, str, str, str], bool]
+# Grant providers are an external trust boundary. Accept object here so runtime
+# enforcement, not a misleading annotation, defines the authorization contract.
+GrantCheck = Callable[[str, str, str, str], object]
 AuditSink = Callable[[dict[str, Any]], Awaitable[None]]
 
 
