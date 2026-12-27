@@ -259,3 +259,25 @@ References:
 - https://github.com/modelcontextprotocol/python-sdk/releases
 - https://py.sdk.modelcontextprotocol.io/v2/
 - https://modelcontextprotocol.io/specification/2026-07-28
+
+
+## Capability probe concurrency regression (2026-12-27)
+
+The provider capability probe runner now has focused regression coverage for two operational invariants: the configured concurrency ceiling is never exceeded, and cancellation of the parent probe run cleans up its in-flight child probe. The observations are also asserted to remain in deterministic feature-name order regardless of completion scheduling.
+
+Run locally:
+
+```bash
+cd agent-platform
+pytest -q tests/test_capability_probe.py tests/test_capability_probe_concurrency.py
+```
+
+The new test file is committed, but the GitHub connector cannot execute Python; runtime verification is pending. This test does not claim any real model/provider capability. It validates only the probe orchestration contract.
+
+### MCP SDK compatibility decision (reviewed 2026-12-27)
+
+The official Python SDK release page currently lists v2.4.1 (2026-12-21) as the newest v2 release. SDK v2 is the stable line and supports the 2026-07-28 protocol revision while retaining compatibility with earlier protocol clients; v1 is maintenance-only. The product remains pinned to mcp==1.30.1 for now. The existing host and transport suite includes security-sensitive redirect, approval, cancellation, and legacy connection behavior; upgrading the dependency without executing those tests would be an unverified breaking change. The next migration step is a dedicated v2 adapter/compatibility spike with the complete local test suite, not an in-place pin bump.
+
+References:
+- https://github.com/modelcontextprotocol/python-sdk/releases
+- https://py.sdk.modelcontextprotocol.io/v2/
