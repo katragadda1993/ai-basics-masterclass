@@ -88,3 +88,8 @@ uv run pytest -q test_probe.py test_inmemory_servers.py
 These tests cover the SDK's in-memory protocol boundary only. They do not
 verify the product's host-side grants, approval tickets, transport reconnect,
 pagination across multiple pages, OAuth, or remote GitHub access.
+
+
+## Bounded catalog pagination
+
+The read-only probe now drains paginated tool, resource and prompt catalogs instead of silently inspecting only page one. It passes opaque cursors back unchanged, accumulates the final page before stopping, rejects malformed cursors/collections and repeated cursors, and enforces a default maximum of 100 pages and 10,000 items per catalog. The existing overall probe timeout bounds the complete operation. Unit regressions cover cursor preservation, repeated cursors, page/item exhaustion and malformed responses. Runtime execution remains pending until the isolated environment is available.
