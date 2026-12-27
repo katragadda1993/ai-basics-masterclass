@@ -84,6 +84,16 @@ async def test_authenticated_approval_api_authorizes_exact_gate_ticket(tmp_path)
     assert ticket is not None
     assert connection.calls == []
 
+    # A different operator cannot discover or approve Alice's ticket, even
+    # when the opaque ticket identifier is known.
+    assert store.list_pending("mallory") == []
+    assert store.approve(ticket, "mallory") is False
+    alice_inbox = store.list_pending("alice")
+    assert len(alice_inbox) == 1
+    assert alice_inbox[0]["ticket"] == ticket
+    assert alice_inbox[0]["state"] == "pending"
+    assert store.list_events("mallory") == []
+
     csrf_response = client.get("/api/v1/approvals/csrf")
     assert csrf_response.status_code == 200
     csrf = csrf_response.json()["token"]
