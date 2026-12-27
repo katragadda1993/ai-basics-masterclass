@@ -80,6 +80,20 @@ def profile_from_probe(
     output_limit: int | None = None,
 ) -> CapabilityProfile:
     """Normalize adapter evidence. Missing, malformed or ambiguous values stay unknown."""
+    if not isinstance(evidence, Mapping):
+        raise ValueError("evidence must be a mapping of known feature names")
+
+    # A misspelled feature must not silently disappear from the profile. A
+    # profile containing UNKNOWN for the intended feature could otherwise be
+    # mistaken for a complete probe run by callers that only inspect the
+    # returned record. Reject malformed adapter contracts before normalization.
+    invalid_names = [
+        name for name in evidence
+        if not isinstance(name, str) or name not in _FEATURES
+    ]
+    if invalid_names:
+        raise ValueError("unknown or invalid capability evidence names")
+
     features: dict[str, Support] = {}
     for name in _FEATURES:
         value = evidence.get(name)
