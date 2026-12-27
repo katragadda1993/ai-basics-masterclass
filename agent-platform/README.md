@@ -157,6 +157,41 @@ pytest -q tests/test_mock_provider.py tests/test_provider_contracts.py
 ```
 
 
+## Strict provider capability evidence validation (2026-12-27)
+
+The provider-neutral capability normalizer now rejects non-mapping evidence and
+unknown/misspelled feature keys rather than silently dropping them. This prevents
+adapter typos from producing a plausible profile with an unnoticed UNKNOWN
+feature. Missing known features still remain UNKNOWN, and ambiguous values are
+not coerced. Regression coverage is in
+`tests/test_provider_capabilities.py`.
+
+Run:
+
+```bash
+pytest -q tests/test_provider_capabilities.py
+```
+
+This is a contract-validation improvement only; it does not represent a live
+provider probe or establish support for any model feature.
+
+## MCP SDK v2 ecosystem compatibility note (2026-12-27)
+
+The current OpenAI Agents SDK documentation declares compatibility with
+`mcp>=1.19.0,<3` and describes v2 auto-negotiation with fallback to legacy
+`initialize` for older servers. That is evidence about that SDK's adapter,
+not proof that this product's direct MCP client and security-sensitive transport
+wrappers are v2-compatible. Keep the direct dependency pin unchanged until
+transport, redirect, auth, schema, approval, cancellation and failure-path tests
+run against v2. The official Python SDK documents stdio, Streamable HTTP, SSE,
+OAuth and in-memory testing; the next spike should use those capabilities while
+preserving this product's host-side authorization boundary.
+
+References:
+- https://openai.github.io/openai-agents-python/mcp/
+- https://github.com/modelcontextprotocol/python-sdk
+- https://py.sdk.modelcontextprotocol.io/v2/
+
 ## Capability probe orchestration
 
 `agent_platform.capability_probe.CapabilityProbeRunner` runs independent adapter-supplied feature probes with bounded concurrency and per-probe timeouts. Explicit Boolean evidence is recorded as supported or unsupported; timeouts, exceptions and ambiguous results remain unknown. Exception messages are discarded, and caller cancellation propagates. This is an orchestration contract, not a claim that a specific model/provider has been probed. See [capability probe notes](docs/CAPABILITY_PROBES.md).
