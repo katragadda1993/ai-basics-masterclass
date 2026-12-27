@@ -447,3 +447,10 @@ The earlier inbox implementation used script-src unsafe-inline despite a nonce p
 | Capability | Status | Evidence / limitation |
 |---|---|---|
 | SDK v2 output-schema contract tests | implemented; runtime pending | Tests assert output-schema changes invalidate the deterministic catalog fingerprint, malformed output schemas fail closed, and valid input/output schema pairs pass. Tests are authored in `experiments/mcp-sdk-v2/test_probe.py`; no Python runtime was available in this connector session. |
+
+
+## MCP grant callback typing correction — 2026-12-27
+
+| Capability | Status | Evidence / limitation |
+|---|---|---|
+| Grant callback trust-boundary typing | corrected; runtime pending | `GrantCheck` now returns `object` at the type boundary, matching the fact that the callback is untrusted. `_has_grant` remains the enforcement point and accepts only the literal boolean `True`. Existing parameterized negative tests cover truthy integers, strings, lists and mappings. |
