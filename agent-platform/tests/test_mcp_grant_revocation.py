@@ -208,3 +208,51 @@ async def test_truthy_non_boolean_grant_result_fails_closed(tmp_path, grant_resu
 
     assert connection.calls == []
     assert events == ["denied"]
+
+
+@pytest.mark.asyncio
+async def test_revoked_read_grant_during_connection_lookup_blocks_scheduled_dispatch(tmp_path):
+    """Read-only calls must recheck grants after lazy connection resolution too."""
+    granted = True
+    events = []
+    connection = Connection()
+    catalog = CatalogCache()
+    catalog.update(
+        "remote",
+        [{
+            "name": "read_item",
+            "inputSchema": {
+                "type": "object",
+                "properties": {"key": {"type": "string"}},
+                "required": ["key"],
+                "additionalProperties": False,
+            },
+        }],
+    )
+
+    async def audit(event):
+        events.append(event["outcome"])
+
+    def connection_for(_server):
+        nonlocal granted
+        # Revoke after the initial grant check but before the scheduled
+        # dispatch coroutine gets control.
+        granted = False
+        return connection
+
+    gate = MCPInvocationGate(
+        catalog,
+        SQLiteApprovalStore(str(tmp_path / "read-revocation.db")),
+        connection_for,
+        lambda *_args: granted,
+        lambda credential: "alice" if credential == "alice-session" else None,
+        audit,
+    )
+
+    with pytest.raises(PermissionError, match="revoked before transport dispatch"):
+        await gate.invoke(
+            "alice-session", "remote", "read_item", {"key": "record-1"}
+        )
+
+    assert connection.calls == []
+    assert events == ["denied"]
