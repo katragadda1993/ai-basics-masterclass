@@ -92,8 +92,9 @@ def test_new_deployment_epoch_invalidates_previous_worker_fingerprint(tmp_path):
     restarted.update("local", tools, risk_overrides={"write_record": "write"})
 
     assert restarted.fingerprint("local") != old_fingerprint
-    with pytest.raises(ValueError, match="changed in another process"):
-        first.fingerprint("local")
+    # The old worker may still serve an identical schema, but its approval
+    # fingerprint must move to the new deployment epoch as well.
+    assert first.fingerprint("local") != old_fingerprint
 
 
 def test_deployment_epoch_rejects_empty_or_oversized_values(tmp_path):
