@@ -64,3 +64,40 @@ def test_stale_worker_must_rediscover_after_another_worker_changes_catalog(tmp_p
 
     with pytest.raises(ValueError, match="changed in another process"):
         first.fingerprint("local")
+
+
+def test_workers_in_same_deployment_share_epoch_without_invalidating_each_other(tmp_path):
+    state = str(tmp_path / "catalog.sqlite3")
+    tools = [_tool("Original operation")]
+    first = CatalogCache(state_path=state, deployment_epoch="deployment-2026-12-28")
+    first.update("local", tools, risk_overrides={"write_record": "write"})
+    first_fingerprint = first.fingerprint("local")
+
+    # A second worker joining the same deployment must not rotate the epoch.
+    second = CatalogCache(state_path=state, deployment_epoch="deployment-2026-12-28")
+    second.update("local", tools, risk_overrides={"write_record": "write"})
+
+    assert second.fingerprint("local") == first_fingerprint
+    assert first.fingerprint("local") == first_fingerprint
+
+
+def test_new_deployment_epoch_invalidates_previous_worker_fingerprint(tmp_path):
+    state = str(tmp_path / "catalog.sqlite3")
+    tools = [_tool("Original operation")]
+    first = CatalogCache(state_path=state, deployment_epoch="deployment-one")
+    first.update("local", tools, risk_overrides={"write_record": "write"})
+    old_fingerprint = first.fingerprint("local")
+
+    restarted = CatalogCache(state_path=state, deployment_epoch="deployment-two")
+    restarted.update("local", tools, risk_overrides={"write_record": "write"})
+
+    assert restarted.fingerprint("local") != old_fingerprint
+    with pytest.raises(ValueError, match="changed in another process"):
+        first.fingerprint("local")
+
+
+def test_deployment_epoch_rejects_empty_or_oversized_values(tmp_path):
+    with pytest.raises(ValueError, match="deployment_epoch"):
+        CatalogCache(state_path=str(tmp_path / "empty.sqlite3"), deployment_epoch=" ")
+    with pytest.raises(ValueError, match="deployment_epoch"):
+        CatalogCache(state_path=str(tmp_path / "long.sqlite3"), deployment_epoch="x" * 129)
