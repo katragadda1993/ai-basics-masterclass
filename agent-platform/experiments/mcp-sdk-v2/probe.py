@@ -36,6 +36,35 @@ def _catalog_value(value: Any) -> Any:
     raise ValueError("catalog contains an unsupported non-JSON value")
 
 
+
+async def collect_pages(list_page: Any, *, item_field: str, max_pages: int = 100, max_items: int = 10_000) -> list[Any]:
+    """Drain a paginated MCP list with cursor-loop and volume bounds."""
+    if isinstance(max_pages, bool) or not isinstance(max_pages, int) or not 1 <= max_pages <= 1_000:
+        raise ValueError("max_pages must be an integer in [1, 1000]")
+    if isinstance(max_items, bool) or not isinstance(max_items, int) or not 1 <= max_items <= 100_000:
+        raise ValueError("max_items must be an integer in [1, 100000]")
+    cursor: str | None = None
+    seen: set[str] = set()
+    collected: list[Any] = []
+    for _ in range(max_pages):
+        page = await list_page(cursor=cursor)
+        items = getattr(page, item_field, None)
+        if not isinstance(items, list):
+            raise ValueError("MCP list response has an invalid item collection")
+        if len(collected) + len(items) > max_items:
+            raise ValueError("MCP catalog exceeded maximum item count")
+        collected.extend(items)
+        next_cursor = getattr(page, "next_cursor", None)
+        if next_cursor is None:
+            return collected
+        if not isinstance(next_cursor, str) or not next_cursor:
+            raise ValueError("MCP list response has an invalid cursor")
+        if next_cursor in seen:
+            raise ValueError("MCP server repeated a pagination cursor")
+        seen.add(next_cursor)
+        cursor = next_cursor
+    raise ValueError("MCP catalog exceeded maximum page count")
+
 def validate_timeout(value: float) -> float:
     """Require a finite, positive deadline no greater than five minutes."""
     if isinstance(value, bool) or not isinstance(value, (int, float)):
@@ -150,13 +179,12 @@ async def inspect(args: argparse.Namespace) -> dict[str, Any]:
 
     async with asyncio.timeout(validate_timeout(args.timeout)):
         async with Client(server) as client:
-            tools_result = await client.list_tools()
-            tools = tools_result.tools
+            tools = await collect_pages(client.list_tools, item_field="tools")
             invalid = validate_catalog_schemas(tools)
 
             capabilities = client.server_capabilities
-            resources = await client.list_resources() if capabilities.resources else None
-            prompts = await client.list_prompts() if capabilities.prompts else None
+            resources = await collect_pages(client.list_resources, item_field="resources") if capabilities.resources else []
+            prompts = await collect_pages(client.list_prompts, item_field="prompts") if capabilities.prompts else []
             info = client.server_info
             return {
                 "probe": "mcp-sdk-v2-readonly",
@@ -169,8 +197,8 @@ async def inspect(args: argparse.Namespace) -> dict[str, Any]:
                 },
                 "counts": {
                     "tools": len(tools),
-                    "resources": len(resources.resources) if resources else 0,
-                    "prompts": len(prompts.prompts) if prompts else 0,
+                    "resources": len(resources),
+                    "prompts": len(prompts),
                 },
                 "tool_schema_fingerprint": schema_fingerprint(tools),
                 "invalid_tool_schemas": invalid,
