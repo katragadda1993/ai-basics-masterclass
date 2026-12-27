@@ -112,11 +112,11 @@ def test_redaction_produces_strict_json_for_non_finite_numbers():
     assert safe["finite"] == 1.25
 
 def test_redaction_bounds_mapping_cardinality_and_key_length():
-    value = {f"field-{index}": index for index in range(1500)}
-    value["authorization"] = "Bearer must-not-leak"
+    value = {"authorization": "Bearer must-not-leak"}
+    value.update({f"field-{index}": index for index in range(1500)})
     safe = redact(value)
     assert len(safe) == 101
-    assert safe["[truncated]"] == "1401 additional fields omitted"
+    assert safe["[truncated]"] == "1400 additional fields omitted"
     assert "authorization" not in safe
     assert "must-not-leak" not in json.dumps(safe)
 
