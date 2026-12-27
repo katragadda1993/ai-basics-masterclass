@@ -455,3 +455,9 @@ The earlier inbox implementation used script-src unsafe-inline despite a nonce p
 | Capability | Status | Evidence / limitation |
 |---|---|---|
 | Grant callback trust-boundary typing | corrected; runtime pending | `GrantCheck` now returns `object` at the type boundary, matching the fact that the callback is untrusted. `_has_grant` remains the enforcement point and accepts only the literal boolean `True`. Existing parameterized negative tests cover truthy integers, strings, lists and mappings. |
+
+## 2026-12-27 — Diagnostic metadata bounds
+
+| Capability | Status | Evidence / limitation |
+|---|---|---|
+| Bounded diagnostic mapping redaction | implemented; runtime pending | Mapping traversal capped at 100 entries, emitted key strings capped at 256 characters, secret-bearing keys redacted and truncation marker emitted. Regression covers a 1,501-entry map with an early secret field. Runtime pytest/lint not run. |
