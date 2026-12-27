@@ -26,7 +26,7 @@ Date: 2026-12-27
 
 ## Verification
 - GitHub source update: succeeded.
-- GitHub read-back: required before reporting completion.
+- GitHub read-back: succeeded; both the test source and session record were fetched after the writes.
 - Local pytest/Ruff/mypy/Docker runtime: not available through the connected repository interface; not run and no pass count claimed.
 - No hosted CI added.
 
