@@ -1,3 +1,18 @@
+## Quality-gate record — 2026-12-28 (durable MCP catalog generations)
+
+- Re-inspected production catalog, approval store, prior A→B→A regression and implementation matrix. The existing monotonic generation was process-local and could not invalidate approval fingerprints across backend restarts or reliably detect a different worker's catalog update.
+- Added optional SQLite-backed catalog state. A shared metadata epoch is incremented transactionally at backend initialization; per-server catalog digest and monotonic revision are persisted. Fingerprints bind content, revision and epoch. Restart invalidates old approvals even when rediscovered content is identical. A worker whose local catalog differs from the shared persisted digest fails closed and must rediscover.
+- Alternatives: persist revision alone (rejected: no restart invalidation); random nonce on every refresh (rejected: harmless identical refreshes invalidate approvals); SQLite epoch plus per-server digest/revision (selected).
+- Changed paths: `agent-platform/agent_platform/mcp/catalog.py`, `agent-platform/tests/test_mcp_catalog_persistence.py`, `agent-platform/IMPLEMENTATION-MATRIX.md`, `agent-platform/STATUS.md`.
+- Commits: implementation `4d7e539f3ffbbf7ddd16e4f076cfb5fe7b7ad9e5`; persistence tests `e36e74c1c29b5a2b644eb59be64ed19269b233e6`; matrix update `76e78f475d21fd5daf2ccd2cf6450347b9a98201`; status update follows.
+- Verification: GitHub source writes and read-back are available. No Python checkout/runtime is exposed here; pytest, Ruff, mypy, compileall and Docker smoke tests were not run. No runtime pass count is claimed.
+- Current public MCP SDK lookup (2026-12-28): official Python SDK v2 docs describe stdio, Streamable HTTP and SSE transports and OAuth client support; SDK v2 is the current documentation line. Production dependency remains v1.30.1 until migration and transport/security tests pass. Sources: https://py.sdk.modelcontextprotocol.io/ and https://github.com/modelcontextprotocol/python-sdk.
+- Benchmark impact: no general coding or Linux kernel benchmark executed; no model, task-success, token, latency or cost improvement claimed.
+- Remaining risks: this durable store is optional and not yet wired into the production dependency container; every worker must share the same SQLite path. The restart test covers the cache layer, while invocation-level persisted-ticket restart integration remains to be added. SQLite shared-path deployment and concurrent-worker tests still need runtime verification.
+- Next: wire `CatalogCache(state_path=...)` into application composition, add invocation-level approval-ticket invalidation across restart, and run focused pytest/Ruff in a real checkout.
+- No hosted CI; curriculum and `workflow-platform/` prototype unchanged; no production-readiness claim.
+
+
 ## Quality-gate record — 2026-12-28 (approval resurrection after catalog rollback)
 
 - Re-inspected the latest production MCP catalog, invocation gate, approval store, grant-revocation regressions and prior status. Found a subtle invalidation gap: approval tickets bound to a content-only catalog hash could become valid again if a server catalog changed A→B→A before the ticket was consumed. A content digest correctly identifies current schema content, but it does not encode the intervening capability change required by the approval invalidation policy.
