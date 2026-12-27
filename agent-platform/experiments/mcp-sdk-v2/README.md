@@ -76,6 +76,9 @@ schemas, successful read calls, wrong-type arguments and unknown-tool
 rejection. It makes no network requests and uses no GitHub credentials.
 The GitHub-shaped fixture is not the official GitHub MCP server.
 
+The integration suite also includes a low-level `Server` fixture that returns three pages from `tools/list` with opaque cursors. It verifies that the v2 `Client` receives each cursor unchanged and that the collector returns all tools in order. The fixture deliberately uses the low-level server because `MCPServer` returns all registered tools in a single page.
+
+
 Run from this directory after `uv sync --extra dev`:
 
 ```bash
