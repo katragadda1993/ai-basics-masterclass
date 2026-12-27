@@ -7,6 +7,7 @@ import math
 import re
 import sqlite3
 import threading
+from pathlib import Path
 from typing import Any
 
 from jsonschema import Draft202012Validator
@@ -225,7 +226,7 @@ class CatalogCache:
             ).fetchone()
         if meta is None or row is None or row["digest"] != digest:
             raise ValueError("MCP catalog changed in another process; refresh discovery")
-        return int(meta["epoch"]), int(row["revision])
+        return int(meta["epoch"]), int(row["revision"])
 
     def _normalize(self, tools: Any, risk_overrides: dict[str, str] | None = None) -> list[dict[str, Any]]:
         if not isinstance(tools, (list, tuple)):
