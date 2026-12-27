@@ -871,3 +871,18 @@
 - Remaining risks: truncation is insertion-order based; callers should pass stable mappings for reproducible snapshots. Full app, lockfile, runtime verification and MCP v2 migration remain outstanding.
 - Next: run pytest -q tests/test_diagnostics.py and the complete quality gate in a real checkout; then proceed with provider tool-call contract tests and MCP SDK v2 in-memory discovery/pagination tests.
 - No hosted CI; curriculum and workflow-platform prototype unchanged; no production-readiness claim.
+
+
+## Quality-gate record — 2026-12-28 (MCP SDK v2 opaque tool pagination)
+
+- Inspected the latest SDK v2 in-memory fixtures, experiment metadata, implementation matrix and prior status. The previous slice covered tool discovery and schema validation but did not exercise a server that actually emits multiple pages. The SDK's high-level MCPServer fixture always returns one page, so it cannot falsify cursor handling.
+- Added a low-level SDK v2 Server fixture whose tools/list handler returns three one-tool pages with deliberately opaque cursors. The test drives the official high-level Client, passes each next_cursor unchanged, and asserts all tools arrive in order and the server sees exactly the expected cursor sequence.
+- Alternatives: test only the one-page MCPServer behavior (rejected: misses pagination); unit-test a hand-written cursor loop without a protocol server (rejected: does not validate wire/client behavior); use low-level Server with opaque cursors and the official Client (selected).
+- Changed paths: agent-platform/experiments/mcp-sdk-v2/test_inmemory_servers.py and agent-platform/IMPLEMENTATION-MATRIX.md.
+- Test commit: f4d22ae81cc4470442b1b48d84a38eaeb0880d6e. Matrix update committed separately.
+- Verification: fetched the updated test file from GitHub and confirmed the three-page fixture and opaque cursor assertions are present. No Python checkout/runtime is exposed through the GitHub connector; pytest, Ruff, mypy and compileall were not run. No runtime pass count is claimed.
+- Current public compatibility check (2026-12-28): official MCP Python SDK release page lists v2.4.1, published 2026-12-21, as latest; official docs specify Python 3.11+ and show Client.list_tools(cursor=...) for pagination. The SDK documentation states ordinary MCPServer returns all tools in one page, while real pagination requires a low-level Server handler. Sources: https://github.com/modelcontextprotocol/python-sdk/releases ; https://py.sdk.modelcontextprotocol.io/client/ ; https://py.sdk.modelcontextprotocol.io/advanced/pagination/.
+- Security/recovery: cursors are opaque and must be passed through unchanged; never parse or synthesize them. The test includes an invalid-cursor server failure path, but no production loop/reconnect behavior is claimed. A malicious server could repeat a cursor indefinitely; production catalog collection still needs a maximum-page/deadline guard before enabling arbitrary remote catalogs.
+- Benchmark impact: no general coding or Linux kernel benchmark executed; no task-success, token, latency or cost improvement claimed.
+- Next: add a bounded production catalog pagination collector with repeated-cursor detection and tests, then route the collected catalog through the existing host-side schema/grant/approval boundary. Keep production SDK v1.30.1 pinned until transport, OAuth and authorization compatibility tests pass.
+- No hosted CI added; curriculum and workflow-platform prototype unchanged; product remains experimental and not production-ready.
