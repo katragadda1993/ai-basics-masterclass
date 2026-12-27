@@ -440,3 +440,10 @@ The earlier inbox implementation used script-src unsafe-inline despite a nonce p
 |---|---|---|
 | MCP invocation helper syntax | corrected in source; runtime pending | Fixed a malformed same-line docstring after the _record_terminal signature. Re-fetched committed file and confirmed the newline/indentation. py_compile/compileall has not run, so parsing is not yet claimed as tested. |
 | Grant callback trust contract | implemented; runtime pending | GrantCheck is typed as returning object; _has_grant accepts only is True. This accurately models an untrusted callback boundary and avoids implying static annotations enforce authorization. Existing four non-boolean negative cases remain authored, runtime pending. |
+
+
+## MCP SDK v2 probe contract extension — 2026-12-27
+
+| Capability | Status | Evidence / limitation |
+|---|---|---|
+| SDK v2 output-schema contract tests | implemented; runtime pending | Tests assert output-schema changes invalidate the deterministic catalog fingerprint, malformed output schemas fail closed, and valid input/output schema pairs pass. Tests are authored in `experiments/mcp-sdk-v2/test_probe.py`; no Python runtime was available in this connector session. |
