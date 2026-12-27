@@ -839,3 +839,20 @@
 - Benchmark impact: none measured; no model benchmark or Linux kernel task was executed. No claim of improved task success, token use or latency.
 - Next concrete milestone: add an in-memory SDK v2 server integration test for discovery, schema validation and pagination, then exercise the shared host-side authorization gate against the v2 connection before considering production dependency migration.
 - No hosted CI added; the curriculum and `workflow-platform/` prototype remain untouched. Product remains experimental and not production-ready.
+
+
+## Quality-gate record — 2026-12-27 (provider capability limit consistency)
+
+- Inspected the latest repository commits, capability probe runner, capability profile, probe tests, README and implementation matrix before changing code.
+- Found an inconsistent provider contract: both `context_limit` and `output_limit` were individually validated as positive integers, but a profile could advertise an output cap larger than the model's declared total context window. This produces an impossible configuration and could mislead downstream token budgeting.
+- Added the same fail-closed invariant to `CapabilityProfile` construction and `CapabilityProbeRunner.run()`. The runner rejects it before any provider callback is invoked.
+- Alternatives: silently clamp output_limit (rejected: changes operator intent and hides provider misconfiguration); preserve both values (rejected: impossible profile); reject the inconsistent pair (selected).
+- Regression tests cover direct profile construction and prove no probe callback runs for invalid limits.
+- Changed paths: `agent-platform/agent_platform/provider_capabilities.py`, `agent-platform/agent_platform/capability_probe.py`, `agent-platform/tests/test_capability_probe.py`, `agent-platform/IMPLEMENTATION-MATRIX.md`, `agent-platform/STATUS.md`.
+- Commits: implementation `8d8e4b051fa1b2cd2bf4d17015e60cfe760ca357`; probe preflight `e80b16b07f428042115d6c1b189743c01a5f7115`; tests `0d7eb6fc537177c5af9c264f1471b1a9014b07a7`; matrix `158ccde9e22fb166901ddf23b7d7711fe59141d8`. Status commit follows.
+- Public protocol check (2026-12-27): official MCP Python SDK release page still lists v2.4.1, published 2026-12-21, as latest. The official SDK v2 docs require Python 3.11+ and describe v1 as maintenance-only. No new SDK release since the prior check. Sources: https://github.com/modelcontextprotocol/python-sdk/releases and https://py.sdk.modelcontextprotocol.io/get-started/installation/.
+- Verification: GitHub fetch/update/read-back are available; local pytest, Ruff, mypy, dependency resolution and runtime smoke tests were not run. No test pass count is claimed.
+- Benchmark impact: no general coding or Linux kernel benchmark executed; no success, latency, token or cost improvement claimed. This change prevents impossible capability metadata and stops network probes for invalid configurations.
+- Remaining risks: no runtime verification; the provider adapter must define whether its context limit represents total tokens or input-only tokens. The product still lacks its complete runnable web/backend/VS Code delivery and a transitive lockfile.
+- Next: run `pytest -q tests/test_capability_probe.py tests/test_capability_probe_limits.py`, then Ruff/mypy and provider protocol contract tests in a real checkout. Do not change the MCP v1 production pin until the v2 transport/security matrix runs.
+- No hosted CI; curriculum and `workflow-platform/` prototype unchanged; no production-readiness claim.
