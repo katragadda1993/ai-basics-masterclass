@@ -461,3 +461,4 @@ The earlier inbox implementation used script-src unsafe-inline despite a nonce p
 | Capability | Status | Evidence / limitation |
 |---|---|---|
 | Bounded diagnostic mapping redaction | implemented; runtime pending | Mapping traversal capped at 100 entries, emitted key strings capped at 256 characters, secret-bearing keys redacted and truncation marker emitted. Regression covers a 1,501-entry map with an early secret field. Runtime pytest/lint not run. |
+| MCP SDK v2 in-memory multi-page tool discovery | implemented; runtime pending | Official SDK v2.4.1 low-level `Server` fixture returns three one-tool pages using opaque cursors; `Client.list_tools(cursor=...)` must pass each cursor unchanged. Test in `experiments/mcp-sdk-v2/test_inmemory_servers.py`; pytest not run. |
