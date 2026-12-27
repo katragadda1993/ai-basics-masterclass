@@ -7,6 +7,7 @@ import math
 import re
 import sqlite3
 import threading
+import uuid
 from pathlib import Path
 from typing import Any
 
@@ -157,6 +158,7 @@ class CatalogCache:
     def __init__(
         self, *, max_tools: int = 256, max_catalog_bytes: int = 2_097_152,
         max_tool_bytes: int = 131_072, state_path: str | None = None,
+        deployment_epoch: str | None = None,
     ) -> None:
         for name, value, maximum in (
             ("max_tools", max_tools, 10_000),
@@ -168,6 +170,15 @@ class CatalogCache:
         self.max_tools = max_tools
         self.max_catalog_bytes = max_catalog_bytes
         self.max_tool_bytes = max_tool_bytes
+        if deployment_epoch is not None and (
+            not isinstance(deployment_epoch, str)
+            or not deployment_epoch.strip()
+            or len(deployment_epoch) > 128
+        ):
+            raise ValueError("deployment_epoch must be a non-empty string of at most 128 characters")
+        # One stable identifier must be shared by every worker in a deployment.
+        # The default remains process-unique for safe single-process restarts.
+        self.deployment_epoch = deployment_epoch or uuid.uuid4().hex
         self.state_path = state_path
         self._items: dict[str, tuple[str, list[dict[str, Any]]]] = {}
         # Monotonic per-server generations prevent an A→B→A catalog change
@@ -186,27 +197,46 @@ class CatalogCache:
         return db
 
     def _initialize_state(self) -> None:
-        """Persist generations and rotate a durable epoch on every process start.
+        """Rotate the durable epoch once per deployment, not once per worker.
 
-        A new process must invalidate all tickets issued by a prior process,
-        even when the discovered catalog content is byte-for-byte identical.
-        SQLite serializes epoch updates across workers sharing this database.
+        Every worker in a deployment must receive the same deployment_epoch.
+        A new deployment identifier increments the shared epoch exactly once,
+        invalidating approvals from the prior deployment without making workers
+        invalidate one another during a rolling or concurrent startup.
         """
         with self._state_connect() as db:
             db.execute("PRAGMA journal_mode=WAL")
             db.execute(
                 "CREATE TABLE IF NOT EXISTS mcp_catalog_meta "
-                "(singleton INTEGER PRIMARY KEY CHECK(singleton=1), epoch INTEGER NOT NULL)"
+                "(singleton INTEGER PRIMARY KEY CHECK(singleton=1), epoch INTEGER NOT NULL, "
+                "deployment_epoch TEXT NOT NULL DEFAULT '')"
             )
+            columns = {row["name"] for row in db.execute(
+                "PRAGMA table_info(mcp_catalog_meta)"
+            ).fetchall()}
+            if "deployment_epoch" not in columns:
+                db.execute(
+                    "ALTER TABLE mcp_catalog_meta ADD COLUMN deployment_epoch "
+                    "TEXT NOT NULL DEFAULT ''"
+                )
             db.execute(
                 "CREATE TABLE IF NOT EXISTS mcp_catalog_generations "
                 "(server_id TEXT PRIMARY KEY, digest TEXT NOT NULL, revision INTEGER NOT NULL)"
             )
             db.execute("BEGIN IMMEDIATE")
             db.execute(
-                "INSERT OR IGNORE INTO mcp_catalog_meta(singleton, epoch) VALUES(1, 0)"
+                "INSERT OR IGNORE INTO mcp_catalog_meta"
+                "(singleton, epoch, deployment_epoch) VALUES(1, 0, '')"
             )
-            db.execute("UPDATE mcp_catalog_meta SET epoch=epoch+1 WHERE singleton=1")
+            current = db.execute(
+                "SELECT epoch, deployment_epoch FROM mcp_catalog_meta WHERE singleton=1"
+            ).fetchone()
+            if current["deployment_epoch"] != self.deployment_epoch:
+                db.execute(
+                    "UPDATE mcp_catalog_meta SET epoch=epoch+1, deployment_epoch=? "
+                    "WHERE singleton=1",
+                    (self.deployment_epoch,),
+                )
             self._epoch = int(db.execute(
                 "SELECT epoch FROM mcp_catalog_meta WHERE singleton=1"
             ).fetchone()["epoch"])
