@@ -99,6 +99,13 @@ class CapabilityProbeRunner:
                 )
 
 
+        if (
+            context_limit is not None
+            and output_limit is not None
+            and output_limit > context_limit
+        ):
+            raise ValueError("output_limit cannot exceed context_limit")
+
         invalid_names = [
             name for name in probes
             if not isinstance(name, str) or not name or name not in SUPPORTED_FEATURES
