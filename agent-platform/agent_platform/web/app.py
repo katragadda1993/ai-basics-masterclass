@@ -26,6 +26,7 @@ def create_app(
     csrf_secret: bytes,
     cookie_secure: bool = True,
     session_ttl_seconds: int = 28_800,
+    catalog_deployment_epoch: str | None = None,
 ) -> FastAPI:
     """Create the approval UI/API with durable SQLite stores.
 
@@ -40,11 +41,21 @@ def create_app(
 
     sessions = SQLiteSessionStore(str(path), ttl_seconds=session_ttl_seconds)
     approvals = SQLiteApprovalStore(str(path))
+    # Catalog generations and approval tickets share one durable database.
+    # Supply the same catalog_deployment_epoch to every worker in a deployment;
+    # changing it on a new deployment invalidates tickets from the old one.
+    from agent_platform.mcp.catalog import CatalogCache
+
+    catalog = CatalogCache(
+        state_path=str(path), deployment_epoch=catalog_deployment_epoch,
+    )
     require_session = approval_session_dependency(sessions)
 
     app = FastAPI(title="Local Agent Platform", version="0.1.0")
     app.state.session_store = sessions
     app.state.approval_store = approvals
+    app.state.mcp_catalog = catalog
+    app.state.catalog_deployment_epoch = catalog.deployment_epoch
     app.state.cookie_secure = cookie_secure
 
     @app.get("/healthz", tags=["operations"])
