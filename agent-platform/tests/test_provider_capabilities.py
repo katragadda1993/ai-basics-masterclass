@@ -84,3 +84,25 @@ def test_streaming_tool_delta_capability_is_independent():
     )
     assert profile.features["streaming"] is Support.SUPPORTED
     assert profile.features["streaming_tool_deltas"] is Support.UNSUPPORTED
+
+
+
+def test_probe_diagnostic_record_redacts_secrets_in_all_free_form_fields():
+    from agent_platform.diagnostics.traces import DiagnosticTrace
+
+    trace = DiagnosticTrace(
+        trace_id="trace-safe",
+        task_id="task-safe",
+        stage="model_call",
+        outcome="failed",
+        provider_id="https://user:password@example.test",
+        model_id="model?access_token=private-value",
+        api_protocol="chat_completions",
+        error_code="api_key=secret-value",
+        error_summary="request failed",
+    )
+    record = trace.to_record()
+    serialized = str(record)
+    for secret in ("password", "private-value", "secret-value"):
+        assert secret not in serialized
+    assert "[REDACTED]" in serialized
