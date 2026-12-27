@@ -165,3 +165,54 @@ def test_schema_validation_accepts_valid_input_and_output_schemas():
     from probe import validate_catalog_schemas
 
     assert validate_catalog_schemas([tool()]) == []
+
+
+@pytest.mark.asyncio
+async def test_collect_pages_preserves_opaque_cursors_and_collects_last_page():
+    from types import SimpleNamespace
+    from probe import collect_pages
+    calls = []
+    pages = {None: SimpleNamespace(tools=["a"], next_cursor="opaque::two"), "opaque::two": SimpleNamespace(tools=["b"], next_cursor="opaque::three"), "opaque::three": SimpleNamespace(tools=["c"], next_cursor=None)}
+    async def list_page(*, cursor):
+        calls.append(cursor)
+        return pages[cursor]
+    assert await collect_pages(list_page, item_field="tools") == ["a", "b", "c"]
+    assert calls == [None, "opaque::two", "opaque::three"]
+
+
+@pytest.mark.asyncio
+async def test_collect_pages_rejects_repeated_cursor():
+    from types import SimpleNamespace
+    from probe import collect_pages
+    async def list_page(*, cursor):
+        return SimpleNamespace(tools=["item"], next_cursor="same")
+    with pytest.raises(ValueError, match="repeated"):
+        await collect_pages(list_page, item_field="tools")
+
+
+@pytest.mark.asyncio
+async def test_collect_pages_rejects_page_and_item_budgets():
+    from types import SimpleNamespace
+    from probe import collect_pages
+    async def many_pages(*, cursor):
+        return SimpleNamespace(tools=["item"], next_cursor=f"next-{cursor}")
+    with pytest.raises(ValueError, match="maximum page count"):
+        await collect_pages(many_pages, item_field="tools", max_pages=2)
+    async def too_many_items(*, cursor):
+        return SimpleNamespace(tools=["a", "b"], next_cursor=None)
+    with pytest.raises(ValueError, match="maximum item count"):
+        await collect_pages(too_many_items, item_field="tools", max_items=1)
+
+
+@pytest.mark.asyncio
+async def test_collect_pages_rejects_malformed_cursor_and_collection():
+    from types import SimpleNamespace
+    from probe import collect_pages
+    async def bad_cursor(*, cursor):
+        return SimpleNamespace(tools=["a"], next_cursor=42)
+    with pytest.raises(ValueError, match="invalid cursor"):
+        await collect_pages(bad_cursor, item_field="tools")
+    async def bad_collection(*, cursor):
+        return SimpleNamespace(tools=None, next_cursor=None)
+    with pytest.raises(ValueError, match="invalid item collection"):
+        await collect_pages(bad_collection, item_field="tools")
