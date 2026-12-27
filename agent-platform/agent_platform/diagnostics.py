@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import math
 import re
+from itertools import islice
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from enum import StrEnum
@@ -63,10 +64,17 @@ def redact(value: Any, *, depth: int = 0) -> Any:
     if depth > 12:
         return "[depth-limited]"
     if isinstance(value, Mapping):
-        return {
-            str(k): "[REDACTED]" if _SECRET_KEY.search(str(k)) else redact(v, depth=depth + 1)
-            for k, v in value.items()
-        }
+        # Bound cardinality and key size: untrusted metadata must not create
+        # arbitrarily large diagnostic events.
+        result: dict[str, Any] = {}
+        for key, item in islice(value.items(), 100):
+            raw_key = str(key)
+            secret_key = bool(_SECRET_KEY.search(raw_key))
+            safe_key = "[REDACTED]" if secret_key else _redact_string(raw_key)[:256]
+            result[safe_key] = "[REDACTED]" if secret_key else redact(item, depth=depth + 1)
+        if len(value) > 100:
+            result["[truncated]"] = f"{len(value) - 100} additional fields omitted"
+        return result
     if isinstance(value, (list, tuple)):
         return [redact(v, depth=depth + 1) for v in value[:100]]
     if isinstance(value, str):
