@@ -856,3 +856,18 @@
 - Remaining risks: no runtime verification; the provider adapter must define whether its context limit represents total tokens or input-only tokens. The product still lacks its complete runnable web/backend/VS Code delivery and a transitive lockfile.
 - Next: run `pytest -q tests/test_capability_probe.py tests/test_capability_probe_limits.py`, then Ruff/mypy and provider protocol contract tests in a real checkout. Do not change the MCP v1 production pin until the v2 transport/security matrix runs.
 - No hosted CI; curriculum and `workflow-platform/` prototype unchanged; no production-readiness claim.
+
+## Quality-gate record — 2026-12-27 (bounded diagnostic metadata)
+
+- Inspected current main and read the diagnostic serializer plus regression suite. Found recursive redaction bounded depth, list cardinality and string length, but Mapping values were copied without a field-count limit. Untrusted metadata could therefore create arbitrarily large diagnostic records.
+- Bounded mapping traversal to 100 entries, key strings to 256 characters, redacted secret-bearing keys and added a truncation marker. Used itertools.islice so the redactor does not materialize the complete mapping first.
+- Alternatives: truncate serialized JSON after the fact (rejected: may cut secrets/JSON structure); cap only values (rejected: map cardinality and keys remain unbounded); bound mapping traversal and key size before output (selected).
+- Added regression coverage for a 1,501-entry mapping, an early authorization field and a 1,000-character key. Runtime tests were not executed.
+- Changed paths: agent-platform/agent_platform/diagnostics.py, agent-platform/tests/test_diagnostics.py, agent-platform/IMPLEMENTATION-MATRIX.md, agent-platform/STATUS.md.
+- Commits: implementation e73aca99c3a634b38ae3121d2f21e76a8e6e746f; tests d0a8837f7343be95a3a631ad6d15a710175322e7 and f8c0975c803d539d89cf3392ad9608e05210386e; matrix and status follow.
+- Public MCP check (2026-12-27): official Python SDK releases list v2.4.1 (2026-12-21) as latest; v2 is stable and v1 maintenance-only. v2 requires Python 3.11+ and supports stdio, Streamable HTTP, SSE and OAuth client functionality. Production dependency remains pinned to v1.30.1 pending compatibility tests. Sources: https://github.com/modelcontextprotocol/python-sdk/releases and https://py.sdk.modelcontextprotocol.io/get-started/installation/.
+- Verification: GitHub reads, updates and subsequent read-back are available. pytest, Ruff, mypy, dependency resolution and runtime smoke tests were not run; no pass count is claimed.
+- Benchmark impact: none measured; no coding or Linux kernel benchmark run, and no token/latency/cost claim.
+- Remaining risks: truncation is insertion-order based; callers should pass stable mappings for reproducible snapshots. Full app, lockfile, runtime verification and MCP v2 migration remain outstanding.
+- Next: run pytest -q tests/test_diagnostics.py and the complete quality gate in a real checkout; then proceed with provider tool-call contract tests and MCP SDK v2 in-memory discovery/pagination tests.
+- No hosted CI; curriculum and workflow-platform prototype unchanged; no production-readiness claim.
