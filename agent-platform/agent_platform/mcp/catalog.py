@@ -5,6 +5,7 @@ import hashlib
 import json
 import math
 import re
+import sqlite3
 import threading
 from typing import Any
 
@@ -154,7 +155,7 @@ class CatalogCache:
 
     def __init__(
         self, *, max_tools: int = 256, max_catalog_bytes: int = 2_097_152,
-        max_tool_bytes: int = 131_072,
+        max_tool_bytes: int = 131_072, state_path: str | None = None,
     ) -> None:
         for name, value, maximum in (
             ("max_tools", max_tools, 10_000),
@@ -166,12 +167,65 @@ class CatalogCache:
         self.max_tools = max_tools
         self.max_catalog_bytes = max_catalog_bytes
         self.max_tool_bytes = max_tool_bytes
+        self.state_path = state_path
         self._items: dict[str, tuple[str, list[dict[str, Any]]]] = {}
         # Monotonic per-server generations prevent an A→B→A catalog change
         # from resurrecting an approval issued against the original A policy.
         self._revisions: dict[str, int] = {}
+        self._epoch = 0
         # Protect catalog replacement and authorization-relevant reads.
         self._lock = threading.RLock()
+        if self.state_path is not None:
+            self._initialize_state()
+    
+    def _state_connect(self) -> sqlite3.Connection:
+        assert self.state_path is not None
+        db = sqlite3.connect(self.state_path, timeout=10, isolation_level=None)
+        db.row_factory = sqlite3.Row
+        return db
+
+    def _initialize_state(self) -> None:
+        """Persist generations and rotate a durable epoch on every process start.
+
+        A new process must invalidate all tickets issued by a prior process,
+        even when the discovered catalog content is byte-for-byte identical.
+        SQLite serializes epoch updates across workers sharing this database.
+        """
+        with self._state_connect() as db:
+            db.execute("PRAGMA journal_mode=WAL")
+            db.execute(
+                "CREATE TABLE IF NOT EXISTS mcp_catalog_meta "
+                "(singleton INTEGER PRIMARY KEY CHECK(singleton=1), epoch INTEGER NOT NULL)"
+            )
+            db.execute(
+                "CREATE TABLE IF NOT EXISTS mcp_catalog_generations "
+                "(server_id TEXT PRIMARY KEY, digest TEXT NOT NULL, revision INTEGER NOT NULL)"
+            )
+            db.execute("BEGIN IMMEDIATE")
+            db.execute(
+                "INSERT OR IGNORE INTO mcp_catalog_meta(singleton, epoch) VALUES(1, 0)"
+            )
+            db.execute("UPDATE mcp_catalog_meta SET epoch=epoch+1 WHERE singleton=1")
+            self._epoch = int(db.execute(
+                "SELECT epoch FROM mcp_catalog_meta WHERE singleton=1"
+            ).fetchone()["epoch"])
+            db.execute("COMMIT")
+
+    def _persistent_generation(self, server_id: str, digest: str) -> tuple[int, int]:
+        """Return current (epoch, revision); reject a stale local catalog snapshot."""
+        if self.state_path is None:
+            return self._epoch, self._revisions[server_id]
+        with self._state_connect() as db:
+            meta = db.execute(
+                "SELECT epoch FROM mcp_catalog_meta WHERE singleton=1"
+            ).fetchone()
+            row = db.execute(
+                "SELECT digest, revision FROM mcp_catalog_generations WHERE server_id=?",
+                (server_id,),
+            ).fetchone()
+        if meta is None or row is None or row["digest"] != digest:
+            raise ValueError("MCP catalog changed in another process; refresh discovery")
+        return int(meta["epoch"]), int(row["revision])
 
     def _normalize(self, tools: Any, risk_overrides: dict[str, str] | None = None) -> list[dict[str, Any]]:
         if not isinstance(tools, (list, tuple)):
@@ -253,16 +307,36 @@ class CatalogCache:
             raise ValueError("MCP tool catalog exceeded the aggregate size limit")
         digest = hashlib.sha256(encoded.encode()).hexdigest()
         with self._lock:
-            changed = server_id not in self._items or self._items[server_id][0] != digest
-            if changed:
-                self._revisions[server_id] = self._revisions.get(server_id, 0) + 1
+            if self.state_path is None:
+                changed = server_id not in self._items or self._items[server_id][0] != digest
+                if changed:
+                    self._revisions[server_id] = self._revisions.get(server_id, 0) + 1
+            else:
+                with self._state_connect() as db:
+                    db.execute("BEGIN IMMEDIATE")
+                    prior = db.execute(
+                        "SELECT digest, revision FROM mcp_catalog_generations WHERE server_id=?",
+                        (server_id,),
+                    ).fetchone()
+                    changed = prior is None or prior["digest"] != digest
+                    revision = 1 if prior is None else int(prior["revision"]) + int(changed)
+                    db.execute(
+                        "INSERT INTO mcp_catalog_generations(server_id,digest,revision) VALUES(?,?,?) "
+                        "ON CONFLICT(server_id) DO UPDATE SET digest=excluded.digest, revision=excluded.revision",
+                        (server_id, digest, revision),
+                    )
+                    db.execute("COMMIT")
+                    self._revisions[server_id] = revision
             self._items[server_id] = (digest, rows)
             return changed
 
     def _policy_fingerprint(self, server_id: str, content_digest: str) -> str:
-        revision = self._revisions[server_id]
+        if self.state_path is None:
+            epoch, revision = self._epoch, self._revisions[server_id]
+        else:
+            epoch, revision = self._persistent_generation(server_id, content_digest)
         material = json.dumps(
-            {"content": content_digest, "revision": revision},
+            {"content": content_digest, "epoch": epoch, "revision": revision},
             sort_keys=True, separators=(",", ":"),
         ).encode("utf-8")
         return hashlib.sha256(material).hexdigest()
