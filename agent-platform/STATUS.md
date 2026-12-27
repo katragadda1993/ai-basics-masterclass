@@ -1,3 +1,18 @@
+## Quality-gate record — 2026-12-28 (approval resurrection after catalog rollback)
+
+- Re-inspected the latest production MCP catalog, invocation gate, approval store, grant-revocation regressions and prior status. Found a subtle invalidation gap: approval tickets bound to a content-only catalog hash could become valid again if a server catalog changed A→B→A before the ticket was consumed. A content digest correctly identifies current schema content, but it does not encode the intervening capability change required by the approval invalidation policy.
+- Kept deterministic content identity separate from authorization freshness. CatalogCache now maintains a monotonic per-server generation that advances only when normalized catalog content changes. The policy fingerprint used by approval snapshots is SHA-256 over the content digest plus generation. Identical refreshes do not advance the generation; any actual change permanently invalidates earlier tickets even if old content is later restored.
+- Added tests proving an approved ticket cannot be replayed after A→B→A, and transport receives zero calls. Existing snapshot and fingerprint APIs now return the revision-bound policy fingerprint; the underlying catalog content digest remains deterministic.
+- Alternatives: content hash only (rejected: A→B→A resurrects old approvals); random nonce per refresh (rejected: invalidates approvals on harmless identical refreshes and makes behavior nondeterministic); monotonic per-server generation advanced only on content changes (selected).
+- Changed paths: `agent-platform/agent_platform/mcp/catalog.py`, `agent-platform/tests/test_mcp_catalog_revision_approval.py`, `agent-platform/IMPLEMENTATION-MATRIX.md`, `agent-platform/STATUS.md`.
+- Commits: catalog implementation `f6ae4de63b59c7884f7b115366dabfaa6e63a1c3`; regression `933b39ffc3d85d992a06ff49b32fa9efd82ce5a4`; matrix `19818104e03956ce4ff581574b1290f42bc32968`; status update follows.
+- Verification: GitHub source reads, commits and subsequent read-back are available. No local checkout/runtime is exposed by the repository connector; pytest, Ruff, mypy, compileall and Docker smoke tests were not run. No runtime pass count is claimed.
+- Public compatibility check (2026-12-28): official MCP Python SDK release page still lists v2.4.1 (2026-12-21) as current. SDK v2 is the stable line, speaks protocol revision 2026-07-28 and negotiates older clients; v1 is maintenance-only. Do not infer production migration from the isolated v2 probe. Sources: https://github.com/modelcontextprotocol/python-sdk/releases and https://py.sdk.modelcontextprotocol.io/.
+- Benchmark impact: no general coding or Linux kernel benchmark executed; no task-success, token, latency or cost improvement claimed. This closes an approval-freshness edge case in the MCP security boundary.
+- Remaining risks: the per-server generation is process-local; production catalog persistence/restart semantics must preserve its generation or rotate a durable server epoch on startup. Catalog refresh and approval dispatch still need cross-process consistency if multiple backend workers share a catalog. Runtime regression tests and full MCP integration acceptance remain mandatory.
+- Next: persist the catalog generation/epoch alongside catalog fingerprints and test restart/worker invalidation; then execute `pytest -q tests/test_mcp_catalog_revision_approval.py tests/test_mcp_invocation.py tests/test_mcp_grant_revocation.py` and Ruff in a real checkout. Continue connecting the catalog cache to actual MCP lifecycle discovery.
+- No hosted CI; curriculum and `workflow-platform/` prototype unchanged; no production-readiness claim.
+
 
 
 ## Quality-gate record — 2026-12-27 (grant callback type-contract drift)
