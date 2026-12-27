@@ -50,6 +50,12 @@ class CapabilityProfile:
                 isinstance(value, bool) or not isinstance(value, int) or value <= 0
             ):
                 raise ValueError(f"{field} must be a positive integer or None")
+        if (
+            self.context_limit is not None
+            and self.output_limit is not None
+            and self.output_limit > self.context_limit
+        ):
+            raise ValueError("output_limit cannot exceed context_limit")
         unknown = set(self.features) - set(_FEATURES)
         if unknown:
             raise ValueError(f"unknown capability keys: {', '.join(sorted(unknown))}")
