@@ -1,3 +1,18 @@
+
+
+## Quality-gate record — 2026-12-27 (grant callback type-contract drift)
+
+- Re-inspected the latest MCP invocation implementation, grant-revocation tests, status and implementation matrix. Found a small but meaningful contract drift: `_has_grant` correctly accepted only the literal boolean `True`, and the status/matrix described the callback as untrusted `object`, but the public `GrantCheck` alias still advertised `bool`. That annotation could encourage adapters to hide unsafe truthy values through coercion or obscure the actual runtime trust boundary.
+- Changed only the callback return annotation to `object`; runtime enforcement remains strict identity with `True`. No authorization behavior was weakened.
+- Alternatives: keep `bool` (rejected: misrepresents the external trust boundary); coerce callback results with `bool(...)` (rejected: turns truthy untrusted values into grants); accept `object` and enforce literal `True` at runtime (selected).
+- Changed paths: `agent-platform/agent_platform/mcp/invocation.py`, `agent-platform/IMPLEMENTATION-MATRIX.md`, `agent-platform/STATUS.md`.
+- Implementation commit: `9a11dcb4680de53df3c7b55875b247f5f7bde77d`. Matrix and status updates are committed separately below.
+- Verification: current GitHub source was fetched; the edit was applied against its exact blob SHA. Runtime pytest, Ruff, mypy and py_compile were not run because the connected repository interface does not expose a checkout/runtime. GitHub read-back remains the available verification. No test pass count is claimed.
+- Public compatibility check (2026-12-27): official MCP Python SDK release page lists v2.4.1 (2026-12-21) as current; SDK v2 is stable and v1 maintenance-only. Keep the product's v1.30.1 pin until its own transport/security compatibility suite is executed; the isolated v2.4.1 experiment is not evidence of production migration. Sources: https://github.com/modelcontextprotocol/python-sdk/releases and https://py.sdk.modelcontextprotocol.io/migration/.
+- Benchmark impact: no coding or Linux kernel benchmark executed; no task-success, token, latency or cost improvement claimed. This correction improves interface truthfulness, not measured agent performance.
+- Remaining risks: a grant revoked after the remote call begins cannot retract an in-flight operation; callback storage must provide a current, thread/process-safe authorization view. The local test suite, mock/GitHub MCP integration suite, and full provider capability contract suite remain unexecuted in this environment.
+- Next: run `pytest -q tests/test_mcp_grant_revocation.py tests/test_mcp_invocation.py` and `ruff check agent_platform/mcp/invocation.py` in a real checkout, then define and test a versioned grant-provider consistency/dispatch lease contract if cross-process revocation is required.
+- No hosted CI; curriculum and `workflow-platform/` prototype unchanged; no production-readiness claim.
 ## Quality-gate record — 2026-12-27 (grant revalidation inside scheduled MCP dispatch)
 
 - Inspected the current invocation gate and grant-revocation regressions. The gate rechecked the grant before calling connection_for, but then passed a coroutine to asyncio.wait_for, which schedules it as a task. A synchronous connection lookup could revoke the grant after the preflight check and before the scheduled transport coroutine began.
