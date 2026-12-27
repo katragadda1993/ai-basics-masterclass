@@ -57,3 +57,19 @@ def test_decision_requires_session_bound_csrf(tmp_path):
         headers={"X-CSRF-Token": csrf},
     )
     assert missing.status_code == 404
+
+
+def test_app_factory_wires_shared_durable_catalog_epoch(tmp_path):
+    database = tmp_path / "shared.sqlite3"
+    first = create_app(
+        database, csrf_secret=b"a" * 32, cookie_secure=False,
+        catalog_deployment_epoch="deployment-2026-12-28",
+    )
+    second = create_app(
+        database, csrf_secret=b"b" * 32, cookie_secure=False,
+        catalog_deployment_epoch="deployment-2026-12-28",
+    )
+
+    assert first.state.mcp_catalog.state_path == str(database)
+    assert second.state.mcp_catalog.state_path == str(database)
+    assert first.state.catalog_deployment_epoch == second.state.catalog_deployment_epoch
