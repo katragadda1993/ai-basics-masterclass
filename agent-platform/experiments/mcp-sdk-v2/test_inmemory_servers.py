@@ -91,3 +91,50 @@ async def test_unknown_tool_is_rejected_by_protocol_client(
     async with Client(local_test_server, raise_exceptions=True) as client:
         with pytest.raises(Exception):
             await client.call_tool("delete_everything", {})
+
+@pytest.mark.asyncio
+async def test_low_level_server_paginates_tools_with_opaque_cursors():
+    """Exercise real multi-page tools/list through the SDK v2 Client."""
+    from mcp import types
+    from mcp.server import Server, ServerRequestContext
+
+    names = ["lookup_alpha", "lookup_beta", "lookup_gamma"]
+    cursors_seen: list[str | None] = []
+
+    async def list_tools(
+        ctx: ServerRequestContext, params: types.PaginatedRequestParams | None
+    ) -> types.ListToolsResult:
+        cursor = params.cursor if params is not None else None
+        cursors_seen.append(cursor)
+        offsets = {None: 0, "opaque:page-two": 1, "opaque:page-three": 2}
+        if cursor not in offsets:
+            raise ValueError("unknown cursor")
+        offset = offsets[cursor]
+        page = [
+            types.Tool(
+                name=names[offset],
+                description="Read-only pagination fixture",
+                input_schema={"type": "object", "properties": {}},
+            )
+        ]
+        next_cursor = (
+            "opaque:page-two" if offset == 0
+            else "opaque:page-three" if offset == 1
+            else None
+        )
+        return types.ListToolsResult(tools=page, next_cursor=next_cursor)
+
+    server = Server("paginated-tools-fixture", on_list_tools=list_tools)
+    async with Client(server, raise_exceptions=True) as client:
+        collected: list[str] = []
+        cursor: str | None = None
+        while True:
+            page = await client.list_tools(cursor=cursor)
+            collected.extend(tool.name for tool in page.tools)
+            if page.next_cursor is None:
+                break
+            cursor = page.next_cursor
+
+    assert collected == names
+    assert cursors_seen == [None, "opaque:page-two", "opaque:page-three"]
+
