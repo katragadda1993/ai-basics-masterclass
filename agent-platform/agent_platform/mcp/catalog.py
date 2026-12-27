@@ -167,6 +167,9 @@ class CatalogCache:
         self.max_catalog_bytes = max_catalog_bytes
         self.max_tool_bytes = max_tool_bytes
         self._items: dict[str, tuple[str, list[dict[str, Any]]]] = {}
+        # Monotonic per-server generations prevent an A→B→A catalog change
+        # from resurrecting an approval issued against the original A policy.
+        self._revisions: dict[str, int] = {}
         # Protect catalog replacement and authorization-relevant reads.
         self._lock = threading.RLock()
 
@@ -251,14 +254,29 @@ class CatalogCache:
         digest = hashlib.sha256(encoded.encode()).hexdigest()
         with self._lock:
             changed = server_id not in self._items or self._items[server_id][0] != digest
+            if changed:
+                self._revisions[server_id] = self._revisions.get(server_id, 0) + 1
             self._items[server_id] = (digest, rows)
             return changed
 
+    def _policy_fingerprint(self, server_id: str, content_digest: str) -> str:
+        revision = self._revisions[server_id]
+        material = json.dumps(
+            {"content": content_digest, "revision": revision},
+            sort_keys=True, separators=(",", ":"),
+        ).encode("utf-8")
+        return hashlib.sha256(material).hexdigest()
+
     def fingerprint(self, server_id: str) -> str:
-        """Return the current digest of schemas and operator-owned risk labels."""
+        """Return a revision-bound policy fingerprint for approval tickets.
+
+        Content-identical refreshes keep the generation. Any actual catalog
+        change advances it, so reverting to older content cannot revive tickets.
+        """
         with self._lock:
             try:
-                return self._items[server_id][0]
+                digest = self._items[server_id][0]
+                return self._policy_fingerprint(server_id, digest)
             except KeyError as exc:
                 raise ValueError(f"unknown MCP server catalog {server_id!r}") from exc
 
@@ -279,7 +297,7 @@ class CatalogCache:
             tool = next((row for row in item[1] if row.get("name") == tool_name), None)
             if tool is None:
                 return None
-            return item[0], copy.deepcopy(tool)
+            return self._policy_fingerprint(server_id, item[0]), copy.deepcopy(tool)
 
     def validate_arguments(self, server_id: str, tool_name: str, arguments: Any) -> dict[str, Any]:
         """Validate untrusted model-supplied arguments; this is not authorization."""
