@@ -886,3 +886,17 @@
 - Benchmark impact: no general coding or Linux kernel benchmark executed; no task-success, token, latency or cost improvement claimed.
 - Next: add a bounded production catalog pagination collector with repeated-cursor detection and tests, then route the collected catalog through the existing host-side schema/grant/approval boundary. Keep production SDK v1.30.1 pinned until transport, OAuth and authorization compatibility tests pass.
 - No hosted CI added; curriculum and workflow-platform prototype unchanged; product remains experimental and not production-ready.
+
+
+## Quality-gate record — 2026-12-28 (bounded MCP SDK v2 catalog pagination)
+
+- Re-inspected the latest SDK v2 probe, integration fixture, README, implementation matrix and status. The integration fixture proved the SDK client could page, but the actual read-only probe called `list_tools`, `list_resources` and `list_prompts` only once, silently missing subsequent pages on servers that paginate.
+- Added a shared bounded collector and wired all three catalog operations through it. It passes opaque cursors unchanged, includes the last page, rejects repeated/empty/non-string cursors and malformed item collections, and caps each catalog at 100 pages and 10,000 items by default. The existing overall probe deadline bounds total elapsed time.
+- Alternatives: keep first-page-only discovery (rejected: incomplete tool visibility); unbounded loop (rejected: hostile server can cause resource exhaustion); bounded generic pagination shared across all list methods (selected: protocol-correct, compact and testable).
+- Changed paths: `agent-platform/experiments/mcp-sdk-v2/probe.py`, `agent-platform/experiments/mcp-sdk-v2/test_probe.py`, `agent-platform/experiments/mcp-sdk-v2/README.md`, `agent-platform/IMPLEMENTATION-MATRIX.md`, `agent-platform/STATUS.md`.
+- Implementation commit: `7e1f0d950b37a6d4033f9b8950d7869bdfe55c4f`; tests: `d6b077292a0eb7c5377e02be656699e0d030bfd3`. Documentation and status updates committed separately.
+- Verification: GitHub source read-back and commit metadata are available; local pytest, Ruff, mypy, py_compile, dependency installation and Docker smoke tests were not run because no repository checkout/runtime is exposed. No test pass count is claimed.
+- Adversarial cases covered by authored tests: repeated cursor loop, cursor type corruption, invalid page collection, page exhaustion and item exhaustion. Overall timeout remains the external deadline; per-page cancellation and transport reconnect remain outside this isolated probe.
+- Benchmark impact: no coding or Linux kernel benchmark was run; no task-success, token, latency or cost improvement claimed. This is catalog completeness and denial-of-service hardening, not an agent benchmark result.
+- Remaining risks: catalog fingerprinting still occurs after full bounded collection; catalog contents are not yet integrated with production host cache invalidation or authorization refresh. SDK v2 remains isolated, and no live GitHub MCP server is configured.
+- Next: run the isolated pytest suite in a clean Python 3.11+ environment, then connect the bounded collector to the production catalog-cache boundary and test invalidation on server capability changes. No hosted CI; curriculum and workflow-platform prototype unchanged; no production-readiness claim.
