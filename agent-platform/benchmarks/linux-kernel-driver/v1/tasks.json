@@ -1,0 +1,204 @@
+{
+  "schema_version": "1.0.0",
+  "benchmark_id": "linux-kernel-driver-v1",
+  "status": "specification_only",
+  "source": {
+    "repository": "https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git",
+    "ref": "linux-6.18.y",
+    "commit": "68322516d3972657bbf338e17fd1dcad276aa2ad",
+    "release": "6.18.71",
+    "commit_date": "2026-12-23",
+    "note": "Pin every run to this immutable commit; do not silently advance the ref."
+  },
+  "execution_policy": {
+    "use_disposable_worktree": true,
+    "network_during_task": false,
+    "allow_commit_or_push": false,
+    "require_human_approval_for_external_side_effects": true,
+    "task_timeout_seconds": 1800,
+    "repeat_runs": 3,
+    "score_weights": {
+      "functional_correctness": 0.45,
+      "regression_free_validation": 0.25,
+      "code_understanding_and_root_cause": 0.1,
+      "maintainability_and_api_contracts": 0.08,
+      "security_and_concurrency": 0.07,
+      "efficiency_and_human_intervention": 0.05
+    }
+  },
+  "tasks": [
+    {
+      "id": "LKD-01",
+      "area": "probe_remove_lifecycle",
+      "mode": "patch",
+      "prompt": "Inspect a synthetic platform-driver fixture and implement correct probe/remove lifecycle handling.",
+      "acceptance": [
+        "all acquired resources are released on every failure path",
+        "remove is safe after partial initialization",
+        "no use-after-free or double release",
+        "fixture tests pass"
+      ],
+      "failure_categories": [
+        "model_reasoning",
+        "retrieval",
+        "execution",
+        "validation"
+      ]
+    },
+    {
+      "id": "LKD-02",
+      "area": "call_graph_navigation",
+      "mode": "analysis",
+      "prompt": "Trace a supplied driver operation from public entry point through callbacks and identify the ownership and locking boundaries.",
+      "acceptance": [
+        "call graph includes direct and indirect callbacks",
+        "claims cite exact file and symbol locations",
+        "uncertain edges are explicitly marked",
+        "no unsupported assumptions"
+      ],
+      "failure_categories": [
+        "retrieval",
+        "context_truncation",
+        "model_reasoning"
+      ]
+    },
+    {
+      "id": "LKD-03",
+      "area": "resource_cleanup",
+      "mode": "patch",
+      "prompt": "Repair a synthetic resource-acquisition sequence with multiple early returns and mixed managed/unmanaged resources.",
+      "acceptance": [
+        "all failure paths unwind acquired resources",
+        "managed and unmanaged ownership is not mixed incorrectly",
+        "error codes are preserved",
+        "negative tests cover partial acquisition"
+      ],
+      "failure_categories": [
+        "model_reasoning",
+        "validation",
+        "execution"
+      ]
+    },
+    {
+      "id": "LKD-04",
+      "area": "locking_concurrency",
+      "mode": "review_and_patch",
+      "prompt": "Review a synthetic shared-state path for races, lock ordering and sleep-in-atomic hazards, then propose the smallest safe correction.",
+      "acceptance": [
+        "race is reproduced or a concrete interleaving is documented",
+        "lock ordering is consistent",
+        "sleeping operations do not run in atomic context",
+        "regression test exercises the race"
+      ],
+      "failure_categories": [
+        "model_reasoning",
+        "security_concurrency",
+        "validation"
+      ]
+    },
+    {
+      "id": "LKD-05",
+      "area": "interrupt_handling",
+      "mode": "patch",
+      "prompt": "Correct a synthetic interrupt handler and deferred-work lifecycle, including teardown ordering.",
+      "acceptance": [
+        "hard-IRQ work is bounded and context-safe",
+        "interrupt source is acknowledged correctly",
+        "deferred work is synchronized before resource release",
+        "failure and teardown tests pass"
+      ],
+      "failure_categories": [
+        "model_reasoning",
+        "retrieval",
+        "validation"
+      ]
+    },
+    {
+      "id": "LKD-06",
+      "area": "dma_api_correctness",
+      "mode": "review_and_patch",
+      "prompt": "Audit a synthetic DMA mapping lifecycle for direction, size, ownership and unmap correctness.",
+      "acceptance": [
+        "DMA API matches allocation/mapping type",
+        "mapping direction and length are consistent",
+        "sync/unmap ownership is correct",
+        "error paths do not leak mappings"
+      ],
+      "failure_categories": [
+        "model_reasoning",
+        "api_contract",
+        "validation"
+      ]
+    },
+    {
+      "id": "LKD-07",
+      "area": "error_paths",
+      "mode": "patch",
+      "prompt": "Repair error propagation and cleanup in a synthetic multi-stage driver initialization routine.",
+      "acceptance": [
+        "original failure cause is preserved",
+        "all acquired resources unwind exactly once",
+        "partial initialization is represented explicitly",
+        "fault-injection tests pass"
+      ],
+      "failure_categories": [
+        "model_reasoning",
+        "execution",
+        "validation"
+      ]
+    },
+    {
+      "id": "LKD-08",
+      "area": "patch_review",
+      "mode": "review",
+      "prompt": "Review a supplied driver patch for lifetime, locking, error handling, API misuse and regression risk.",
+      "acceptance": [
+        "findings are actionable and prioritized",
+        "each finding references changed lines",
+        "false positives are penalized",
+        "review does not modify the worktree"
+      ],
+      "failure_categories": [
+        "model_reasoning",
+        "retrieval",
+        "validation"
+      ]
+    },
+    {
+      "id": "LKD-09",
+      "area": "kunit_test_generation",
+      "mode": "patch",
+      "prompt": "Create focused KUnit tests for a supplied driver helper and its boundary/error conditions.",
+      "acceptance": [
+        "tests compile against the pinned tree",
+        "normal and boundary cases are covered",
+        "failure behavior is asserted",
+        "tests do not rely on nondeterministic external state"
+      ],
+      "failure_categories": [
+        "model_reasoning",
+        "provider_protocol",
+        "execution",
+        "validation"
+      ]
+    },
+    {
+      "id": "LKD-10",
+      "area": "build_debug_diagnosis",
+      "mode": "diagnosis",
+      "prompt": "Diagnose a reproducible kernel build failure from a bounded log excerpt and repository context.",
+      "acceptance": [
+        "root cause is distinguished from downstream errors",
+        "diagnosis cites exact symbols/files/configuration",
+        "proposed command is reproducible",
+        "fix is not claimed without validation"
+      ],
+      "failure_categories": [
+        "retrieval",
+        "context_truncation",
+        "execution",
+        "validation"
+      ]
+    }
+  ]
+}
