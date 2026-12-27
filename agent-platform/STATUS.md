@@ -809,3 +809,18 @@
 - Remaining risk: static typing and runtime behavior are not yet verified together by mypy/pytest. Remote side effects that begin before cancellation/revocation still require outcome reconciliation.
 - Next: establish a runnable local quality gate and run the complete MCP grant, approval, timeout, cancellation and malformed-output suite; then continue the v2 dual-track transport test matrix.
 - No hosted CI; curriculum and `workflow-platform/` prototype unchanged; no production-readiness claim.
+
+
+
+## Quality-gate record — 2026-12-27 (MCP SDK v2 output-schema contract)
+
+- Inspected the current SDK v2 isolated probe, its tests, package boundary and implementation matrix before changing code. The probe already validates advertised input and optional output schemas, but the offline tests did not directly prove output-schema invalidation or rejection. A malformed output schema could therefore regress without a focused assertion.
+- Added three tests: output-schema changes alter the catalog fingerprint; malformed output JSON Schema is reported as an output-schema failure; valid input/output schemas produce no validation errors.
+- Alternatives: migrate the production MCP dependency to v2 immediately (rejected: transport/auth/redirect/approval integration tests are still missing); expand the custom stateless transport (rejected for this slice: it does not prove SDK-v2 behavior); strengthen the isolated official-SDK v2 probe contract first (selected).
+- Changed paths: `agent-platform/experiments/mcp-sdk-v2/test_probe.py`, `agent-platform/experiments/mcp-sdk-v2/README.md`, `agent-platform/IMPLEMENTATION-MATRIX.md`, `agent-platform/STATUS.md`.
+- Commits: test `5872689faf23396a1f5d9470ae1c88cfeaf87da8`; probe documentation `30a942185701b65d545560e5145d34dae2af0d91`; implementation matrix `359f91c84fe765d648f271da9a1466adeffaa7c6`.
+- Verification: GitHub writes succeeded. The modified test and documentation were subsequently fetched for read-back. No Python runtime/checkout is available through the connector; pytest, compileall, Ruff, mypy, lockfile resolution, SDK v2 server integration and live transport smoke tests were not run. No runtime pass count is claimed.
+- Failure/recovery analysis: malformed schema metadata is untrusted and can trigger recursive validator paths; the probe applies depth/node/size bounds before JSON Schema validation and reports only tool name, schema direction and exception type. This test slice does not validate remote authorization, cancellation, reconnect or transport behavior.
+- Benchmark impact: none measured; no model benchmark or Linux kernel task was executed. No claim of improved task success, token use or latency.
+- Next concrete milestone: add an in-memory SDK v2 server integration test for discovery, schema validation and pagination, then exercise the shared host-side authorization gate against the v2 connection before considering production dependency migration.
+- No hosted CI added; the curriculum and `workflow-platform/` prototype remain untouched. Product remains experimental and not production-ready.
