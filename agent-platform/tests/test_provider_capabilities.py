@@ -106,3 +106,25 @@ def test_probe_diagnostic_record_redacts_secrets_in_all_free_form_fields():
     for secret in ("password", "private-value", "secret-value"):
         assert secret not in serialized
     assert "[REDACTED]" in serialized
+
+
+@pytest.mark.parametrize("evidence", [
+    {"tool_callng": True},
+    {"invented_feature": False},
+    {1: True},
+])
+def test_probe_rejects_unknown_or_invalid_evidence_keys(evidence):
+    with pytest.raises(ValueError, match="unknown or invalid"):
+        profile_from_probe(
+            provider_id="p", model_id="m", api_protocol="chat",
+            evidence=evidence,
+        )
+
+
+@pytest.mark.parametrize("evidence", [None, [], "tool_calling"])
+def test_probe_rejects_non_mapping_evidence(evidence):
+    with pytest.raises(ValueError, match="evidence must be a mapping"):
+        profile_from_probe(
+            provider_id="p", model_id="m", api_protocol="chat",
+            evidence=evidence,
+        )
