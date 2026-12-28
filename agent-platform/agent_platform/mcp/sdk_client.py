@@ -2,6 +2,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from contextlib import AsyncExitStack
 from pathlib import Path
+import math
 from typing import Any
 
 @dataclass(frozen=True, slots=True)
@@ -29,8 +30,10 @@ class MCPConnection:
             raise ValueError("invalid MCP process argument")
         if sum(len(x.encode()) for x in config.args) > 32768:
             raise ValueError("MCP process arguments exceed 32 KiB")
-        if timeout_seconds <= 0 or timeout_seconds > 300:
-            raise ValueError("timeout must be in (0, 300]")
+        if (isinstance(timeout_seconds, bool) or not isinstance(timeout_seconds, (int, float))
+                or not math.isfinite(timeout_seconds) or timeout_seconds <= 0
+                or timeout_seconds > 300):
+            raise ValueError("timeout must be a finite number in (0, 300]")
         self.config = config
         self.timeout_seconds = timeout_seconds
         self._stack: AsyncExitStack | None = None
