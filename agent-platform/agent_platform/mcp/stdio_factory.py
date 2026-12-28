@@ -1,0 +1,60 @@
+from __future__ import annotations
+
+import os
+from dataclasses import replace
+from pathlib import Path
+from typing import Any
+
+from .sdk_client import MCPConnection, MCPServerConfig
+
+
+class AllowlistedStdioConnectionFactory:
+    """Create stdio MCP connections only for explicitly trusted executables.
+
+    The workspace is fixed by the host, not selected by the MCP server or model.
+    Environment inheritance is left to the SDK's safe default; callers must not
+    place credentials in process-global environment variables.
+    """
+
+    def __init__(
+        self,
+        *,
+        allowed_commands: frozenset[str],
+        workspace_root: str | Path,
+        timeout_seconds: float = 15,
+    ) -> None:
+        if not allowed_commands:
+            raise ValueError("at least one absolute executable must be allowlisted")
+        root = Path(workspace_root).resolve(strict=True)
+        if not root.is_dir():
+            raise ValueError("workspace_root must be an existing directory")
+        normalized: set[str] = set()
+        for command in allowed_commands:
+            executable = Path(command)
+            if not executable.is_absolute():
+                raise ValueError("allowlisted commands must be absolute paths")
+            resolved = executable.resolve(strict=True)
+            if not resolved.is_file() or not os.access(resolved, os.X_OK):
+                raise ValueError("allowlisted command must be an executable file")
+            normalized.add(str(resolved))
+        self.allowed_commands = frozenset(normalized)
+        self.workspace_root = root
+        self.timeout_seconds = timeout_seconds
+
+    def __call__(self, config: Any) -> MCPConnection:
+        if not isinstance(config, MCPServerConfig):
+            raise ValueError("the stdio factory accepts only MCPServerConfig")
+        command = str(Path(config.command).resolve(strict=True))
+        if command not in self.allowed_commands:
+            raise ValueError("MCP executable is not in the host allowlist")
+        if config.workspace_root is not None:
+            supplied_root = Path(config.workspace_root).resolve(strict=True)
+            if supplied_root != self.workspace_root:
+                raise ValueError("MCP workspace differs from the host-scoped workspace")
+        scoped = replace(config, command=command, workspace_root=str(self.workspace_root))
+        # MCPConnection independently checks cwd containment and argument bounds.
+        return MCPConnection(
+            scoped,
+            allowed_commands=self.allowed_commands,
+            timeout_seconds=self.timeout_seconds,
+        )
