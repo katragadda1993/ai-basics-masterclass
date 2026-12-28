@@ -1073,3 +1073,13 @@
 - Benchmark impact: no general coding or Linux kernel benchmark run; no task-success, token, latency or cost improvement claimed. The new regression strengthens failure-path coverage for the MCP authorization boundary.
 - Remaining risks: test execution is pending; production audit durability depends on the configured audit sink; GitHub MCP is not configured; full two-server, OAuth, timeout, cancellation and reconnect acceptance remain incomplete.
 - Next milestone: execute the full MCP approval and stdio integration suite in a Python checkout; then close the two-server GitHub-shaped mock acceptance gap and begin provider protocol contract tests. No hosted CI added; curriculum and prototype directories unchanged; product is not production-ready.
+
+
+## Benchmark runner progress — 2026-12-28 (Session 75)
+
+- Added `benchmarks/linux-kernel-driver/runner.py`, a Python-standard-library offline runner that validates the fixed v1 task manifest and prepares detached worktrees from an operator-provided checkout only when HEAD exactly matches the immutable pinned SHA.
+- The runner rejects malformed manifest identity/version/task ordering/score weights, enabled network or commit/push policy, wrong source SHA, overlapping source/workspace paths, and existing workspaces. It does not clone/fetch, execute task-provided commands, commit, or push.
+- Added `tests/test_linux_kernel_benchmark_runner.py` for valid manifest, pinned-SHA mismatch and existing-workspace refusal. Updated benchmark README and added Session 75 record.
+- Verification: GitHub connector create/update and subsequent source read-back only. Python/pytest/Ruff/mypy/compileall and real worktree execution were unavailable; runtime pass count is not claimed.
+- Benchmark impact: establishes a deterministic pinned-checkout preparation path; no task execution, model scores or pass rates yet.
+- Remaining gaps: no synthetic fixtures, reviewed validators, task execution loop, aggregation, repeated-run statistics or provider comparison. The MCP SDK remains pinned to v1.30.1 pending an isolated v2 adapter spike.
