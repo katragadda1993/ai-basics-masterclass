@@ -1,3 +1,12 @@
+## Commit and read-back record — 2026-12-28
+
+- Application composition: `e6492c4f37b868ba186b26193fe780770c826182`.
+- Initial regression test: `c1e9cb2ba931296397e3804c3a69a749477b4e35`; module-level pytest import correction: `3b9bffec2d0793a923a283e71a1d1ab508fcd652`; inert deployment-epoch assertion replaced with an actual configured-value assertion: `2b073a816d7d326136d9cd62d675411fd2f73df3`.
+- README lifecycle documentation: `1671611581d9a5c33d03761096af81d6ff43f406`.
+- Implementation matrix update and escaped-newline cleanup: `ec5fddac2a35495c8e2f5eb7e32ef1d2134671d8`.
+- Status record: `7bb590ee1c052b43e6a78c30305d57c0800177c0`.
+- All five final file versions were fetched from GitHub after the writes; verified app registry composition, regression imports/assertions, README section, matrix capability row and absence of literal escaped-newline corruption.
+
 ## Quality-gate record — 2026-12-28 (application-owned MCP registry lifecycle)
 
 - Re-inspected the latest default-branch state: deployment-scoped durable catalog epoch, registry lifecycle implementation, transport protocols, invocation gate, existing registry regressions, app factory and implementation matrix. The registry existed as an isolated class but was not composed by the application; callers could not obtain an app-owned registry sharing the exact catalog used by approval fingerprints.
