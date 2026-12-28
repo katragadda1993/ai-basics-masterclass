@@ -502,4 +502,4 @@ The earlier inbox implementation used script-src unsafe-inline despite a nonce p
 
 | Capability | Status | Evidence / limitation |
 |---|---|---|
-| Real stdio approval-gated write acceptance | implemented | `tests/test_mcp_stdio_approval_e2e.py` starts a local MCP subprocess, proves a write is denied without an approved ticket, allows the exact approved arguments once, and rejects ticket replay. Runtime execution pending. |
+| Real stdio approval-gated write acceptance | implemented; runtime pending | `tests/test_mcp_stdio_approval_e2e.py` starts a local MCP subprocess, proves a write is denied without an approved ticket, allows the exact approved arguments once, and rejects ticket replay. Runtime execution pending. |
