@@ -496,3 +496,10 @@ The earlier inbox implementation used script-src unsafe-inline despite a nonce p
 | Stdio child environment isolation | implemented; runtime pending | StdioServerParameters(env={}) prevents inheritance of host process environment and accidental model/API credential leakage. Explicit per-server environment/secret-reference support is not implemented yet. |
 | Stdio factory security regressions | implemented; runtime pending | Tests cover accepted executable, unallowlisted command, relative allowlist, workspace override, cwd escape and empty child environment. Runtime test execution not claimed. |
 | Application stdio factory composition | implemented; runtime pending | create_app constructs the allowlisted factory only when both mcp_allowed_commands and mcp_workspace_root are supplied; custom factory injection takes precedence; missing configuration remains fail-closed. |
+
+
+## MCP approval-gated stdio dispatch — 2026-12-28
+
+| Capability | Status | Evidence / limitation |
+|---|---|---|
+| Real stdio approval-gated write acceptance | implemented | `tests/test_mcp_stdio_approval_e2e.py` starts a local MCP subprocess, proves a write is denied without an approved ticket, allows the exact approved arguments once, and rejects ticket replay. Runtime execution pending. |
