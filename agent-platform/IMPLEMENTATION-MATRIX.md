@@ -537,3 +537,5 @@ The earlier inbox implementation used script-src unsafe-inline despite a nonce p
 | Linux benchmark task manifest schema | implemented; runtime pending | Exact task keys, bounded prompt/acceptance fields, closed mode and failure-category vocabularies; negative tests authored in `tests/test_linux_kernel_benchmark_runner.py`. Runtime pytest pending |
 
 | Linux benchmark execution isolation disclosure | implemented; runtime pending | Preparation metadata now states `network=not_enforced_by_runner`; a Git worktree is not an OS/network sandbox. Regression asserts the runner cannot claim network isolation. Actual network restrictions must be enforced by an external container/VM/firewall policy. |
+
+| Application shutdown closes MCP registry | implemented; runtime pending | FastAPI lifespan regression in `tests/test_web_app.py` asserts the app-owned registry close hook is awaited on shutdown. The test is authored but has not been executed in this environment. |
