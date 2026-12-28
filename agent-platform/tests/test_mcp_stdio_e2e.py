@@ -94,17 +94,17 @@ async def test_stdio_call_cancellation_does_not_leak_the_connection(tmp_path: Pa
     """Cancellation must propagate and leave the transport closable and reusable."""
     server = tmp_path / "cancel_server.py"
     server.write_text(
-        "import asyncio\\n"
-        "from mcp.server.fastmcp import FastMCP\\n"
-        "mcp = FastMCP('cancellation fixture')\\n"
-        "@mcp.tool()\\n"
-        "async def wait_forever() -> str:\\n"
-        "    await asyncio.sleep(30)\\n"
-        "    return 'unexpected'\\n"
-        "@mcp.tool()\\n"
-        "def ping() -> str:\\n"
-        "    return 'pong'\\n"
-        "mcp.run(transport='stdio')\\n",
+        "import asyncio\n"
+        "from mcp.server.fastmcp import FastMCP\n"
+        "mcp = FastMCP('cancellation fixture')\n"
+        "@mcp.tool()\n"
+        "async def wait_forever() -> str:\n"
+        "    await asyncio.sleep(30)\n"
+        "    return 'unexpected'\n"
+        "@mcp.tool()\n"
+        "def ping() -> str:\n"
+        "    return 'pong'\n"
+        "mcp.run(transport='stdio')\n",
         encoding="utf-8",
     )
     factory = AllowlistedStdioConnectionFactory(
