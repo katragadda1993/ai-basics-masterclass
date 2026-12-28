@@ -160,3 +160,19 @@ async def test_application_lifespan_closes_registry_on_shutdown(tmp_path, monkey
         assert closed == []
 
     assert closed == [app.state.mcp_registry]
+
+
+def test_application_exposes_durable_mcp_configuration_store(tmp_path):
+    from agent_platform.mcp.sdk_client import MCPServerConfig
+
+    database = tmp_path / "agent.sqlite3"
+    app = create_app(database, csrf_secret=b"j" * 32, cookie_secure=False)
+    config = MCPServerConfig(
+        server_id="persisted", transport="stdio", command="/usr/bin/python3",
+        args=("-m", "example_mcp"),
+    )
+    app.state.mcp_config_store.put(config, enabled=False)
+    loaded = app.state.mcp_config_store.get("persisted")
+    assert loaded is not None
+    assert loaded.config == config
+    assert loaded.enabled is False
