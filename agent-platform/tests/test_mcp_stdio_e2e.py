@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import os
 import sys
 from pathlib import Path
 
@@ -163,4 +164,31 @@ def test_stdio_connection_rejects_non_finite_or_non_numeric_timeout(tmp_path: Pa
             ),
             allowed_commands=frozenset({sys.executable}),
             timeout_seconds=timeout,
+        )
+
+
+
+def test_stdio_factory_rejects_executable_replaced_after_allowlisting(tmp_path: Path) -> None:
+    """Atomic path replacement must not silently change the trusted executable."""
+    executable = tmp_path / "trusted-server"
+    replacement = tmp_path / "replacement"
+    executable.write_text("#!/bin/sh\\nexit 0\\n", encoding="utf-8")
+    replacement.write_text("#!/bin/sh\\nexit 1\\n", encoding="utf-8")
+    executable.chmod(0o755)
+    replacement.chmod(0o755)
+
+    factory = AllowlistedStdioConnectionFactory(
+        allowed_commands=frozenset({str(executable)}),
+        workspace_root=tmp_path,
+        timeout_seconds=10,
+    )
+    os.replace(replacement, executable)
+
+    with pytest.raises(ValueError, match="changed after policy initialization"):
+        factory(
+            MCPServerConfig(
+                server_id="replaced-executable",
+                transport="stdio",
+                command=str(executable),
+            )
         )
