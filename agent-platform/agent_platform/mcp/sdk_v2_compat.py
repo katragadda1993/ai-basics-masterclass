@@ -24,6 +24,7 @@ class MCPV2ClientConnection:
         *,
         client_factory: Callable[..., Any] | None = None,
         timeout_seconds: float = 15,
+        max_pages: int = 100,
     ) -> None:
         if (
             isinstance(timeout_seconds, bool)
@@ -33,9 +34,12 @@ class MCPV2ClientConnection:
             or timeout_seconds > 300
         ):
             raise ValueError("timeout_seconds must be finite and in (0, 300]")
+        if isinstance(max_pages, bool) or not isinstance(max_pages, int) or not 1 <= max_pages <= 1000:
+            raise ValueError("max_pages must be an integer in [1, 1000]")
         self._target = target
         self._client_factory = client_factory
         self._timeout = float(timeout_seconds)
+        self._max_pages = max_pages
         self._client: Any = None
 
     async def __aenter__(self) -> MCPV2ClientConnection:
@@ -63,12 +67,21 @@ class MCPV2ClientConnection:
             raise RuntimeError("MCP v2 connection is not open")
         tools: list[Any] = []
         cursor: str | None = None
+        seen_cursors: set[str] = set()
+        page_count = 0
         while True:
+            if cursor is not None:
+                if cursor in seen_cursors:
+                    raise RuntimeError("MCP v2 tools/list repeated a pagination cursor")
+                seen_cursors.add(cursor)
             page = await self._client.list_tools(cursor=cursor)
             tools.extend(page.tools)
+            page_count += 1
             cursor = page.next_cursor
             if cursor is None:
                 return tools
+            if page_count >= self._max_pages:
+                raise RuntimeError("MCP v2 tools/list exceeded the configured page limit")
 
     async def call_tool(self, name: str, arguments: dict[str, Any]) -> Any:
         if self._client is None:
