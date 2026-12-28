@@ -85,7 +85,8 @@ def test_factory_uses_shared_deployment_epoch_from_environment(tmp_path, monkeyp
 
     assert first.state.catalog_deployment_epoch == "release-2026-12-28.2"
     assert second.state.catalog_deployment_epoch == "release-2026-12-28.2"
-    assert first.state.mcp_catalog.fingerprint("unregistered") if False else True
+    assert first.state.mcp_catalog.deployment_epoch == "release-2026-12-28.2"
+    assert second.state.mcp_catalog.deployment_epoch == "release-2026-12-28.2"
 
 
 @pytest.mark.asyncio
