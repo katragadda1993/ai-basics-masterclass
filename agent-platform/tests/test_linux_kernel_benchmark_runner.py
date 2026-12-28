@@ -1,3 +1,4 @@
+import importlib.util
 import json
 import subprocess
 import sys
@@ -5,6 +6,11 @@ from pathlib import Path
 
 RUNNER = Path(__file__).parents[1] / "benchmarks" / "linux-kernel-driver" / "runner.py"
 MANIFEST = RUNNER.with_name("v1") / "tasks.json"
+
+SPEC = importlib.util.spec_from_file_location("linux_kernel_benchmark_runner", RUNNER)
+assert SPEC is not None and SPEC.loader is not None
+RUNNER_MODULE = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(RUNNER_MODULE)
 
 
 def invoke(*args: str) -> subprocess.CompletedProcess[str]:
@@ -15,6 +21,13 @@ def invoke(*args: str) -> subprocess.CompletedProcess[str]:
 def git(repo: Path, *args: str) -> str:
     return subprocess.run(["git", "-C", str(repo), *args], check=True, text=True,
                           capture_output=True).stdout.strip()
+
+
+def test_runner_does_not_claim_to_enforce_network_isolation():
+    assert RUNNER_MODULE.execution_safety_metadata() == {
+        "network": "not_enforced_by_runner",
+        "external_writes": "not_permitted",
+    }
 
 
 def test_manifest_is_valid_and_explicitly_not_a_score():
