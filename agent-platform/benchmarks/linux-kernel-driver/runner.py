@@ -45,7 +45,7 @@ def load_manifest(path: Path) -> dict[str, Any]:
         raise BenchmarkError("tasks must be an array of task objects")
     ids = [task.get("id") for task in tasks]
     if ids != EXPECTED_IDS:
-        raise BenchmarkError(f"tasks must contain ordered IDs: {", ".join(EXPECTED_IDS)}")
+        raise BenchmarkError("tasks must contain ordered IDs: " + ", ".join(EXPECTED_IDS))
     policy = data.get("execution_policy")
     if not isinstance(policy, dict):
         raise BenchmarkError("execution_policy must be an object")
