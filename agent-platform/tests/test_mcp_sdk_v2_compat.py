@@ -77,3 +77,27 @@ async def test_v2_adapter_rejects_calls_outside_lifecycle():
 def test_v2_adapter_rejects_invalid_timeout(timeout):
     with pytest.raises(ValueError):
         MCPV2ClientConnection("target", client_factory=FakeV2Client, timeout_seconds=timeout)
+
+
+@pytest.mark.asyncio
+async def test_v2_adapter_rejects_repeated_pagination_cursor():
+    class RepeatingClient(FakeV2Client):
+        async def list_tools(self, *, cursor=None):
+            return SimpleNamespace(tools=[], next_cursor="same")
+
+    adapter = MCPV2ClientConnection(
+        "in-process", client_factory=RepeatingClient, max_pages=10
+    )
+    async with adapter:
+        with pytest.raises(RuntimeError, match="repeated a pagination cursor"):
+            await adapter.list_tools()
+
+
+@pytest.mark.asyncio
+async def test_v2_adapter_enforces_page_limit():
+    adapter = MCPV2ClientConnection(
+        "in-process", client_factory=FakeV2Client, max_pages=1
+    )
+    async with adapter:
+        with pytest.raises(RuntimeError, match="page limit"):
+            await adapter.list_tools()
