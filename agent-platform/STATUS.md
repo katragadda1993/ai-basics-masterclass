@@ -1170,3 +1170,5 @@
 - Next milestone: execute the registry/app lifecycle and approval-boundary test suite in a real checkout; then complete typed persistent MCP configuration and provider/model protocol contract tests. No hosted CI added; curriculum and workflow-platform prototype unchanged.
 
 - Durable MCP configuration follow-up: `SQLiteMCPConfigStore` adds typed, secret-free stdio config CRUD and is composed by the app factory. Tests added for CRUD, validation, secret-field exclusion and app exposure. Commits: `4639cfc9fc422dcc6e8f89c40cbf0936473003c3`, `6805663b23417a934ecc40e30e8a24d778e0bc80`, `323bba76de93ce160ce2dffce82bc27de199de1e`, `7b9a079b8ea47379b301d4c341681ac6228a8f9d`. Runtime verification pending; no pytest/Ruff/mypy/Docker result claimed. HTTP config, OAuth/secrets, startup hydration and settings API remain incomplete.
+
+- Follow-up resource-lifecycle review: explicitly close SQLite connections in config-store operations (the sqlite3 connection context manager commits/rolls back but does not itself close the connection). Commit: `31a9bcb43e9b0bdc083e1618015d63b5458b7143`. Runtime verification remains pending.
