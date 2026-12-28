@@ -32,6 +32,9 @@ def create_app(
     session_ttl_seconds: int = 28_800,
     catalog_deployment_epoch: str | None = None,
     mcp_connection_factory: MCPConnectionFactoryProtocol | None = None,
+    mcp_allowed_commands: frozenset[str] | None = None,
+    mcp_workspace_root: str | Path | None = None,
+    mcp_connection_timeout_seconds: float = 15,
 ) -> FastAPI:
     """Create the approval UI/API with durable SQLite stores.
 
@@ -67,14 +70,24 @@ def create_app(
             "no MCP connection factory configured; inject a policy-enforcing factory"
         )
 
-    registry = MCPServerRegistry(
-        catalog,
-        connection_factory=(
-            mcp_connection_factory
-            if mcp_connection_factory is not None
-            else unavailable_connection_factory
-        ),
-    )
+    if (mcp_allowed_commands is None) != (mcp_workspace_root is None):
+        raise ValueError(
+            "mcp_allowed_commands and mcp_workspace_root must be configured together"
+        )
+    if mcp_connection_factory is not None:
+        connection_factory = mcp_connection_factory
+    elif mcp_allowed_commands is not None and mcp_workspace_root is not None:
+        from agent_platform.mcp.stdio_factory import AllowlistedStdioConnectionFactory
+
+        connection_factory = AllowlistedStdioConnectionFactory(
+            allowed_commands=mcp_allowed_commands,
+            workspace_root=mcp_workspace_root,
+            timeout_seconds=mcp_connection_timeout_seconds,
+        )
+    else:
+        connection_factory = unavailable_connection_factory
+
+    registry = MCPServerRegistry(catalog, connection_factory=connection_factory)
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
