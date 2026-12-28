@@ -530,3 +530,6 @@ The earlier inbox implementation used script-src unsafe-inline despite a nonce p
 
 
 | MCP stdio deadline validation | implemented; runtime pending | Factory and low-level SDK adapter reject bool, non-numeric, NaN, infinity, non-positive and >300-second timeouts. Eleven parameterized negative cases authored in `tests/test_mcp_stdio_e2e.py`; runtime execution pending. |
+
+
+| MCP stdio executable identity pinning | Implemented; runtime verification pending | Factory pins device/inode and checks at connection request and immediately before SDK spawn; atomic replacement regression authored. Residual stat-to-exec race documented. |
