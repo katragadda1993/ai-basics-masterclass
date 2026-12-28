@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import math
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
@@ -23,6 +24,10 @@ class AllowlistedStdioConnectionFactory:
         workspace_root: str | Path,
         timeout_seconds: float = 15,
     ) -> None:
+        if (isinstance(timeout_seconds, bool) or not isinstance(timeout_seconds, (int, float))
+                or not math.isfinite(timeout_seconds) or timeout_seconds <= 0
+                or timeout_seconds > 300):
+            raise ValueError("timeout must be a finite number in (0, 300]")
         if not allowed_commands:
             raise ValueError("at least one absolute executable must be allowlisted")
         root = Path(workspace_root).resolve(strict=True)
