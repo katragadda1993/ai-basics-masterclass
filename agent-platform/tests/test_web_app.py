@@ -84,3 +84,25 @@ def test_factory_uses_shared_deployment_epoch_from_environment(tmp_path, monkeyp
     assert first.state.catalog_deployment_epoch == "release-2026-12-28.2"
     assert second.state.catalog_deployment_epoch == "release-2026-12-28.2"
     assert first.state.mcp_catalog.fingerprint("unregistered") if False else True
+
+
+@pytest.mark.asyncio
+async def test_factory_composes_registry_with_shared_catalog_and_fails_closed_without_factory(tmp_path):
+    import pytest
+
+    from agent_platform.mcp.registry import ServerState
+    from agent_platform.mcp.sdk_client import MCPServerConfig
+
+    app = create_app(
+        tmp_path / "agent.sqlite3", csrf_secret=b"e" * 32, cookie_secure=False,
+    )
+    registry = app.state.mcp_registry
+    assert registry.catalog is app.state.mcp_catalog
+
+    await registry.register(MCPServerConfig(
+        server_id="unconfigured", transport="stdio", command="python3",
+        args=("server.py",),
+    ))
+    with pytest.raises(RuntimeError, match="no MCP connection factory configured"):
+        await registry.connect("unconfigured")
+    assert await registry.status("unconfigured") is ServerState.FAILED
