@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import re
 import subprocess
 import sys
@@ -17,6 +18,8 @@ from typing import Any
 
 EXPECTED_IDS = [f"LKD-{n:02d}" for n in range(1, 11)]
 SHA_RE = re.compile(r"^[0-9a-f]{40}$")
+PINNED_COMMIT = "68322516d3972657bbf338e17fd1dcad276aa2ad"
+REQUIRED_WEIGHTS = {"functional_correctness", "regression_free_validation", "code_understanding_and_root_cause", "maintainability_and_api_contracts", "security_and_concurrency", "efficiency_and_human_intervention"}
 
 
 class BenchmarkError(Exception):
@@ -35,23 +38,26 @@ def load_manifest(path: Path) -> dict[str, Any]:
     source = data.get("source")
     if not isinstance(source, dict) or not SHA_RE.fullmatch(str(source.get("commit", ""))):
         raise BenchmarkError("source.commit must be a full 40-character lowercase Git SHA")
+    if source["commit"] != PINNED_COMMIT:
+        raise BenchmarkError("source.commit differs from the benchmark immutable pinned commit")
     tasks = data.get("tasks")
-    if not isinstance(tasks, list):
-        raise BenchmarkError("tasks must be an array")
-    ids = [t.get("id") for t in tasks if isinstance(t, dict)]
+    if not isinstance(tasks, list) or any(not isinstance(task, dict) for task in tasks):
+        raise BenchmarkError("tasks must be an array of task objects")
+    ids = [task.get("id") for task in tasks]
     if ids != EXPECTED_IDS:
-        raise BenchmarkError(f"tasks must contain ordered IDs: {', '.join(EXPECTED_IDS)}")
-    policy = data.get("execution_policy", {})
+        raise BenchmarkError(f"tasks must contain ordered IDs: {", ".join(EXPECTED_IDS)}")
+    policy = data.get("execution_policy")
+    if not isinstance(policy, dict):
+        raise BenchmarkError("execution_policy must be an object")
     if policy.get("network_during_task") is not False:
         raise BenchmarkError("network_during_task must be false")
     if policy.get("allow_commit_or_push") is not False:
         raise BenchmarkError("allow_commit_or_push must be false")
-    weights = policy.get("score_weights", {})
-    required = {"functional_correctness", "regression_free_validation",
-                "code_understanding_and_root_cause", "maintainability_and_api_contracts",
-                "security_and_concurrency", "efficiency_and_human_intervention"}
-    if set(weights) != required or any(not isinstance(v, (int, float)) or v < 0 for v in weights.values()):
-        raise BenchmarkError("score_weights must contain exactly the six documented nonnegative weights")
+    weights = policy.get("score_weights")
+    if not isinstance(weights, dict) or set(weights) != REQUIRED_WEIGHTS:
+        raise BenchmarkError("score_weights must contain exactly the six documented weights")
+    if any(type(value) not in (int, float) or not math.isfinite(value) or value < 0 for value in weights.values()):
+        raise BenchmarkError("score_weights must contain finite nonnegative numbers")
     if abs(sum(weights.values()) - 1.0) > 1e-9:
         raise BenchmarkError("score_weights must sum to 1.0")
     return data
