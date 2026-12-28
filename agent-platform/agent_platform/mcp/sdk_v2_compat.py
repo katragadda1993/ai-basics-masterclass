@@ -7,6 +7,7 @@ can import the package without installing SDK v2.
 from __future__ import annotations
 
 import math
+from collections.abc import Mapping
 from typing import Any, Callable
 
 
@@ -43,6 +44,8 @@ class MCPV2ClientConnection:
         self._client: Any = None
 
     async def __aenter__(self) -> MCPV2ClientConnection:
+        if self._client is not None:
+            raise RuntimeError("MCP v2 connection is already open")
         factory = self._client_factory
         if factory is None:
             try:
@@ -71,13 +74,21 @@ class MCPV2ClientConnection:
         page_count = 0
         while True:
             if cursor is not None:
+                if not isinstance(cursor, str) or not cursor:
+                    raise RuntimeError("MCP v2 tools/list returned an invalid pagination cursor")
                 if cursor in seen_cursors:
                     raise RuntimeError("MCP v2 tools/list repeated a pagination cursor")
                 seen_cursors.add(cursor)
             page = await self._client.list_tools(cursor=cursor)
-            tools.extend(page.tools)
+            page_tools = getattr(page, "tools", None)
+            if not isinstance(page_tools, list):
+                raise RuntimeError("MCP v2 tools/list returned a malformed page: tools must be a list")
+            tools.extend(page_tools)
             page_count += 1
-            cursor = page.next_cursor
+            next_cursor = getattr(page, "next_cursor", None)
+            if next_cursor is not None and (not isinstance(next_cursor, str) or not next_cursor):
+                raise RuntimeError("MCP v2 tools/list returned an invalid pagination cursor")
+            cursor = next_cursor
             if cursor is None:
                 return tools
             if page_count >= self._max_pages:
@@ -86,6 +97,10 @@ class MCPV2ClientConnection:
     async def call_tool(self, name: str, arguments: dict[str, Any]) -> Any:
         if self._client is None:
             raise RuntimeError("MCP v2 connection is not open")
+        if not isinstance(name, str) or not name.strip():
+            raise ValueError("tool name must be a non-empty string")
+        if not isinstance(arguments, Mapping):
+            raise ValueError("tool arguments must be a mapping")
         return await self._client.call_tool(
-            name, arguments, read_timeout_seconds=self._timeout
+            name, dict(arguments), read_timeout_seconds=self._timeout
         )
