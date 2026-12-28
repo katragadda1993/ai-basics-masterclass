@@ -510,3 +510,10 @@ The earlier inbox implementation used script-src unsafe-inline despite a nonce p
 | Capability | Status | Evidence / limitation |
 |---|---|---|
 | Approval-gated stdio E2E durable audit fixture | implemented; runtime pending | The real-subprocess approval test now supplies an explicit audit sink, because production invocation intentionally blocks writes when the mandatory pre-dispatch audit sink is absent. The test asserts approval denial, successful authorization, successful completion, and one-time ticket replay rejection. Commit: 00ef9be7e7ca781b498ed3481b12414f3e336ff3. Pytest not executed in this connector session. |
+
+
+## 2026-12-28 — stdio write blocked by audit outage
+
+| Capability | Status | Evidence / limitation |
+|---|---|---|
+| Real-subprocess audit-outage fail-closed regression | implemented; runtime pending | Added a second stdio integration test whose audit sink raises specifically on `write_authorized`. It asserts the MCP tool is never invoked, no workspace file is created, and the already-consumed one-time approval cannot be replayed. Commit: `8925a4ed32c2c44603a4033fbe4e9d2138008569`. Test source was committed; pytest was not run in the GitHub connector environment. |
