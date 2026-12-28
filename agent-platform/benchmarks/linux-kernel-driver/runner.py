@@ -1,0 +1,119 @@
+#!/usr/bin/env python3
+"""Offline, fail-closed preparation tool for the Linux kernel/driver benchmark v1.
+
+This tool never clones, fetches, executes task-supplied commands, or commits changes.
+It validates the immutable benchmark manifest and creates disposable Git worktrees
+from an already-present local checkout.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import subprocess
+import sys
+from pathlib import Path
+from typing import Any
+
+EXPECTED_IDS = [f"LKD-{n:02d}" for n in range(1, 11)]
+SHA_RE = re.compile(r"^[0-9a-f]{40}$")
+
+
+class BenchmarkError(Exception):
+    """A safe, actionable benchmark setup error."""
+
+
+def load_manifest(path: Path) -> dict[str, Any]:
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise BenchmarkError(f"Cannot read benchmark manifest: {exc}") from exc
+    if not isinstance(data, dict) or data.get("benchmark_id") != "linux-kernel-driver-v1":
+        raise BenchmarkError("Unexpected benchmark_id; expected linux-kernel-driver-v1")
+    if data.get("schema_version") != "1.0.0":
+        raise BenchmarkError("Unsupported manifest schema_version")
+    source = data.get("source")
+    if not isinstance(source, dict) or not SHA_RE.fullmatch(str(source.get("commit", ""))):
+        raise BenchmarkError("source.commit must be a full 40-character lowercase Git SHA")
+    tasks = data.get("tasks")
+    if not isinstance(tasks, list):
+        raise BenchmarkError("tasks must be an array")
+    ids = [t.get("id") for t in tasks if isinstance(t, dict)]
+    if ids != EXPECTED_IDS:
+        raise BenchmarkError(f"tasks must contain ordered IDs: {', '.join(EXPECTED_IDS)}")
+    policy = data.get("execution_policy", {})
+    if policy.get("network_during_task") is not False:
+        raise BenchmarkError("network_during_task must be false")
+    if policy.get("allow_commit_or_push") is not False:
+        raise BenchmarkError("allow_commit_or_push must be false")
+    weights = policy.get("score_weights", {})
+    required = {"functional_correctness", "regression_free_validation",
+                "code_understanding_and_root_cause", "maintainability_and_api_contracts",
+                "security_and_concurrency", "efficiency_and_human_intervention"}
+    if set(weights) != required or any(not isinstance(v, (int, float)) or v < 0 for v in weights.values()):
+        raise BenchmarkError("score_weights must contain exactly the six documented nonnegative weights")
+    if abs(sum(weights.values()) - 1.0) > 1e-9:
+        raise BenchmarkError("score_weights must sum to 1.0")
+    return data
+
+
+def git(repo: Path, *args: str) -> str:
+    try:
+        result = subprocess.run(
+            ["git", "-C", str(repo), *args], check=True, text=True,
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=30,
+        )
+    except (OSError, subprocess.SubprocessError) as exc:
+        raise BenchmarkError(f"Git operation failed: {exc}") from exc
+    return result.stdout.strip()
+
+
+def prepare(manifest: dict[str, Any], repo: Path, workspace: Path, task_id: str) -> dict[str, str]:
+    task_ids = {task["id"] for task in manifest["tasks"]}
+    if task_id not in task_ids:
+        raise BenchmarkError(f"Unknown task_id: {task_id}")
+    repo = repo.resolve(strict=True)
+    workspace = workspace.expanduser().resolve()
+    if workspace.exists():
+        raise BenchmarkError(f"Workspace already exists; refusing to overwrite: {workspace}")
+    if workspace == repo or repo in workspace.parents or workspace in repo.parents:
+        raise BenchmarkError("Workspace must be outside the source checkout and not contain it")
+    expected = manifest["source"]["commit"]
+    actual = git(repo, "rev-parse", "HEAD")
+    if actual != expected:
+        raise BenchmarkError(f"Source checkout mismatch: expected {expected}, found {actual}")
+    workspace.parent.mkdir(parents=True, exist_ok=True)
+    git(repo, "worktree", "add", "--detach", str(workspace), expected)
+    checked_out = git(workspace, "rev-parse", "HEAD")
+    if checked_out != expected:
+        raise BenchmarkError(f"Prepared worktree mismatch: expected {expected}, found {checked_out}")
+    return {"task_id": task_id, "source_commit": expected, "workspace": str(workspace),
+            "network": "disabled_by_runner", "external_writes": "not_permitted"}
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--manifest", type=Path,
+                        default=Path(__file__).with_name("v1") / "tasks.json")
+    sub = parser.add_subparsers(dest="command", required=True)
+    sub.add_parser("validate", help="validate the fixed task manifest")
+    prep = sub.add_parser("prepare", help="create a detached worktree from a local pinned checkout")
+    prep.add_argument("--repo", type=Path, required=True)
+    prep.add_argument("--workspace", type=Path, required=True)
+    prep.add_argument("--task-id", required=True, choices=EXPECTED_IDS)
+    args = parser.parse_args()
+    try:
+        manifest = load_manifest(args.manifest)
+        if args.command == "validate":
+            print(json.dumps({"status": "valid_specification", "benchmark_id": manifest["benchmark_id"],
+                              "tasks": len(manifest["tasks"]), "source_commit": manifest["source"]["commit"]}))
+        else:
+            print(json.dumps(prepare(manifest, args.repo, args.workspace, args.task_id)))
+        return 0
+    except BenchmarkError as exc:
+        print(f"benchmark setup error: {exc}", file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
