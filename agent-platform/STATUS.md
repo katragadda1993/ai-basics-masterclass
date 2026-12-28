@@ -1115,3 +1115,18 @@
 - Benchmark impact: no coding or Linux benchmark executed; no task-success, latency, token or cost change claimed.
 - Remaining risks: factory command resolution still has a filesystem TOCTOU window if an allowlisted executable path is replaced after construction; child env is intentionally empty and per-server secret injection is not yet implemented; runtime tests remain pending.
 - Next: pin executable identity at launch (or launch via an immutable trusted path policy) and add regression for symlink/path replacement; then run MCP stdio and approval integration tests in a real Python environment. Continue provider capability probes after MCP boundary hardening.
+
+
+## Quality-gate record — 2026-12-28 (MCP executable replacement detection)
+
+- Re-inspected the current stdio factory, low-level SDK adapter, timeout regressions and application lifecycle. The allowlist previously compared resolved path strings only. An executable replaced atomically at the same path after factory initialization could therefore inherit the old allowlist entry.
+- The factory now pins the executable's device/inode identity when the allowlist is constructed, rejects identity changes when a connection is requested, and passes the expected identity to the low-level connection. The low-level adapter rechecks identity immediately before entering the SDK stdio transport. Added an atomic-replacement regression test.
+- Alternatives: (1) path-string allowlisting only (rejected: path replacement); (2) re-stat only at factory call (rejected: larger time gap before process launch); (3) pin identity and recheck both at factory and immediately before SDK spawn (selected). Residual limitation: the SDK transport does not expose a descriptor-based exec/pass_fds contract here, so a narrow OS-level race remains between final stat and process exec. This is mitigation, not a complete elimination of TOCTOU.
+- Changed paths: agent-platform/agent_platform/mcp/stdio_factory.py, agent-platform/agent_platform/mcp/sdk_client.py, agent-platform/tests/test_mcp_stdio_e2e.py.
+- Commits: factory e55a902dbd0c7efb99b16b8b76f4c26a237554d8; low-level pre-spawn recheck ec14ff80e4f2ce0e663a8fed565a837ed3e43b38; replacement regression 5618579213b09f484a797d4636ee8148ed24a7b1.
+- Verification: source changes committed; read-back follows. No Python checkout/runtime is exposed in this session, so pytest, Ruff, mypy, and real subprocess tests were not executed. No runtime pass count is claimed.
+- Current public MCP SDK check (2026-12-28): official Python SDK v2.4.1 remains latest, published Dec 21 on GitHub and Dec 23 on PyPI. v2 is the stable development line; v1 receives maintenance/security fixes. v2 supports Python 3.11+, stdio, Streamable HTTP, SSE and OAuth. Sources: https://github.com/modelcontextprotocol/python-sdk/releases and https://py.sdk.modelcontextprotocol.io/.
+- Benchmark impact: no benchmark executed and no performance improvement claimed. This reduces risk of allowlisted executable substitution.
+- Remaining risks: narrow path-stat-to-exec race; environment configuration and secret references remain disabled; remote Streamable HTTP and OAuth remain incomplete; two-server acceptance suite and runtime quality gates remain pending. The MCP v1.30.1 pin remains a migration risk.
+- Next: add a secure per-server environment grant model without inheriting process environment, then complete local + GitHub-shaped mock server acceptance tests. Continue model capability probes and contract tests after MCP boundary work.
+- No hosted CI; educational curriculum and workflow-platform prototype unchanged; product is not production-ready.
