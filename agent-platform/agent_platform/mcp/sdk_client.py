@@ -56,6 +56,10 @@ class MCPConnection:
             command=self.config.command,
             args=list(self.config.args),
             cwd=self._working_directory(),
+            # Never inherit the host process environment: it may contain model,
+            # cloud, or deployment credentials. Explicit secret references and
+            # per-server environment grants are a separate, not-yet-enabled feature.
+            env={},
         )
         try:
             read, write = await asyncio.wait_for(
