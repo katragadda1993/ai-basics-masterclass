@@ -125,3 +125,33 @@ async def test_v2_adapter_rejects_invalid_tool_arguments():
             await adapter.call_tool(" ", {})
         with pytest.raises(ValueError, match="mapping"):
             await adapter.call_tool("read_a", None)
+
+
+@pytest.mark.asyncio
+async def test_v2_adapter_rejects_non_json_arguments_before_transport():
+    client = FakeV2Client("in-process", read_timeout_seconds=15)
+    adapter = MCPV2ClientConnection(
+        "in-process",
+        client_factory=lambda *args, **kwargs: client,
+    )
+    async with adapter:
+        with pytest.raises(ValueError, match="non-finite"):
+            await adapter.call_tool("write", {"value": float("nan")})
+        with pytest.raises(ValueError, match="keys must be strings"):
+            await adapter.call_tool("write", {1: "invalid"})
+        with pytest.raises(ValueError, match="JSON-compatible"):
+            await adapter.call_tool("write", {"value": object()})
+        assert client.call is None
+
+
+@pytest.mark.asyncio
+async def test_v2_adapter_bounds_argument_payload_before_transport():
+    client = FakeV2Client("in-process", read_timeout_seconds=15)
+    adapter = MCPV2ClientConnection(
+        "in-process",
+        client_factory=lambda *args, **kwargs: client,
+    )
+    async with adapter:
+        with pytest.raises(ValueError, match="256 KiB"):
+            await adapter.call_tool("write", {"value": "x" * (256 * 1024)})
+        assert client.call is None
