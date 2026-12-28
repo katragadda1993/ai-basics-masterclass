@@ -1,3 +1,5 @@
+- Follow-up correctness fix: injected MCP factory selection now checks `is not None` rather than truthiness, so a valid falsey callable is not silently replaced by the fail-closed factory. Commit: `1e6ed2e0b78d9800cdddc97f13654f30527b08ca`.
+
 ## Commit and read-back record — 2026-12-28
 
 - Application composition: `e6492c4f37b868ba186b26193fe780770c826182`.
