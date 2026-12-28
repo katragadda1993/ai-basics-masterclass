@@ -56,3 +56,34 @@ def test_prepare_refuses_existing_workspace(tmp_path: Path):
     result = invoke("prepare", "--repo", str(repo), "--workspace", str(workspace), "--task-id", "LKD-01")
     assert result.returncode == 2
     assert "already exists" in result.stderr
+
+
+def test_manifest_rejects_policy_with_wrong_type(tmp_path: Path):
+    data = json.loads(MANIFEST.read_text(encoding="utf-8"))
+    data["execution_policy"] = []
+    manifest = tmp_path / "malformed.json"
+    manifest.write_text(json.dumps(data), encoding="utf-8")
+    result = invoke("--manifest", str(manifest), "validate")
+    assert result.returncode == 2
+    assert "execution_policy must be an object" in result.stderr
+    assert "Traceback" not in result.stderr
+
+
+def test_manifest_rejects_boolean_score_weight(tmp_path: Path):
+    data = json.loads(MANIFEST.read_text(encoding="utf-8"))
+    data["execution_policy"]["score_weights"]["functional_correctness"] = True
+    manifest = tmp_path / "boolean-weight.json"
+    manifest.write_text(json.dumps(data), encoding="utf-8")
+    result = invoke("--manifest", str(manifest), "validate")
+    assert result.returncode == 2
+    assert "finite nonnegative numbers" in result.stderr
+
+
+def test_manifest_cannot_silently_advance_pinned_kernel_commit(tmp_path: Path):
+    data = json.loads(MANIFEST.read_text(encoding="utf-8"))
+    data["source"]["commit"] = "a" * 40
+    manifest = tmp_path / "different-source.json"
+    manifest.write_text(json.dumps(data), encoding="utf-8")
+    result = invoke("--manifest", str(manifest), "validate")
+    assert result.returncode == 2
+    assert "immutable pinned commit" in result.stderr
