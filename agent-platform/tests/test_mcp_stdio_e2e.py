@@ -5,10 +5,10 @@ from pathlib import Path
 
 import pytest
 
+from agent_platform.mcp.catalog import CatalogCache
 from agent_platform.mcp.registry import MCPServerRegistry, ServerState
 from agent_platform.mcp.sdk_client import MCPServerConfig
 from agent_platform.mcp.stdio_factory import AllowlistedStdioConnectionFactory
-from agent_platform.mcp.catalog import CatalogCache
 
 
 @pytest.mark.asyncio
@@ -19,8 +19,8 @@ async def test_real_stdio_server_discovery_call_and_shutdown(tmp_path: Path) -> 
         "from mcp.server.fastmcp import FastMCP\n"
         "mcp = FastMCP('local acceptance fixture')\n"
         "@mcp.tool()\n"
-        "def add(left: int, right: int) -> int:\n"
-        "    return left + right\n"
+        "def ping() -> str:\n"
+        "    return 'pong'\n"
         "mcp.run(transport='stdio')\n",
         encoding="utf-8",
     )
@@ -71,12 +71,14 @@ async def test_stdio_registry_can_reconnect_after_server_shutdown(tmp_path: Path
         timeout_seconds=10,
     )
     registry = MCPServerRegistry(CatalogCache(), connection_factory=factory)
-    await registry.register(MCPServerConfig(
-        server_id="reconnect",
-        transport="stdio",
-        command=sys.executable,
-        args=(str(server),),
-    ))
+    await registry.register(
+        MCPServerConfig(
+            server_id="reconnect",
+            transport="stdio",
+            command=sys.executable,
+            args=(str(server),),
+        )
+    )
 
     first = await registry.connect("reconnect")
     assert [tool.name for tool in first] == ["ping"]
