@@ -1044,3 +1044,18 @@
 - Current public SDK check (2026-12-28): official MCP Python SDK v2.4.1 was released Dec 21 on the stable v2 line; v1 is maintenance-only. v2 speaks MCP revision 2026-07-28, including stateless discovery/request metadata, while retaining compatibility with earlier client revisions. The production project remains pinned to v1.30.1 pending an executed migration/conformance suite. Sources: https://github.com/modelcontextprotocol/python-sdk/releases and https://py.sdk.modelcontextprotocol.io/.
 - Benchmark impact: no general coding or Linux kernel benchmark run; no performance or task-success claim.
 - Next: add secret-redaction and malformed-result tests to the same two-server local MCP acceptance harness, then verify all tests in an executable checkout. Preserve no-hosted-CI policy and keep all product files under `agent-platform/`.
+
+
+## Quality-gate record — 2026-12-28 (approval E2E audit prerequisite correction)
+
+- Re-inspected the latest default-branch status, implementation matrix, approval-gated real-stdio test, invocation gate and package metadata. Found that the newly authored end-to-end write test constructed MCPInvocationGate without an audit sink. The production gate intentionally requires a durable pre-dispatch audit sink for writes, so the test would be denied after ticket consumption rather than exercise a successful approved write.
+- Corrected the test fixture to supply an explicit asynchronous audit sink and assert the expected approval_denied, write_authorized and succeeded events. This preserves the fail-closed production behavior; it does not weaken the audit requirement or add a fake production default.
+- Alternatives: make audit optional (rejected: breaks the pre-dispatch authorization invariant); bypass the invocation gate in the test (rejected: no longer tests the security boundary); inject a recording audit sink into the real stdio test (selected).
+- Changed paths: agent-platform/tests/test_mcp_stdio_approval_e2e.py, agent-platform/IMPLEMENTATION-MATRIX.md, agent-platform/STATUS.md.
+- Test correction commit: 00ef9be7e7ca781b498ed3481b12414f3e336ff3. Matrix and status updates committed separately.
+- Verification: GitHub file fetch, exact-blob update and subsequent read-back are available. Python runtime, pytest, Ruff, mypy and Docker are not exposed in this connector session; no runtime pass count is claimed.
+- Current public MCP lookup (2026-12-28): official Python SDK v2.4.1 is current stable v2, released 2026-12-21; Python 3.11+; v2 supports stdio, Streamable HTTP, SSE and OAuth client support; v1 remains maintenance-only. The production package remains pinned to v1.30.1 until a deliberate compatibility migration is tested. Sources: https://github.com/modelcontextprotocol/python-sdk/releases and https://py.sdk.modelcontextprotocol.io/get-started/installation/.
+- Benchmark impact: no coding or Linux kernel benchmark executed; no agent success, latency, token or cost improvement claimed.
+- Remaining risks: this is a source-level correction only; the end-to-end test still needs execution in a clean checkout. Post-invocation audit remains best-effort by design, and remote write outcome can be unknown after timeout/cancellation. MCP UI, provider capability contracts and complete product runtime remain outstanding.
+- Next: run the real stdio approval test locally; then add dispatcher-level concurrent ticket replay coverage and a separate credential-free GitHub-shaped MCP server fixture. Continue with model capability probes after the MCP security gate.
+- No hosted CI added; curriculum and workflow-platform prototype untouched; product is not production-ready.
