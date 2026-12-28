@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
+from contextlib import closing
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -27,7 +28,7 @@ class SQLiteMCPConfigStore:
     def __init__(self, database_path: str | Path) -> None:
         self.database_path = str(database_path)
         Path(self.database_path).parent.mkdir(parents=True, exist_ok=True)
-        with self._connect() as db:
+        with closing(self._connect()) as db, db:
             db.execute(
                 """
                 CREATE TABLE IF NOT EXISTS mcp_server_configs (
@@ -79,7 +80,7 @@ class SQLiteMCPConfigStore:
     ) -> None:
         overrides = dict(risk_overrides or {})
         self._validate(config, enabled, overrides)
-        with self._connect() as db:
+        with closing(self._connect()) as db, db:
             db.execute(
                 """
                 INSERT INTO mcp_server_configs
@@ -97,21 +98,21 @@ class SQLiteMCPConfigStore:
             )
 
     def get(self, server_id: str) -> StoredMCPServer | None:
-        with self._connect() as db:
+        with closing(self._connect()) as db, db:
             row = db.execute(
                 "SELECT * FROM mcp_server_configs WHERE server_id = ?", (server_id,)
             ).fetchone()
         return self._decode(row) if row is not None else None
 
     def list(self) -> list[StoredMCPServer]:
-        with self._connect() as db:
+        with closing(self._connect()) as db, db:
             rows = db.execute(
                 "SELECT * FROM mcp_server_configs ORDER BY server_id"
             ).fetchall()
         return [self._decode(row) for row in rows]
 
     def delete(self, server_id: str) -> bool:
-        with self._connect() as db:
+        with closing(self._connect()) as db, db:
             cursor = db.execute(
                 "DELETE FROM mcp_server_configs WHERE server_id = ?", (server_id,)
             )
