@@ -26,6 +26,14 @@ class BenchmarkError(Exception):
     """A safe, actionable benchmark setup error."""
 
 
+def execution_safety_metadata() -> dict[str, str]:
+    """Describe runner guarantees without claiming OS sandbox enforcement."""
+    return {
+        "network": "not_enforced_by_runner",
+        "external_writes": "not_permitted",
+    }
+
+
 def load_manifest(path: Path) -> dict[str, Any]:
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
@@ -116,8 +124,12 @@ def prepare(manifest: dict[str, Any], repo: Path, workspace: Path, task_id: str)
     checked_out = git(workspace, "rev-parse", "HEAD")
     if checked_out != expected:
         raise BenchmarkError(f"Prepared worktree mismatch: expected {expected}, found {checked_out}")
-    return {"task_id": task_id, "source_commit": expected, "workspace": str(workspace),
-            "network": "disabled_by_runner", "external_writes": "not_permitted"}
+    return {
+        "task_id": task_id,
+        "source_commit": expected,
+        "workspace": str(workspace),
+        **execution_safety_metadata(),
+    }
 
 
 def main() -> int:
