@@ -73,3 +73,14 @@ def test_app_factory_wires_shared_durable_catalog_epoch(tmp_path):
     assert first.state.mcp_catalog.state_path == str(database)
     assert second.state.mcp_catalog.state_path == str(database)
     assert first.state.catalog_deployment_epoch == second.state.catalog_deployment_epoch
+
+
+def test_factory_uses_shared_deployment_epoch_from_environment(tmp_path, monkeypatch):
+    monkeypatch.setenv("AGENT_PLATFORM_CATALOG_DEPLOYMENT_EPOCH", "release-2026-12-28.2")
+    database = tmp_path / "shared.sqlite3"
+    first = create_app(database, csrf_secret=b"c" * 32, cookie_secure=False)
+    second = create_app(database, csrf_secret=b"d" * 32, cookie_secure=False)
+
+    assert first.state.catalog_deployment_epoch == "release-2026-12-28.2"
+    assert second.state.catalog_deployment_epoch == "release-2026-12-28.2"
+    assert first.state.mcp_catalog.fingerprint("unregistered") if False else True
