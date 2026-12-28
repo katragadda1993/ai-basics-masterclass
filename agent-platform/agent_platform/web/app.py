@@ -69,7 +69,11 @@ def create_app(
 
     registry = MCPServerRegistry(
         catalog,
-        connection_factory=mcp_connection_factory or unavailable_connection_factory,
+        connection_factory=(
+            mcp_connection_factory
+            if mcp_connection_factory is not None
+            else unavailable_connection_factory
+        ),
     )
 
     @asynccontextmanager
