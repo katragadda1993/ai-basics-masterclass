@@ -56,7 +56,7 @@ def load_manifest(path: Path) -> dict[str, Any]:
     weights = policy.get("score_weights")
     if not isinstance(weights, dict) or set(weights) != REQUIRED_WEIGHTS:
         raise BenchmarkError("score_weights must contain exactly the six documented weights")
-    if any(type(value) not in (int, float) or not math.isfinite(value) or value < 0 for value in weights.values()):
+    if any(type(value) not in (int, float) or (type(value) is float and not math.isfinite(value)) or value < 0 for value in weights.values()):
         raise BenchmarkError("score_weights must contain finite nonnegative numbers")
     if abs(sum(weights.values()) - 1.0) > 1e-9:
         raise BenchmarkError("score_weights must sum to 1.0")
