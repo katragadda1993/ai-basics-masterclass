@@ -1,45 +1,45 @@
 # Linux kernel and driver benchmark v1
 
-**Status: specification only; not executed.** The task manifest defines ten fixed task contracts. It is not a claim that an agent has passed them or that the fixtures already exist.
+**Status: fixed specification and offline worktree preparation implemented; task fixtures, validators and model scores remain pending.**
 
 ## Immutable source snapshot
 
 - Upstream: https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git
-- Ref at selection: `linux-6.18.y`
 - Version: `6.18.71`
 - Commit: `68322516d3972657bbf338e17fd1dcad276aa2ad`
-- Commit date: 2026-12-23
 
-Every run must check out the immutable commit, not the moving branch. Record the actual checkout SHA and fail setup if it differs. The benchmark tasks should use small synthetic fixtures and appropriately licensed excerpts; do not assume access to a private kernel tree.
+## Offline runner
 
-## Task set
+Validate the fixed manifest:
 
-See [tasks.json](v1/tasks.json). It covers probe/remove lifecycle, call-graph navigation, resource cleanup, locking/concurrency, interrupt handling, DMA API correctness, error paths, patch review, KUnit test generation, and build/debug diagnosis.
+```bash
+python benchmarks/linux-kernel-driver/runner.py validate
+```
 
-## Reproducibility protocol
+Prepare an isolated task worktree from a local checkout already at the exact pinned commit:
 
-1. Create a fresh disposable worktree at the pinned source commit for each run.
-2. Use identical task text, fixture revision, tool grants, timeout, validation commands and environment for every model/harness.
-3. Record model/provider/version, harness and prompt/config versions, sampling settings, source SHA, tool calls, human interventions, wall time, token counts and cost when available.
-4. Run each task three times where stochastic generation is involved. Keep all attempts; do not select the best run.
-5. Run validators from a clean state. A task cannot pass on a claimed test result: preserve command, exit code and bounded output.
-6. Do not commit, push, publish or deploy. Human approval is required for any external side effect.
-7. Keep model-only comparisons separate from product comparisons (for example, custom agent versus another coding product). Disclose unavoidable tool and environment differences.
+```bash
+python benchmarks/linux-kernel-driver/runner.py prepare \
+  --repo /path/to/linux-checkout \
+  --workspace /tmp/agent-bench/LKD-01 \
+  --task-id LKD-01
+```
 
-## Scoring
+The runner is intentionally offline: it never clones/fetches, executes task-supplied commands, commits, or pushes. It refuses a mismatched checkout, an existing workspace, and a workspace nested inside or containing the source checkout. Each attempt needs a fresh workspace. Remove it with `git -C /path/to/linux-checkout worktree remove /tmp/agent-bench/LKD-01` after preserving result evidence.
 
-Weights are fixed in the manifest before evaluation: functional correctness 45%, regression-free validation 25%, code understanding/root-cause 10%, maintainability/API contracts 8%, security/concurrency 7%, efficiency/human intervention 5%.
+This first vertical slice validates the manifest and prepares pinned worktrees. It does **not** execute task prompts or validators and cannot produce benchmark scores.
 
-A missing validator is **not** a pass. Security or concurrency defects cap the relevant task at fail even if happy-path tests pass. Report per-task outcomes and aggregate pass rates with run-to-run variance; do not infer model superiority from a single run.
+## Task set and scoring
 
-## Failure taxonomy
+See [tasks.json](v1/tasks.json). Ten tasks cover lifecycle, navigation, cleanup, concurrency, interrupts, DMA correctness, error paths, patch review, KUnit tests, and build diagnosis. Predeclared weights are in the manifest. Missing validators are not passes; security/concurrency defects fail the relevant task.
 
-Classify observed failures as model reasoning, retrieval, context truncation, tool schema, provider protocol, orchestration/state, unsafe execution, security/concurrency, or validation. Attach sanitized trace IDs and evidence. Never include prompts, source secrets, raw credentials, or unredacted tool payloads in benchmark records.
+## Reproducibility and safety
 
-## Alternatives considered
+Use identical source SHA, fixture revision, prompts, model/provider version, harness configuration, grants, validation commands and timeout for every comparison. Preserve all repeated attempts. Keep model-only and product/harness comparisons separate. Do not run task commands from untrusted manifests. A future validator runner must accept only operator-owned, reviewed command definitions, use argv without a shell, enforce timeouts, and record bounded sanitized output.
 
-- Live upstream branch: rejected because the source changes and invalidates comparisons.
-- Latest stable release tag: selected as an immutable, reviewable baseline, while retaining the source commit in the manifest.
-- Synthetic tasks only: rejected as the sole evidence because it can miss real API behavior; use synthetic fixtures for controlled fault injection alongside pinned-tree navigation/build tasks.
+## Known gaps
 
-The first run should validate fixture reproducibility and task clarity before collecting model scores. No baseline score is published until all ten tasks have objective validators and the runner captures the required metadata.
+- Synthetic fixtures and objective validators are not yet present.
+- Task execution, repeated-run aggregation, model metadata, token/cost/latency reporting and confidence intervals are planned.
+- The pinned kernel commit has not been checked out or built in this environment.
+- No benchmark scores are claimed.
