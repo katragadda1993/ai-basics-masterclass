@@ -1059,3 +1059,17 @@
 - Remaining risks: this is a source-level correction only; the end-to-end test still needs execution in a clean checkout. Post-invocation audit remains best-effort by design, and remote write outcome can be unknown after timeout/cancellation. MCP UI, provider capability contracts and complete product runtime remain outstanding.
 - Next: run the real stdio approval test locally; then add dispatcher-level concurrent ticket replay coverage and a separate credential-free GitHub-shaped MCP server fixture. Continue with model capability probes after the MCP security gate.
 - No hosted CI added; curriculum and workflow-platform prototype untouched; product is not production-ready.
+
+
+## Quality-gate record — 2026-12-28 (MCP stdio audit-outage regression)
+
+- Re-inspected the latest approval-gated stdio acceptance test, invocation gate, app-owned registry and implementation matrix. The previous end-to-end case proved a successful durable-audit callback was required, but did not exercise the critical outage branch against a real subprocess.
+- Added a real stdio subprocess regression with an audit sink that raises on `write_authorized`. The test asserts the external tool is not dispatched, no workspace file appears, and the already-consumed approval ticket cannot be replayed. This protects against duplicate side effects after an authorization-audit failure.
+- Alternatives: test only the audit helper (rejected: misses the real transport boundary); test only an in-memory fake connection (rejected: misses subprocess lifecycle); use the actual stdio fixture with an injected failing audit sink (selected).
+- Changed paths: `agent-platform/tests/test_mcp_stdio_approval_e2e.py`, `agent-platform/IMPLEMENTATION-MATRIX.md`, `agent-platform/STATUS.md`.
+- Commits: test `8925a4ed32c2c44603a4033fbe4e9d2138008569`; matrix `04a0caedf850b55cf7e63297ecbfdee9827f204f`; status follows.
+- Verification: GitHub source writes succeeded. No Python checkout/runtime is available through this connector, so pytest, Ruff, mypy, package install and Docker smoke tests were not executed. No runtime pass count is claimed.
+- Current public compatibility check (2026-12-28): official MCP Python SDK v2.4.1 was released 2026-12-21 and is the current stable v2 line; v2 supports Python 3.11+, stdio, Streamable HTTP, SSE and OAuth client support. v1 is maintenance-only. Product remains pinned to v1.30.1 pending a tested migration; the current pin is an explicit migration risk. Sources: https://github.com/modelcontextprotocol/python-sdk/releases and https://py.sdk.modelcontextprotocol.io/get-started/installation/.
+- Benchmark impact: no general coding or Linux kernel benchmark run; no task-success, token, latency or cost improvement claimed. The new regression strengthens failure-path coverage for the MCP authorization boundary.
+- Remaining risks: test execution is pending; production audit durability depends on the configured audit sink; GitHub MCP is not configured; full two-server, OAuth, timeout, cancellation and reconnect acceptance remain incomplete.
+- Next milestone: execute the full MCP approval and stdio integration suite in a Python checkout; then close the two-server GitHub-shaped mock acceptance gap and begin provider protocol contract tests. No hosted CI added; curriculum and prototype directories unchanged; product is not production-ready.
