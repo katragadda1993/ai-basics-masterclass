@@ -137,3 +137,30 @@ async def test_stdio_call_cancellation_does_not_leak_the_connection(tmp_path: Pa
     assert result.isError is False
     assert any(getattr(item, "text", None) == "pong" for item in result.content)
     await registry.close()
+
+
+@pytest.mark.parametrize("timeout", [0, -1, float("nan"), float("inf"), True, 301, "10"])
+def test_stdio_factory_rejects_invalid_timeout_at_construction(tmp_path: Path, timeout) -> None:
+    with pytest.raises(ValueError, match="timeout must be a finite number"):
+        AllowlistedStdioConnectionFactory(
+            allowed_commands=frozenset({sys.executable}),
+            workspace_root=tmp_path,
+            timeout_seconds=timeout,
+        )
+
+
+@pytest.mark.parametrize("timeout", [float("nan"), float("inf"), True, "10"])
+def test_stdio_connection_rejects_non_finite_or_non_numeric_timeout(tmp_path: Path, timeout) -> None:
+    with pytest.raises(ValueError, match="timeout must be a finite number"):
+        from agent_platform.mcp.sdk_client import MCPConnection
+        MCPConnection(
+            MCPServerConfig(
+                server_id="invalid-timeout",
+                transport="stdio",
+                command=sys.executable,
+                args=(),
+                workspace_root=str(tmp_path),
+            ),
+            allowed_commands=frozenset({sys.executable}),
+            timeout_seconds=timeout,
+        )
