@@ -321,3 +321,8 @@ References:
 ## Application-owned MCP registry lifecycle
 
 The FastAPI factory exposes the registry as `app.state.mcp_registry` and shares its catalog with `app.state.mcp_catalog`. Supply `mcp_connection_factory` only after configuring executable allowlists, workspace scope, HTTP endpoint grants and secret resolution. Omitting the factory does not disable registry configuration, but every connection attempt fails closed. FastAPI lifespan closes registered transports on shutdown.
+
+
+## Host-scoped stdio MCP connections
+
+The FastAPI factory can construct a restricted local stdio factory by supplying both `mcp_allowed_commands` and `mcp_workspace_root`. The allowlist must contain absolute, existing executable paths. The host fixes the workspace root; server configuration cannot widen it, and working directories outside it are rejected. Stdio child processes receive an empty environment (`env={}`) so they do not inherit host model/API credentials. Per-server environment variables and secret references are not enabled yet. Remote HTTP transports still require a separately injected endpoint- and egress-enforcing factory. This is a restricted local stdio slice, not the guided server settings UI or a complete MCP manager.
