@@ -55,8 +55,6 @@ class MCPConnection:
         import asyncio
         from mcp import ClientSession, StdioServerParameters
         from mcp.client.stdio import stdio_client
-        self._stack = AsyncExitStack()
-        await self._stack.__aenter__()
         if self.executable_identity is not None:
             try:
                 executable_stat = Path(self.config.command).stat()
@@ -64,6 +62,8 @@ class MCPConnection:
                 raise RuntimeError("allowlisted MCP executable disappeared before launch") from exc
             if (executable_stat.st_dev, executable_stat.st_ino) != self.executable_identity:
                 raise RuntimeError("allowlisted MCP executable changed before launch")
+        self._stack = AsyncExitStack()
+        await self._stack.__aenter__()
         params = StdioServerParameters(
             command=self.config.command,
             args=list(self.config.args),
