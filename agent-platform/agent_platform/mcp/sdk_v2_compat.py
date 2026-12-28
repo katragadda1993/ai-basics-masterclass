@@ -1,0 +1,78 @@
+"""Isolated adapter for the official MCP Python SDK v2 client API.
+
+The production adapter remains on SDK v1 until its transport, auth, and lifecycle
+contracts are migrated. This module is intentionally import-lazy so v1 installs
+can import the package without installing SDK v2.
+"""
+from __future__ import annotations
+
+import math
+from typing import Any, Callable
+
+
+class MCPV2ClientConnection:
+    """Small v2 Client adapter matching the registry connection protocol.
+
+    target is a v2 Client target: a URL, StdioServerParameters, an in-process
+    MCP server, or a custom async transport. Command allowlisting and workspace
+    policy must be enforced before constructing this adapter.
+    """
+
+    def __init__(
+        self,
+        target: Any,
+        *,
+        client_factory: Callable[..., Any] | None = None,
+        timeout_seconds: float = 15,
+    ) -> None:
+        if (
+            isinstance(timeout_seconds, bool)
+            or not isinstance(timeout_seconds, (int, float))
+            or not math.isfinite(timeout_seconds)
+            or timeout_seconds <= 0
+            or timeout_seconds > 300
+        ):
+            raise ValueError("timeout_seconds must be finite and in (0, 300]")
+        self._target = target
+        self._client_factory = client_factory
+        self._timeout = float(timeout_seconds)
+        self._client: Any = None
+
+    async def __aenter__(self) -> MCPV2ClientConnection:
+        factory = self._client_factory
+        if factory is None:
+            try:
+                from mcp import Client
+            except ImportError as exc:
+                raise RuntimeError(
+                    "MCP SDK v2 is not installed; install mcp>=2,<3 to use this adapter"
+                ) from exc
+            factory = Client
+        client = factory(self._target, read_timeout_seconds=self._timeout)
+        await client.__aenter__()
+        self._client = client
+        return self
+
+    async def __aexit__(self, *exc: Any) -> None:
+        client, self._client = self._client, None
+        if client is not None:
+            await client.__aexit__(*exc)
+
+    async def list_tools(self) -> list[Any]:
+        if self._client is None:
+            raise RuntimeError("MCP v2 connection is not open")
+        tools: list[Any] = []
+        cursor: str | None = None
+        while True:
+            page = await self._client.list_tools(cursor=cursor)
+            tools.extend(page.tools)
+            cursor = page.next_cursor
+            if cursor is None:
+                return tools
+
+    async def call_tool(self, name: str, arguments: dict[str, Any]) -> Any:
+        if self._client is None:
+            raise RuntimeError("MCP v2 connection is not open")
+        return await self._client.call_tool(
+            name, arguments, read_timeout_seconds=self._timeout
+        )
