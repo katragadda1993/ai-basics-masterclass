@@ -517,3 +517,10 @@ The earlier inbox implementation used script-src unsafe-inline despite a nonce p
 | Capability | Status | Evidence / limitation |
 |---|---|---|
 | Real-subprocess audit-outage fail-closed regression | implemented; runtime pending | Added a second stdio integration test whose audit sink raises specifically on `write_authorized`. It asserts the MCP tool is never invoked, no workspace file is created, and the already-consumed one-time approval cannot be replayed. Commit: `8925a4ed32c2c44603a4033fbe4e9d2138008569`. Test source was committed; pytest was not run in the GitHub connector environment. |
+
+
+## 2026-12-28 — immutable benchmark manifest validation
+
+| Capability | Status | Evidence / limitation |
+|---|---|---|
+| Linux benchmark manifest schema validation | implemented; runtime pending | Rejects malformed policy/task types, boolean/non-finite/negative score weights, and source commits other than the benchmark's hard-coded pinned SHA. Three negative CLI regressions authored. Runner commit `771f47cd280e7c3fcf6ed96c90fe33b195d8bf44`; tests commit `98953ee0d4b84d354d9e7108a4093bdd563731a8`. Runtime execution pending. |
