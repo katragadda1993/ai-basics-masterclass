@@ -527,3 +527,6 @@ The earlier inbox implementation used script-src unsafe-inline despite a nonce p
 
 
 | Linux benchmark non-finite score-weight regression | implemented; runtime pending | Added explicit infinity rejection; test `0e3822ecee6d9076884c1a4995fb364ff5faaa8b`; runner `fc5249e26d345c9d69e753da92b83c2e763c1607`. This supplements malformed policy, boolean and pinned-source tests. |
+
+
+| MCP stdio deadline validation | implemented; runtime pending | Factory and low-level SDK adapter reject bool, non-numeric, NaN, infinity, non-positive and >300-second timeouts. Eleven parameterized negative cases authored in `tests/test_mcp_stdio_e2e.py`; runtime execution pending. |
