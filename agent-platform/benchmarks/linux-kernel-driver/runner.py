@@ -46,6 +46,29 @@ def load_manifest(path: Path) -> dict[str, Any]:
     ids = [task.get("id") for task in tasks]
     if ids != EXPECTED_IDS:
         raise BenchmarkError("tasks must contain ordered IDs: " + ", ".join(EXPECTED_IDS))
+    required_task_keys = {"id", "area", "mode", "prompt", "acceptance", "failure_categories"}
+    allowed_modes = {"patch", "analysis", "review", "review_and_patch", "diagnosis"}
+    allowed_failures = {"model_reasoning", "retrieval", "context_truncation", "execution",
+                        "validation", "security_concurrency", "api_contract", "provider_protocol"}
+    for task in tasks:
+        if set(task) != required_task_keys:
+            raise BenchmarkError(f"{task.get('id')}: task fields must be exactly the documented set")
+        for field in ("id", "area", "prompt"):
+            value = task[field]
+            if not isinstance(value, str) or not value.strip() or len(value) > 8_000:
+                raise BenchmarkError(f"{task['id']}: {field} must be non-empty text within 8000 characters")
+        if task["mode"] not in allowed_modes:
+            raise BenchmarkError(f"{task['id']}: unsupported task mode")
+        acceptance = task["acceptance"]
+        if (not isinstance(acceptance, list) or not acceptance or len(acceptance) > 32
+                or any(not isinstance(item, str) or not item.strip() or len(item) > 1_000
+                       for item in acceptance)):
+            raise BenchmarkError(f"{task['id']}: acceptance must contain 1-32 bounded non-empty strings")
+        failures = task["failure_categories"]
+        if (not isinstance(failures, list) or not failures or len(failures) > 16
+                or any(not isinstance(item, str) or item not in allowed_failures for item in failures)
+                or len(set(failures)) != len(failures)):
+            raise BenchmarkError(f"{task['id']}: failure_categories contains invalid or duplicate values")
     policy = data.get("execution_policy")
     if not isinstance(policy, dict):
         raise BenchmarkError("execution_policy must be an object")
