@@ -1132,3 +1132,11 @@
 - No hosted CI; educational curriculum and workflow-platform prototype unchanged; product is not production-ready.
 
 - Follow-up lifecycle correction: moved the pre-spawn executable identity check before opening the AsyncExitStack, so a rejected replacement cannot leave an entered-but-unclosed stack. Commit: dd2fd1901a2849261de58d3c883b7debd04409c.
+
+
+## 2026-12-28 — Linux benchmark task-schema hardening
+
+- Strictly validate the exact six task fields, bounded prompt/identity text, allowed task modes, non-empty bounded acceptance oracles, and unique allowlisted failure categories. This prevents unreviewed manifest fields from being mistaken for executable instructions by future benchmark consumers.
+- Added four negative tests for extra fields, empty acceptance, unknown categories, and oversized prompts. Changed: `benchmarks/linux-kernel-driver/runner.py`, `tests/test_linux_kernel_benchmark_runner.py`.
+- Commits: `a11080de52b939f120b87abef23c619c54861bf5`, `bed60ab5678b3c7db5ed4be635eb7fd88e766fb1`, `1b5917a1e0aa0be970a900434e49f2dcc761aa9b`.
+- GitHub read-back verified. Python runtime unavailable; pytest/Ruff/mypy not run. No benchmark score claimed. Next: add LKD-01 synthetic fixture and reviewed validator, then run in a real checkout. Product remains experimental, not production-ready.
