@@ -25,7 +25,8 @@ Status meanings: implemented means source exists; tested means tests have actual
 | MCP grant revalidation at scheduled transport dispatch | implemented | Grant is rechecked inside the coroutine scheduled by `asyncio.wait_for`, after connection lookup and immediately before entering the transport coroutine; regression covers revocation during lookup and preserves remote `PermissionError` as a transport failure. Tests authored, runtime pending |
 | MCP invocation timeout configuration | implemented | Constructor rejects booleans, non-numeric, non-finite, non-positive and over-300-second deadlines; timeout and cancellation remain audited; regression tests authored, not runtime-verified |
 
-| Bounded approval argument hashing | implemented | The SQLite approval boundary rejects non-object/non-JSON values, non-string nested keys, depth >64, >20,000 nodes and payloads >256 KiB before hashing; regression tests authored, runtime execution pending |\n| Bounded operator approval inbox query | implemented | SQLite query applies operator/state/expiry filters and a validated 1–500 row cap with deterministic expiry ordering; composite `idx_approvals_inbox(operator_id,state,expires,id)` supports the keyset access path; EXPLAIN regression authored, runtime execution pending |
+| Bounded approval argument hashing | implemented | The SQLite approval boundary rejects non-object/non-JSON values, non-string nested keys, depth >64, >20,000 nodes and payloads >256 KiB before hashing; regression tests authored, runtime execution pending |
+| Bounded operator approval inbox query | implemented | SQLite query applies operator/state/expiry filters and a validated 1–500 row cap with deterministic expiry ordering; composite `idx_approvals_inbox(operator_id,state,expires,id)` supports the keyset access path; EXPLAIN regression authored, runtime execution pending |
 | Durable approvals | experimental | SQLite WAL; identity, argument, catalog-fingerprint binding; expiry and single use; timestamp default recursion fixed, regression added but runtime unverified |
 | Approval invalidation against live MCP catalog changes | implemented | Regression tests cover catalog mutation during async write-intent audit and during approval preparation; both require stale approval rejection and zero transport calls. Runtime execution pending |
 | Credential-free GitHub-shaped MCP fixture | implemented | Local fixture only; not official GitHub integration |
@@ -37,7 +38,8 @@ Status meanings: implemented means source exists; tested means tests have actual
 | Authenticated approval inbox / CSRF | planned | No browser-facing consequential invocation |
 | Provider capability profile | implemented | Tri-state evidence and deterministic fingerprints; active network probes not implemented |\| MCP workflow/job/pipeline consequential-name floor | implemented | Conservative phrase coverage for execute/run/start/trigger/schedule/launch/rerun patterns; eight regression cases authored and GitHub read-back verified; local runtime execution pending |
 | Provider context/output limit invariant | implemented | Profiles and probe runner reject output limits larger than the declared context window before probing; regression tests authored, runtime execution pending |
-| MCP inferred mutation risk floor | implemented | Common create/update/write/upload/close/comment/submit verbs cannot be downgraded to read by operator override; consequential actions retain higher risk. Regression tests authored; runtime execution pending |\nn| Capability probe registration validation | implemented | Unknown feature names and non-callable probes are rejected before execution; regression tests authored, runtime execution pending |
+| MCP inferred mutation risk floor | implemented | Common create/update/write/upload/close/comment/submit verbs cannot be downgraded to read by operator override; consequential actions retain higher risk. Regression tests authored; runtime execution pending |
+| Capability probe registration validation | implemented | Unknown feature names and non-callable probes are rejected before execution; regression tests authored, runtime execution pending |
 | Chat Completions tool-call normalization | implemented | Strict single-choice assistant normalization |
 | Mock provider executor deadlines and cancellation | implemented | Configurable per-call timeout (default 30s, maximum 300s); timeout stops the scripted loop and caller cancellation propagates. Regression tests authored; runtime execution pending |
 | Tool-result association | implemented | Exact call-ID association and fail-closed validation |
@@ -45,7 +47,8 @@ Status meanings: implemented means source exists; tested means tests have actual
 | Repository-aware coding workflow / sandbox | planned | Not implemented |
 | Web UI / Docker Compose / VS Code extension | planned | Not implemented |
 | Quality gate / clean-install smoke test | planned | No local execution environment in this session |
-| Bounded Ollama NDJSON reader | implemented | Incremental byte-chunk framing; per-record and total-byte budgets enforced before buffering; tests authored, not runtime-verified |\n| Ollama native /api/show loopback fetch | implemented | Literal loopback IP only; proxy inheritance and redirects disabled; 15-second timeout cap; 256 KiB decoded response cap; HTTP contract tests authored, runtime execution pending |
+| Bounded Ollama NDJSON reader | implemented | Incremental byte-chunk framing; per-record and total-byte budgets enforced before buffering; tests authored, not runtime-verified |
+| Ollama native /api/show loopback fetch | implemented | Literal loopback IP only; proxy inheritance and redirects disabled; 15-second timeout cap; 256 KiB decoded response cap; HTTP contract tests authored, runtime execution pending |
 
 ## Benchmark manifests — 2026-12-20
 
@@ -393,7 +396,15 @@ The earlier inbox implementation used script-src unsafe-inline despite a nonce p
 | Serialize approval inbox list requests | implemented | A shared in-flight guard prevents overlapping refresh/load-more calls from reusing the same keyset cursor. |
 | Disable active load-more control | implemented | The current Load more button is disabled during the request and re-enabled on failure if it remains mounted. |
 | Concurrent-click regression assertion | authored; runtime pending | `tests/test_approval_inbox.py` checks the guard and retry-state behavior. This is a source-contract assertion, not a browser concurrency test. |
-\n\n## MCP mutation-risk inference hardening — 2026-12-25\n\n| Capability | Status | Evidence / limitation |\n|---|---|---|\n| Conservative MCP mutation verb floor | implemented | Common add/assign/request/resolve/unlock/reopen/watch/star/label operations cannot be downgraded to read; review/archive/merge/delete/approve/deploy/publish remain consequential. Regression tests authored in `tests/test_mcp_mutation_risk_floor.py`; runtime execution pending. |\n| Mutation-risk inference completeness | experimental | Name-based heuristics cannot prove arbitrary third-party tool semantics. Operators must review each discovered tool and default unknown tools to write; consequential behavior must be explicitly classified. |\n
+
+
+## MCP mutation-risk inference hardening — 2026-12-25
+
+| Capability | Status | Evidence / limitation |
+|---|---|---|
+| Conservative MCP mutation verb floor | implemented | Common add/assign/request/resolve/unlock/reopen/watch/star/label operations cannot be downgraded to read; review/archive/merge/delete/approve/deploy/publish remain consequential. Regression tests authored in `tests/test_mcp_mutation_risk_floor.py`; runtime execution pending. |
+| Mutation-risk inference completeness | experimental | Name-based heuristics cannot prove arbitrary third-party tool semantics. Operators must review each discovered tool and default unknown tools to write; consequential behavior must be explicitly classified. |
+
 
 | MCP dotted/camelCase mutation-name normalization | implemented | Catalog tokenizer recognizes common namespace and camelCase naming styles; seven regression cases authored; runtime execution pending. Unknown tools remain write by default. |
 
@@ -473,3 +484,5 @@ The earlier inbox implementation used script-src unsafe-inline despite a nonce p
 | Capability | Status | Evidence / limitation |
 |---|---|---|
 | SDK v2 paginated tool/resource/prompt catalog collection | implemented; runtime pending | Isolated read-only probe drains all pages with opaque-cursor pass-through, repeated-cursor rejection, 100-page and 10,000-item defaults, and existing whole-operation deadline. Unit regressions authored for normal multi-page flow, repeated cursors, page/item bounds and malformed responses. No runtime tests executed. |
+
+| MCP application composition | implemented; runtime pending | FastAPI factory exposes an app-owned `MCPServerRegistry` sharing the durable approval catalog; injected policy-enforcing connection factory; fail-closed default; registered transports closed on app lifespan shutdown. Regression in `tests/test_web_app.py`; runtime not executed. |
