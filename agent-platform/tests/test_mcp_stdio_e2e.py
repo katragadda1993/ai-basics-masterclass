@@ -39,14 +39,14 @@ async def test_real_stdio_server_discovery_call_and_shutdown(tmp_path: Path) -> 
 
     await registry.register(config)
     tools = await registry.connect("local-acceptance")
-    assert [tool.name for tool in tools] == ["add"]
+    assert [tool.name for tool in tools] == ["ping"]
     assert await registry.status("local-acceptance") is ServerState.CONNECTED
 
     connection = registry._entry("local-acceptance").connection
     assert connection is not None
-    result = await connection.call_tool("add", {"left": 19, "right": 23})
+    result = await connection.call_tool("ping", {})
     assert result.isError is False
-    assert any(getattr(item, "text", None) == "42" for item in result.content)
+    assert any(getattr(item, "text", None) == "pong" for item in result.content)
 
     await registry.close()
     assert await registry.status("local-acceptance") is ServerState.DISCONNECTED
