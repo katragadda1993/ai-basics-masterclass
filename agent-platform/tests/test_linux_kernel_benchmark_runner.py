@@ -87,3 +87,14 @@ def test_manifest_cannot_silently_advance_pinned_kernel_commit(tmp_path: Path):
     result = invoke("--manifest", str(manifest), "validate")
     assert result.returncode == 2
     assert "immutable pinned commit" in result.stderr
+
+
+def test_manifest_rejects_non_finite_score_weight(tmp_path: Path):
+    data = json.loads(MANIFEST.read_text(encoding="utf-8"))
+    data["execution_policy"]["score_weights"]["functional_correctness"] = float("inf")
+    manifest = tmp_path / "infinite-weight.json"
+    manifest.write_text(json.dumps(data), encoding="utf-8")
+    result = invoke("--manifest", str(manifest), "validate")
+    assert result.returncode == 2
+    assert "finite nonnegative numbers" in result.stderr
+    assert "Traceback" not in result.stderr
