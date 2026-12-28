@@ -486,3 +486,13 @@ The earlier inbox implementation used script-src unsafe-inline despite a nonce p
 | SDK v2 paginated tool/resource/prompt catalog collection | implemented; runtime pending | Isolated read-only probe drains all pages with opaque-cursor pass-through, repeated-cursor rejection, 100-page and 10,000-item defaults, and existing whole-operation deadline. Unit regressions authored for normal multi-page flow, repeated cursors, page/item bounds and malformed responses. No runtime tests executed. |
 
 | MCP application composition | implemented; runtime pending | FastAPI factory exposes an app-owned `MCPServerRegistry` sharing the durable approval catalog; injected policy-enforcing connection factory; fail-closed default; registered transports closed on app lifespan shutdown. Regression in `tests/test_web_app.py`; runtime not executed. |
+
+
+## 2026-12-28 — host-scoped stdio connection factory
+
+| Capability | Status | Evidence / limitation |
+|---|---|---|
+| Allowlisted stdio factory | implemented; runtime pending | Requires absolute existing executable files, pins each server to the host workspace, and delegates cwd containment and argv bounds to MCPConnection. App factory enables it only when executable allowlist and workspace root are both explicitly supplied. |
+| Stdio child environment isolation | implemented; runtime pending | StdioServerParameters(env={}) prevents inheritance of host process environment and accidental model/API credential leakage. Explicit per-server environment/secret-reference support is not implemented yet. |
+| Stdio factory security regressions | implemented; runtime pending | Tests cover accepted executable, unallowlisted command, relative allowlist, workspace override, cwd escape and empty child environment. Runtime test execution not claimed. |
+| Application stdio factory composition | implemented; runtime pending | create_app constructs the allowlisted factory only when both mcp_allowed_commands and mcp_workspace_root are supplied; custom factory injection takes precedence; missing configuration remains fail-closed. |
