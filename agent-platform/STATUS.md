@@ -1130,3 +1130,5 @@
 - Remaining risks: narrow path-stat-to-exec race; environment configuration and secret references remain disabled; remote Streamable HTTP and OAuth remain incomplete; two-server acceptance suite and runtime quality gates remain pending. The MCP v1.30.1 pin remains a migration risk.
 - Next: add a secure per-server environment grant model without inheriting process environment, then complete local + GitHub-shaped mock server acceptance tests. Continue model capability probes and contract tests after MCP boundary work.
 - No hosted CI; educational curriculum and workflow-platform prototype unchanged; product is not production-ready.
+
+- Follow-up lifecycle correction: moved the pre-spawn executable identity check before opening the AsyncExitStack, so a rejected replacement cannot leave an entered-but-unclosed stack. Commit: dd2fd1901a2849261de58d3c883b7debd04409c.
