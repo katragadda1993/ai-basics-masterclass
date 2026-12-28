@@ -535,3 +535,5 @@ The earlier inbox implementation used script-src unsafe-inline despite a nonce p
 | MCP stdio executable identity pinning | Implemented; runtime verification pending | Factory pins device/inode and checks at connection request and immediately before SDK spawn; atomic replacement regression authored. Residual stat-to-exec race documented. |
 
 | Linux benchmark task manifest schema | implemented; runtime pending | Exact task keys, bounded prompt/acceptance fields, closed mode and failure-category vocabularies; negative tests authored in `tests/test_linux_kernel_benchmark_runner.py`. Runtime pytest pending |
+
+| Linux benchmark execution isolation disclosure | implemented; runtime pending | Preparation metadata now states `network=not_enforced_by_runner`; a Git worktree is not an OS/network sandbox. Regression asserts the runner cannot claim network isolation. Actual network restrictions must be enforced by an external container/VM/firewall policy. |
