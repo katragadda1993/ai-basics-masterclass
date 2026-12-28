@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import sys
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -17,7 +18,7 @@ from agent_platform.mcp.stdio_factory import AllowlistedStdioConnectionFactory
 async def test_stdio_write_is_denied_without_approval_and_runs_once_after_approval(
     tmp_path: Path,
 ) -> None:
-    """Exercise the complete policy -> approval -> real MCP stdio dispatch path."""
+    """Exercise policy, durable audit, approval and real MCP stdio dispatch."""
     workspace = tmp_path / "workspace"
     workspace.mkdir()
     server = workspace / "approval_server.py"
@@ -47,6 +48,11 @@ async def test_stdio_write_is_denied_without_approval_and_runs_once_after_approv
             args=(str(server),),
         )
     )
+    audit_events: list[dict[str, Any]] = []
+
+    async def audit(event: dict[str, Any]) -> None:
+        audit_events.append(event)
+
     try:
         discovered = await registry.connect("approval-local")
         assert [tool.name for tool in discovered] == ["write_note"]
@@ -57,6 +63,7 @@ async def test_stdio_write_is_denied_without_approval_and_runs_once_after_approv
             lambda server_id: registry._entry(server_id).connection,
             lambda operator, _server, _tool, _risk: operator == "alice",
             lambda credential: "alice" if credential == "signed-alice-session" else None,
+            audit=audit,
         )
         arguments = {"note": "approved side effect"}
 
@@ -90,5 +97,10 @@ async def test_stdio_write_is_denied_without_approval_and_runs_once_after_approv
                 arguments,
                 approval_ticket=ticket,
             )
+
+        outcomes = [event["outcome"] for event in audit_events]
+        assert "approval_denied" in outcomes
+        assert "write_authorized" in outcomes
+        assert "succeeded" in outcomes
     finally:
         await registry.close()
