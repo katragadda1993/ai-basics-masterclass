@@ -1100,3 +1100,18 @@
 
 
 - Follow-up hardening: avoid converting arbitrarily large JSON integers to float during finite-weight checks; only apply `math.isfinite` to actual float values. Added a non-finite float regression. Commits: runner `fc5249e26d345c9d69e753da92b83c2e763c1607`; test `0e3822ecee6d9076884c1a4995fb364ff5faaa8b`.
+
+
+## Quality-gate record — 2026-12-28 (MCP stdio timeout input hardening)
+
+- Re-inspected the latest app-owned MCP registry, allowlisted stdio factory, SDK adapter, and real subprocess tests. Found that timeout validation used comparisons only: NaN passed both `<= 0` and `> 300` checks, and booleans were accepted as integers. This could pass an invalid deadline into `asyncio.wait_for` and weaken bounded execution assumptions.
+- Added finite numeric validation (reject bool, non-numeric, NaN, infinity, non-positive and >300s) at both factory construction and low-level connection construction. The duplicate check is deliberate defense in depth: app configuration fails at startup, and direct adapter use remains guarded.
+- Added 11 parameterized negative cases across factory and connection constructors.
+- Alternatives: rely on factory validation (rejected: direct adapter construction bypasses it); validate only at SDK call time (rejected: late failure after configuration); validate at both public policy boundary and low-level adapter (selected).
+- Changed paths: `agent-platform/agent_platform/mcp/sdk_client.py`, `agent-platform/agent_platform/mcp/stdio_factory.py`, `agent-platform/tests/test_mcp_stdio_e2e.py`.
+- Commits: SDK adapter `b4435505b19d8501424be001795e37540a3fcd94`; factory `cf3996ec1018ce7fa389cb27c01084e576ab42e4`; regression tests `b846f9466e57d194d0664a3f2a6ad670c9e1b56a`.
+- Verification: all three final files fetched from GitHub after commits. Python/pytest/Ruff/mypy unavailable in connected repository runtime; no test pass count claimed.
+- Public lookup (2026-12-28): official MCP Python SDK v2.4.1 remains current; v2 is stable and v1 is maintenance-only. v2.4.1 includes bounded JSON decoding and other protocol hardening. This supports keeping the v2 migration on the roadmap, but does not change this stdio timeout fix. Sources: https://github.com/modelcontextprotocol/python-sdk/releases (v2.4.1 published 2026-12-21) and https://py.sdk.modelcontextprotocol.io/.
+- Benchmark impact: no coding or Linux benchmark executed; no task-success, latency, token or cost change claimed.
+- Remaining risks: factory command resolution still has a filesystem TOCTOU window if an allowlisted executable path is replaced after construction; child env is intentionally empty and per-server secret injection is not yet implemented; runtime tests remain pending.
+- Next: pin executable identity at launch (or launch via an immutable trusted path policy) and add regression for symlink/path replacement; then run MCP stdio and approval integration tests in a real Python environment. Continue provider capability probes after MCP boundary hardening.
