@@ -1097,3 +1097,6 @@
 - Benchmark impact: improves fixed-source reproducibility and malformed-manifest rejection. No benchmark task was executed and no model score, latency, token or cost improvement is claimed.
 - Remaining risks: no Python execution; pinned Linux checkout/build absent; fixtures and reviewed validators absent; full MCP acceptance and product runtime checks pending. No hosted CI; curriculum and workflow-platform prototype unchanged; product not production-ready.
 - Next: add credential-free GitHub-shaped MCP mock to the existing stdio harness and cover discovery, schemas, pagination, disconnect/reconnect; execute the focused suite in a real Python environment.
+
+
+- Follow-up hardening: avoid converting arbitrarily large JSON integers to float during finite-weight checks; only apply `math.isfinite` to actual float values. Added a non-finite float regression. Commits: runner `fc5249e26d345c9d69e753da92b83c2e763c1607`; test `0e3822ecee6d9076884c1a4995fb364ff5faaa8b`.
