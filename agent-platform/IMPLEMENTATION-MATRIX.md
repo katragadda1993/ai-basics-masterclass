@@ -540,3 +540,5 @@ The earlier inbox implementation used script-src unsafe-inline despite a nonce p
 | Linux benchmark execution isolation disclosure | implemented; runtime pending | Preparation metadata now states `network=not_enforced_by_runner`; a Git worktree is not an OS/network sandbox. Regression asserts the runner cannot claim network isolation. Actual network restrictions must be enforced by an external container/VM/firewall policy. |
 
 | Application shutdown closes MCP registry | implemented; runtime pending | FastAPI lifespan regression in `tests/test_web_app.py` asserts the app-owned registry close hook is awaited on shutdown. The test is authored but has not been executed in this environment. |
+
+| MCP SDK v2 argument preflight | implemented; runtime pending | Before transport dispatch, validates JSON-compatible argument trees and bounds depth (64), nodes (20,000), and encoded size (256 KiB); rejects cycles, non-string keys, non-finite floats and arbitrary objects. Negative tests in tests/test_mcp_sdk_v2_compat.py; runtime execution pending. |
