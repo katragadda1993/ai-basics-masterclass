@@ -1030,3 +1030,17 @@
 - Remaining risks: tests are authored but not run; direct connection call bypasses the invocation gate in this fixture and is explicitly test-only. No public registry invocation facade, persisted server config, remote OAuth, or GitHub server integration is complete.
 - Next: execute the focused suite in a clean checkout, then add a public registry dispatch method that always delegates to MCPInvocationGate and run a two-server mock suite (local server plus GitHub-shaped credential-free server). Do not claim real GitHub access is configured.
 - No hosted CI; curriculum and workflow-platform prototype unchanged; no production-readiness claim.
+
+
+## Quality-gate record — 2026-12-28 (real stdio approval boundary)
+
+- Re-inspected the latest `agent-platform/` source, MCP invocation gate, catalog, registry, stdio factory and existing real-subprocess tests before changing code.
+- Added `tests/test_mcp_stdio_approval_e2e.py`: a real local MCP stdio child exposes a file-writing tool; the test asserts invocation without approval is denied and creates no file, approves an exact argument-bound ticket, verifies the write occurs, then verifies ticket replay is denied. Registry cleanup is in `finally`.
+- Alternatives considered: only mock the connection (does not verify wire/process); test approval gate separately (does not verify end-to-end stdio dispatch); real stdio child with a filesystem-observable effect (selected). This test does not touch GitHub or external services.
+- Changed paths: `agent-platform/tests/test_mcp_stdio_approval_e2e.py`, `agent-platform/IMPLEMENTATION-MATRIX.md`, `agent-platform/STATUS.md`.
+- Test commit: `268633fefa3a89183c07c29e783d0c02e4acafbb`; matrix and status updates follow.
+- Verification available in this run: GitHub repository metadata and current source inspection; test source commit succeeded. Runtime pytest, Ruff, mypy, subprocess execution and Docker smoke tests are not exposed by this connected repository environment, so no runtime pass count is claimed.
+- Security notes: test asserts no side effect before approval and single-use replay rejection. Remaining gaps include actual per-tool UI approval, cancellation during write dispatch, ambiguous remote outcome handling, secret-redaction coverage and the official GitHub MCP server; no GitHub credentials are configured by this test.
+- Current public SDK check (2026-12-28): official MCP Python SDK v2.4.1 was released Dec 21 on the stable v2 line; v1 is maintenance-only. v2 speaks MCP revision 2026-07-28, including stateless discovery/request metadata, while retaining compatibility with earlier client revisions. The production project remains pinned to v1.30.1 pending an executed migration/conformance suite. Sources: https://github.com/modelcontextprotocol/python-sdk/releases and https://py.sdk.modelcontextprotocol.io/.
+- Benchmark impact: no general coding or Linux kernel benchmark run; no performance or task-success claim.
+- Next: add secret-redaction and malformed-result tests to the same two-server local MCP acceptance harness, then verify all tests in an executable checkout. Preserve no-hosted-CI policy and keep all product files under `agent-platform/`.
