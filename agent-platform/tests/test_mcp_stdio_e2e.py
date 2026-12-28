@@ -86,3 +86,53 @@ async def test_stdio_registry_can_reconnect_after_server_shutdown(tmp_path: Path
     second = await registry.connect("reconnect")
     assert [tool.name for tool in second] == ["ping"]
     await registry.close()
+
+
+@pytest.mark.asyncio
+async def test_stdio_call_cancellation_does_not_leak_the_connection(tmp_path: Path) -> None:
+    """Cancellation must propagate and leave the transport closable and reusable."""
+    server = tmp_path / "cancel_server.py"
+    server.write_text(
+        "import asyncio\\n"
+        "from mcp.server.fastmcp import FastMCP\\n"
+        "mcp = FastMCP('cancellation fixture')\\n"
+        "@mcp.tool()\\n"
+        "async def wait_forever() -> str:\\n"
+        "    await asyncio.sleep(30)\\n"
+        "    return 'unexpected'\\n"
+        "@mcp.tool()\\n"
+        "def ping() -> str:\\n"
+        "    return 'pong'\\n"
+        "mcp.run(transport='stdio')\\n",
+        encoding="utf-8",
+    )
+    factory = AllowlistedStdioConnectionFactory(
+        allowed_commands=frozenset({sys.executable}),
+        workspace_root=tmp_path,
+        timeout_seconds=10,
+    )
+    registry = MCPServerRegistry(CatalogCache(), connection_factory=factory)
+    await registry.register(
+        MCPServerConfig(
+            server_id="cancel-acceptance",
+            transport="stdio",
+            command=sys.executable,
+            args=(str(server),),
+        )
+    )
+    await registry.connect("cancel-acceptance")
+    connection = registry._entry("cancel-acceptance").connection
+    assert connection is not None
+
+    pending = __import__("asyncio").create_task(
+        connection.call_tool("wait_forever", {})
+    )
+    await __import__("asyncio").sleep(0.1)
+    pending.cancel()
+    with pytest.raises(__import__("asyncio").CancelledError):
+        await pending
+
+    result = await connection.call_tool("ping", {})
+    assert result.isError is False
+    assert any(getattr(item, "text", None) == "pong" for item in result.content)
+    await registry.close()
