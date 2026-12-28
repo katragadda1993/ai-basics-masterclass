@@ -5,6 +5,7 @@ never exposes a login/session-issuance HTTP endpoint.
 """
 from __future__ import annotations
 
+import os
 from pathlib import Path
 from typing import Any
 
@@ -33,6 +34,10 @@ def create_app(
     The caller must authenticate operators before calling
     :func:`issue_operator_session`. Use a random deployment-managed CSRF
     secret (at least 32 bytes); do not derive it from a model/API credential.
+    For multi-worker deployments, set AGENT_PLATFORM_CATALOG_DEPLOYMENT_EPOCH
+    to the same non-secret release identifier on every worker and change it
+    for each deployment. Without it, the catalog uses a process-unique epoch,
+    which is safe for single-worker operation but invalidates other workers.
     """
     if not isinstance(csrf_secret, bytes) or len(csrf_secret) < 32:
         raise ValueError("csrf_secret must contain at least 32 random bytes")
@@ -46,6 +51,8 @@ def create_app(
     # changing it on a new deployment invalidates tickets from the old one.
     from agent_platform.mcp.catalog import CatalogCache
 
+    if catalog_deployment_epoch is None:
+        catalog_deployment_epoch = os.getenv("AGENT_PLATFORM_CATALOG_DEPLOYMENT_EPOCH")
     catalog = CatalogCache(
         state_path=str(path), deployment_epoch=catalog_deployment_epoch,
     )
