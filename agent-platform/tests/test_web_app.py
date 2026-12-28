@@ -1,3 +1,5 @@
+import pytest
+
 from fastapi.testclient import TestClient
 from fastapi import Response
 
@@ -88,8 +90,6 @@ def test_factory_uses_shared_deployment_epoch_from_environment(tmp_path, monkeyp
 
 @pytest.mark.asyncio
 async def test_factory_composes_registry_with_shared_catalog_and_fails_closed_without_factory(tmp_path):
-    import pytest
-
     from agent_platform.mcp.registry import ServerState
     from agent_platform.mcp.sdk_client import MCPServerConfig
 
