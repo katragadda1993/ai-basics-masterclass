@@ -13,6 +13,7 @@ from typing import Any
 from fastapi import FastAPI, Response
 
 from agent_platform.mcp.approval_store import SQLiteApprovalStore
+from agent_platform.mcp.config_store import SQLiteMCPConfigStore
 from agent_platform.mcp.connection_protocol import MCPConnectionFactoryProtocol
 from agent_platform.mcp.registry import MCPServerRegistry
 from agent_platform.web.approval_inbox import create_approval_inbox_router
@@ -88,6 +89,7 @@ def create_app(
         connection_factory = unavailable_connection_factory
 
     registry = MCPServerRegistry(catalog, connection_factory=connection_factory)
+    mcp_config_store = SQLiteMCPConfigStore(path)
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
@@ -103,6 +105,7 @@ def create_app(
     app.state.approval_store = approvals
     app.state.mcp_catalog = catalog
     app.state.mcp_registry = registry
+    app.state.mcp_config_store = mcp_config_store
     app.state.catalog_deployment_epoch = catalog.deployment_epoch
     app.state.cookie_secure = cookie_secure
 
