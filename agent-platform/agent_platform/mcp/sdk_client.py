@@ -17,7 +17,8 @@ class MCPServerConfig:
 class MCPConnection:
     """Narrow stdio adapter using the official MCP Python client SDK."""
     def __init__(self, config: MCPServerConfig, *, allowed_commands: frozenset[str],
-                 timeout_seconds: float = 15) -> None:
+                 timeout_seconds: float = 15,
+                 executable_identity: tuple[int, int] | None = None) -> None:
         if config.transport != "stdio":
             raise ValueError("only stdio is enabled in this adapter")
         if not config.server_id or len(config.server_id) > 128:
@@ -36,6 +37,7 @@ class MCPConnection:
             raise ValueError("timeout must be a finite number in (0, 300]")
         self.config = config
         self.timeout_seconds = timeout_seconds
+        self.executable_identity = executable_identity
         self._stack: AsyncExitStack | None = None
         self._session: Any = None
 
@@ -55,6 +57,13 @@ class MCPConnection:
         from mcp.client.stdio import stdio_client
         self._stack = AsyncExitStack()
         await self._stack.__aenter__()
+        if self.executable_identity is not None:
+            try:
+                executable_stat = Path(self.config.command).stat()
+            except OSError as exc:
+                raise RuntimeError("allowlisted MCP executable disappeared before launch") from exc
+            if (executable_stat.st_dev, executable_stat.st_ino) != self.executable_identity:
+                raise RuntimeError("allowlisted MCP executable changed before launch")
         params = StdioServerParameters(
             command=self.config.command,
             args=list(self.config.args),
