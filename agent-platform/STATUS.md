@@ -1156,3 +1156,15 @@
 - Remaining risks: actual network isolation still requires a configured container/VM or external egress enforcement; benchmark runner does not implement it. MCP registry persistence/transport lifecycle and end-to-end two-server acceptance remain incomplete. SDK v2 production migration remains pending; do not claim GitHub MCP is configured.
 - Next milestone: implement a reproducible sandbox execution boundary (container profile with no network by default and workspace-only mounts), then run the focused benchmark runner tests and MCP stdio approval/reconnect/cancellation acceptance suite in a real Python checkout. Continue provider capability probes after the security boundary.
 - No hosted CI added; educational curriculum and workflow-platform prototype remain unchanged; product remains experimental, not production-ready.
+
+## Engineering run — 2026-12-28 (application-owned MCP registry shutdown regression)
+
+- Re-inspected the latest default-branch status, implementation matrix, Linux benchmark runner, MCP SDK v2 probe, application factory, registry lifecycle and web application tests.
+- Added an application lifespan regression proving that FastAPI awaits the app-owned MCP registry shutdown hook. This closes a test-coverage gap around the lifecycle integration added in the preceding run; it does not claim the test has executed.
+- Changed paths: agent-platform/tests/test_web_app.py, agent-platform/IMPLEMENTATION-MATRIX.md.
+- Commits: test 57fd9fe5f8e559736a0aeb7215a74da253e26625; matrix 7dba61a597dbb1e69b8bff12f05f1126e7a3fd94.
+- Current public MCP lookup (2026-12-28): official Python SDK v2 is the stable line and targets protocol revision 2026-07-28; v2 Client supports stdio, Streamable HTTP and SSE, with OAuth client support documented. SDK v1 remains a maintenance line. Product production dependency remains pinned to v1.30.1 while isolated v2 probe is pinned to 2.4.1. Sources: https://py.sdk.modelcontextprotocol.io/whats-new/ and https://py.sdk.modelcontextprotocol.io/.
+- Verification: GitHub writes and subsequent read-back only. No Python runtime is available in this connected environment; pytest, Ruff, mypy, Docker smoke tests and benchmark execution were not run. No runtime pass count is claimed.
+- Benchmark impact: none measured. This adds lifecycle regression coverage, not benchmark execution or task-success evidence.
+- Remaining risks: app-level registry configuration is not durable; no OAuth lifecycle; full two-server acceptance suite incomplete; web UI, coding workflow, Docker installation and VS Code extension remain unfinished.
+- Next milestone: execute the registry/app lifecycle and approval-boundary test suite in a real checkout; then complete typed persistent MCP configuration and provider/model protocol contract tests. No hosted CI added; curriculum and workflow-platform prototype unchanged.
