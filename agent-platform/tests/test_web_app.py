@@ -107,3 +107,33 @@ async def test_factory_composes_registry_with_shared_catalog_and_fails_closed_wi
     with pytest.raises(RuntimeError, match="no MCP connection factory configured"):
         await registry.connect("unconfigured")
     assert await registry.status("unconfigured") is ServerState.FAILED
+
+
+def test_app_factory_installs_explicit_stdio_policy_factory(tmp_path):
+    import sys
+
+    from agent_platform.mcp.stdio_factory import AllowlistedStdioConnectionFactory
+
+    app = create_app(
+        tmp_path / "agent.sqlite3",
+        csrf_secret=b"f" * 32,
+        cookie_secure=False,
+        mcp_allowed_commands=frozenset({sys.executable}),
+        mcp_workspace_root=tmp_path,
+    )
+
+    assert isinstance(
+        app.state.mcp_registry._factory,
+        AllowlistedStdioConnectionFactory,
+    )
+
+
+def test_app_factory_requires_stdio_policy_arguments_together(tmp_path):
+    import sys
+
+    with pytest.raises(ValueError, match="must be configured together"):
+        create_app(
+            tmp_path / "agent.sqlite3",
+            csrf_secret=b"g" * 32,
+            mcp_allowed_commands=frozenset({sys.executable}),
+        )
