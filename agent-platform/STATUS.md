@@ -1083,3 +1083,17 @@
 - Verification: GitHub connector create/update and subsequent source read-back only. Python/pytest/Ruff/mypy/compileall and real worktree execution were unavailable; runtime pass count is not claimed.
 - Benchmark impact: establishes a deterministic pinned-checkout preparation path; no task execution, model scores or pass rates yet.
 - Remaining gaps: no synthetic fixtures, reviewed validators, task execution loop, aggregation, repeated-run statistics or provider comparison. The MCP SDK remains pinned to v1.30.1 pending an isolated v2 adapter spike.
+
+
+## Quality-gate record — 2026-12-28 (benchmark manifest fail-closed validation)
+
+- Re-inspected Session 75 runner, manifest and tests. The validator could raise uncaught type errors for malformed policy/weight values, accept booleans as numeric weights, and trust any syntactically valid SHA supplied by a modified manifest, silently changing the benchmark source snapshot.
+- Added explicit policy/task object checks, finite nonnegative numeric weights excluding booleans, and a hard-coded immutable Linux source SHA check. Added negative CLI tests for malformed policy type, boolean score weight and altered source SHA. Corrected task-order error formatting.
+- Alternatives: trust manifest SHA (rejected: mutable baseline); hash the JSON only (rejected: adds key/signature lifecycle); enforce the known immutable SHA and validate untrusted types before use (selected).
+- Changed paths: `agent-platform/benchmarks/linux-kernel-driver/runner.py`, `agent-platform/tests/test_linux_kernel_benchmark_runner.py`, `agent-platform/IMPLEMENTATION-MATRIX.md`, `agent-platform/STATUS.md`.
+- Commits: runner `771f47cd280e7c3fcf6ed96c90fe33b195d8bf44`; tests `98953ee0d4b84d354d9e7108a4093bdd563731a8`; matrix and status updates follow.
+- Verification: GitHub source inspection and writes only. No Python runtime is exposed; pytest, Ruff, mypy, compileall and real worktree preparation were not run. No runtime pass count claimed.
+- Current public MCP check: official Python SDK v2.4.1 remains current (GitHub release dated 2026-12-21); v2 is the stable line and v1 maintenance-only. Product remains pinned to v1.30.1 pending a separately tested migration. Sources: https://github.com/modelcontextprotocol/python-sdk/releases and https://py.sdk.modelcontextprotocol.io/get-started/installation/.
+- Benchmark impact: improves fixed-source reproducibility and malformed-manifest rejection. No benchmark task was executed and no model score, latency, token or cost improvement is claimed.
+- Remaining risks: no Python execution; pinned Linux checkout/build absent; fixtures and reviewed validators absent; full MCP acceptance and product runtime checks pending. No hosted CI; curriculum and workflow-platform prototype unchanged; product not production-ready.
+- Next: add credential-free GitHub-shaped MCP mock to the existing stdio harness and cover discovery, schemas, pagination, disconnect/reconnect; execute the focused suite in a real Python environment.
