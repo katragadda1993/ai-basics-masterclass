@@ -101,3 +101,27 @@ async def test_v2_adapter_enforces_page_limit():
     async with adapter:
         with pytest.raises(RuntimeError, match="page limit"):
             await adapter.list_tools()
+
+
+@pytest.mark.asyncio
+async def test_v2_adapter_rejects_double_enter_and_malformed_pages():
+    class MalformedClient(FakeV2Client):
+        async def list_tools(self, *, cursor=None):
+            return SimpleNamespace(tools=None, next_cursor=None)
+
+    adapter = MCPV2ClientConnection("in-process", client_factory=MalformedClient)
+    async with adapter:
+        with pytest.raises(RuntimeError, match="already open"):
+            await adapter.__aenter__()
+        with pytest.raises(RuntimeError, match="tools must be a list"):
+            await adapter.list_tools()
+
+
+@pytest.mark.asyncio
+async def test_v2_adapter_rejects_invalid_tool_arguments():
+    adapter = MCPV2ClientConnection("in-process", client_factory=FakeV2Client)
+    async with adapter:
+        with pytest.raises(ValueError, match="non-empty"):
+            await adapter.call_tool(" ", {})
+        with pytest.raises(ValueError, match="mapping"):
+            await adapter.call_tool("read_a", None)
