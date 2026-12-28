@@ -57,7 +57,7 @@ def load_manifest(path: Path) -> dict[str, Any]:
             value = task[field]
             if not isinstance(value, str) or not value.strip() or len(value) > 8_000:
                 raise BenchmarkError(f"{task['id']}: {field} must be non-empty text within 8000 characters")
-        if task["mode"] not in allowed_modes:
+        if not isinstance(task["mode"], str) or task["mode"] not in allowed_modes:
             raise BenchmarkError(f"{task['id']}: unsupported task mode")
         acceptance = task["acceptance"]
         if (not isinstance(acceptance, list) or not acceptance or len(acceptance) > 32
