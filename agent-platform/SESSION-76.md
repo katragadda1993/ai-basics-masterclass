@@ -14,7 +14,7 @@ Sources:
 - https://github.com/modelcontextprotocol/python-sdk/releases
 
 ## Shipped vertical slice
-Added an isolated, import-lazy v2 adapter without changing the production v1 dependency or registry default:
+Added an isolated, import-lazy v2 adapter without changing the production v1 dependency or registry default. A later hardening commit bounds tool pagination to 1–1,000 pages and rejects repeated cursors:
 - agent_platform/mcp/sdk_v2_compat.py
 - tests/test_mcp_sdk_v2_compat.py
 
@@ -33,7 +33,7 @@ The adapter supports the v2 Client lifecycle, bounded request timeout configurat
 - This adapter is not yet wired into the application factory or enabled as a production transport.
 
 ## Verification
-Authored tests for lifecycle, two-page discovery, timeout propagation, tool invocation, and invalid timeout values. Repository connector can commit/read back files but provides no local Python execution environment. pytest, Ruff, mypy, type checks, package install, and SDK v2 live interoperability were not executed. No runtime pass count is claimed.
+Authored tests for lifecycle, two-page discovery, timeout propagation, tool invocation, invalid timeout values, repeated-cursor rejection, and page-limit enforcement. Repository connector can commit/read back files but provides no local Python execution environment. pytest, Ruff, mypy, type checks, package install, and SDK v2 live interoperability were not executed. The three source/test/log artifacts and the two pagination-hardening updates were committed and read-back verification was performed through GitHub. No runtime pass count is claimed.
 
 ## Status and next milestone
 Implemented: isolated v2 adapter and contract tests.
