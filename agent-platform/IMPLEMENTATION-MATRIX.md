@@ -503,3 +503,10 @@ The earlier inbox implementation used script-src unsafe-inline despite a nonce p
 | Capability | Status | Evidence / limitation |
 |---|---|---|
 | Real stdio approval-gated write acceptance | implemented; runtime pending | `tests/test_mcp_stdio_approval_e2e.py` starts a local MCP subprocess, proves a write is denied without an approved ticket, allows the exact approved arguments once, and rejects ticket replay. Runtime execution pending. |
+
+
+## 2026-12-28 — approval E2E audit prerequisite correction
+
+| Capability | Status | Evidence / limitation |
+|---|---|---|
+| Approval-gated stdio E2E durable audit fixture | implemented; runtime pending | The real-subprocess approval test now supplies an explicit audit sink, because production invocation intentionally blocks writes when the mandatory pre-dispatch audit sink is absent. The test asserts approval denial, successful authorization, successful completion, and one-time ticket replay rejection. Commit: 00ef9be7e7ca781b498ed3481b12414f3e336ff3. Pytest not executed in this connector session. |
