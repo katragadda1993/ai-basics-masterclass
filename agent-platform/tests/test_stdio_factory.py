@@ -80,3 +80,60 @@ def test_factory_requires_absolute_allowlisted_commands(tmp_path: Path) -> None:
             allowed_commands=frozenset({"python3"}),
             workspace_root=tmp_path,
         )
+
+
+@pytest.mark.asyncio
+async def test_stdio_child_receives_empty_environment_by_default(tmp_path, monkeypatch):
+    import sys
+    import types
+    from contextlib import asynccontextmanager
+
+    captured = {}
+
+    class Parameters:
+        def __init__(self, **kwargs):
+            captured.update(kwargs)
+
+    class Session:
+        def __init__(self, _read, _write):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *_exc):
+            return None
+
+        async def initialize(self):
+            return None
+
+    @asynccontextmanager
+    async def fake_stdio_client(_params):
+        yield object(), object()
+
+    mcp_module = types.ModuleType("mcp")
+    mcp_module.ClientSession = Session
+    mcp_module.StdioServerParameters = Parameters
+    client_module = types.ModuleType("mcp.client")
+    stdio_module = types.ModuleType("mcp.client.stdio")
+    stdio_module.stdio_client = fake_stdio_client
+
+    monkeypatch.setitem(sys.modules, "mcp", mcp_module)
+    monkeypatch.setitem(sys.modules, "mcp.client", client_module)
+    monkeypatch.setitem(sys.modules, "mcp.client.stdio", stdio_module)
+
+    factory = AllowlistedStdioConnectionFactory(
+        allowed_commands=frozenset({sys.executable}),
+        workspace_root=tmp_path,
+    )
+    connection = factory(MCPServerConfig(
+        server_id="no-host-env",
+        transport="stdio",
+        command=sys.executable,
+    ))
+
+    await connection.__aenter__()
+    try:
+        assert captured["env"] == {}
+    finally:
+        await connection.__aexit__(None, None, None)
