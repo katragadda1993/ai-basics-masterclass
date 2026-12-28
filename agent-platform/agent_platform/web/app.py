@@ -6,12 +6,15 @@ never exposes a login/session-issuance HTTP endpoint.
 from __future__ import annotations
 
 import os
+from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI, Response
 
 from agent_platform.mcp.approval_store import SQLiteApprovalStore
+from agent_platform.mcp.connection_protocol import MCPConnectionFactoryProtocol
+from agent_platform.mcp.registry import MCPServerRegistry
 from agent_platform.web.approval_inbox import create_approval_inbox_router
 from agent_platform.web.approvals import create_approval_router
 from agent_platform.web.sessions import (
@@ -28,6 +31,7 @@ def create_app(
     cookie_secure: bool = True,
     session_ttl_seconds: int = 28_800,
     catalog_deployment_epoch: str | None = None,
+    mcp_connection_factory: MCPConnectionFactoryProtocol | None = None,
 ) -> FastAPI:
     """Create the approval UI/API with durable SQLite stores.
 
@@ -56,12 +60,32 @@ def create_app(
     catalog = CatalogCache(
         state_path=str(path), deployment_epoch=catalog_deployment_epoch,
     )
+    # The app owns registry lifecycle and shares the durable catalog used by
+    # approval fingerprints. The embedding operator supplies transport policy.
+    def unavailable_connection_factory(_config: Any) -> Any:
+        raise RuntimeError(
+            "no MCP connection factory configured; inject a policy-enforcing factory"
+        )
+
+    registry = MCPServerRegistry(
+        catalog,
+        connection_factory=mcp_connection_factory or unavailable_connection_factory,
+    )
+
+    @asynccontextmanager
+    async def lifespan(_app: FastAPI):
+        try:
+            yield
+        finally:
+            await registry.close()
+
     require_session = approval_session_dependency(sessions)
 
-    app = FastAPI(title="Local Agent Platform", version="0.1.0")
+    app = FastAPI(title="Local Agent Platform", version="0.1.0", lifespan=lifespan)
     app.state.session_store = sessions
     app.state.approval_store = approvals
     app.state.mcp_catalog = catalog
+    app.state.mcp_registry = registry
     app.state.catalog_deployment_epoch = catalog.deployment_epoch
     app.state.cookie_secure = cookie_secure
 
