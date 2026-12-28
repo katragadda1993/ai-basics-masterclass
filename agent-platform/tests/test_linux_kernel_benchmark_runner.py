@@ -98,3 +98,44 @@ def test_manifest_rejects_non_finite_score_weight(tmp_path: Path):
     assert result.returncode == 2
     assert "finite nonnegative numbers" in result.stderr
     assert "Traceback" not in result.stderr
+
+
+def test_manifest_rejects_task_with_extra_untrusted_fields(tmp_path: Path):
+    data = json.loads(MANIFEST.read_text(encoding="utf-8"))
+    data["tasks"][0]["command"] = "arbitrary shell command"
+    manifest = tmp_path / "extra-task-field.json"
+    manifest.write_text(json.dumps(data), encoding="utf-8")
+    result = invoke("--manifest", str(manifest), "validate")
+    assert result.returncode == 2
+    assert "task fields must be exactly" in result.stderr
+    assert "Traceback" not in result.stderr
+
+
+def test_manifest_rejects_empty_acceptance_oracle(tmp_path: Path):
+    data = json.loads(MANIFEST.read_text(encoding="utf-8"))
+    data["tasks"][0]["acceptance"] = []
+    manifest = tmp_path / "empty-oracle.json"
+    manifest.write_text(json.dumps(data), encoding="utf-8")
+    result = invoke("--manifest", str(manifest), "validate")
+    assert result.returncode == 2
+    assert "acceptance must contain" in result.stderr
+
+
+def test_manifest_rejects_unknown_failure_category(tmp_path: Path):
+    data = json.loads(MANIFEST.read_text(encoding="utf-8"))
+    data["tasks"][0]["failure_categories"].append("arbitrary_category")
+    manifest = tmp_path / "unknown-category.json"
+    manifest.write_text(json.dumps(data), encoding="utf-8")
+    result = invoke("--manifest", str(manifest), "validate")
+    assert result.returncode == 2
+    assert "failure_categories contains invalid" in result.stderr
+
+
+def test_manifest_rejects_unbounded_task_prompt(tmp_path: Path):
+    data = json.loads(MANIFEST.read_text(encoding="utf-8"))
+    data["tasks"][0]["prompt"] = "x" * 8_001
+    manifest = tmp_path / "oversized-prompt.json"
+    manifest.write_text(json.dumps(data), encoding="utf-8")
+    result = invoke("--manifest", str(manifest), "validate")
+    assert result.returncode == 2
+    assert "prompt must be non-empty text" in result.stderr
