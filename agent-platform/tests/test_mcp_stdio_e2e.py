@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import sys
 from pathlib import Path
 
@@ -124,12 +125,12 @@ async def test_stdio_call_cancellation_does_not_leak_the_connection(tmp_path: Pa
     connection = registry._entry("cancel-acceptance").connection
     assert connection is not None
 
-    pending = __import__("asyncio").create_task(
+    pending = asyncio.create_task(
         connection.call_tool("wait_forever", {})
     )
-    await __import__("asyncio").sleep(0.1)
+    await asyncio.sleep(0.1)
     pending.cancel()
-    with pytest.raises(__import__("asyncio").CancelledError):
+    with pytest.raises(asyncio.CancelledError):
         await pending
 
     result = await connection.call_tool("ping", {})
