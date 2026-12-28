@@ -524,3 +524,6 @@ The earlier inbox implementation used script-src unsafe-inline despite a nonce p
 | Capability | Status | Evidence / limitation |
 |---|---|---|
 | Linux benchmark manifest schema validation | implemented; runtime pending | Rejects malformed policy/task types, boolean/non-finite/negative score weights, and source commits other than the benchmark's hard-coded pinned SHA. Three negative CLI regressions authored. Runner commit `771f47cd280e7c3fcf6ed96c90fe33b195d8bf44`; tests commit `98953ee0d4b84d354d9e7108a4093bdd563731a8`. Runtime execution pending. |
+
+
+| Linux benchmark non-finite score-weight regression | implemented; runtime pending | Added explicit infinity rejection; test `0e3822ecee6d9076884c1a4995fb364ff5faaa8b`; runner `fc5249e26d345c9d69e753da92b83c2e763c1607`. This supplements malformed policy, boolean and pinned-source tests. |
