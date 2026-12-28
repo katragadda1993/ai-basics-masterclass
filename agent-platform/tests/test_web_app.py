@@ -137,3 +137,26 @@ def test_app_factory_requires_stdio_policy_arguments_together(tmp_path):
             csrf_secret=b"g" * 32,
             mcp_allowed_commands=frozenset({sys.executable}),
         )
+
+@pytest.mark.asyncio
+async def test_application_lifespan_closes_registry_on_shutdown(tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+    from agent_platform.mcp.registry import MCPServerRegistry
+
+    closed = []
+
+    async def close_registry(self):
+        closed.append(self)
+
+    monkeypatch.setattr(MCPServerRegistry, "close", close_registry)
+    app = create_app(
+        tmp_path / "agent.sqlite3",
+        csrf_secret=b"h" * 32,
+        cookie_secure=False,
+    )
+
+    with TestClient(app):
+        assert app.state.mcp_registry is not None
+        assert closed == []
+
+    assert closed == [app.state.mcp_registry]
