@@ -1,0 +1,79 @@
+from __future__ import annotations
+
+from types import SimpleNamespace
+
+import pytest
+
+from agent_platform.mcp.sdk_v2_compat import MCPV2ClientConnection
+
+
+class FakeV2Client:
+    def __init__(self, target, *, read_timeout_seconds):
+        self.target = target
+        self.timeout = read_timeout_seconds
+        self.entered = False
+        self.closed = False
+        self.cursors = []
+        self.call = None
+
+    async def __aenter__(self):
+        self.entered = True
+        return self
+
+    async def __aexit__(self, *exc):
+        self.closed = True
+
+    async def list_tools(self, *, cursor=None):
+        self.cursors.append(cursor)
+        if cursor is None:
+            return SimpleNamespace(
+                tools=[{"name": "read_a", "input_schema": {"type": "object"}}],
+                next_cursor="page-2",
+            )
+        return SimpleNamespace(
+            tools=[{"name": "read_b", "input_schema": {"type": "object"}}],
+            next_cursor=None,
+        )
+
+    async def call_tool(self, name, arguments, *, read_timeout_seconds):
+        self.call = (name, arguments, read_timeout_seconds)
+        return SimpleNamespace(content=[], is_error=False)
+
+
+@pytest.mark.asyncio
+async def test_v2_adapter_enters_paginates_and_closes_client():
+    clients = []
+
+    def factory(target, *, read_timeout_seconds):
+        client = FakeV2Client(target, read_timeout_seconds=read_timeout_seconds)
+        clients.append(client)
+        return client
+
+    adapter = MCPV2ClientConnection(
+        "https://example.invalid/mcp", client_factory=factory, timeout_seconds=9
+    )
+    async with adapter:
+        tools = await adapter.list_tools()
+        assert [tool["name"] for tool in tools] == ["read_a", "read_b"]
+        await adapter.call_tool("read_a", {"id": "x"})
+
+    assert clients[0].entered is True
+    assert clients[0].closed is True
+    assert clients[0].timeout == 9
+    assert clients[0].cursors == [None, "page-2"]
+    assert clients[0].call == ("read_a", {"id": "x"}, 9)
+
+
+@pytest.mark.asyncio
+async def test_v2_adapter_rejects_calls_outside_lifecycle():
+    adapter = MCPV2ClientConnection("in-process", client_factory=FakeV2Client)
+    with pytest.raises(RuntimeError, match="not open"):
+        await adapter.list_tools()
+    with pytest.raises(RuntimeError, match="not open"):
+        await adapter.call_tool("read_a", {})
+
+
+@pytest.mark.parametrize("timeout", [0, -1, 301, True, float("nan")])
+def test_v2_adapter_rejects_invalid_timeout(timeout):
+    with pytest.raises(ValueError):
+        MCPV2ClientConnection("target", client_factory=FakeV2Client, timeout_seconds=timeout)
