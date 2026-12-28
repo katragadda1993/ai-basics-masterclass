@@ -6,6 +6,7 @@ can import the package without installing SDK v2.
 """
 from __future__ import annotations
 
+import json
 import math
 from collections.abc import Mapping
 from typing import Any, Callable
@@ -94,13 +95,57 @@ class MCPV2ClientConnection:
             if page_count >= self._max_pages:
                 raise RuntimeError("MCP v2 tools/list exceeded the configured page limit")
 
+    @staticmethod
+    def _validate_arguments(arguments: Mapping[str, Any]) -> dict[str, Any]:
+        """Bound model-controlled JSON before handing it to an MCP transport."""
+        if not isinstance(arguments, Mapping):
+            raise ValueError("tool arguments must be a mapping")
+        payload = dict(arguments)
+        stack: list[tuple[Any, int]] = [(payload, 0)]
+        seen: set[int] = set()
+        nodes = 0
+        while stack:
+            value, depth = stack.pop()
+            nodes += 1
+            if nodes > 20_000:
+                raise ValueError("tool arguments exceed the 20000-node limit")
+            if depth > 64:
+                raise ValueError("tool arguments exceed the depth limit of 64")
+            if isinstance(value, dict):
+                identity = id(value)
+                if identity in seen:
+                    raise ValueError("tool arguments contain a cyclic reference")
+                seen.add(identity)
+                for key, child in value.items():
+                    if not isinstance(key, str):
+                        raise ValueError("tool argument object keys must be strings")
+                    stack.append((child, depth + 1))
+            elif isinstance(value, (list, tuple)):
+                identity = id(value)
+                if identity in seen:
+                    raise ValueError("tool arguments contain a cyclic reference")
+                seen.add(identity)
+                stack.extend((child, depth + 1) for child in value)
+            elif isinstance(value, float) and not math.isfinite(value):
+                raise ValueError("tool arguments contain a non-finite number")
+            elif value is None or isinstance(value, (str, int, float, bool)):
+                continue
+            else:
+                raise ValueError("tool arguments must contain JSON-compatible values")
+        try:
+            encoded = json.dumps(payload, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
+        except (TypeError, ValueError, RecursionError) as exc:
+            raise ValueError("tool arguments are not valid JSON") from exc
+        if len(encoded.encode("utf-8")) > 256 * 1024:
+            raise ValueError("tool arguments exceed the 256 KiB limit")
+        return payload
+
     async def call_tool(self, name: str, arguments: dict[str, Any]) -> Any:
         if self._client is None:
             raise RuntimeError("MCP v2 connection is not open")
         if not isinstance(name, str) or not name.strip():
             raise ValueError("tool name must be a non-empty string")
-        if not isinstance(arguments, Mapping):
-            raise ValueError("tool arguments must be a mapping")
+        payload = self._validate_arguments(arguments)
         return await self._client.call_tool(
-            name, dict(arguments), read_timeout_seconds=self._timeout
+            name, payload, read_timeout_seconds=self._timeout
         )
