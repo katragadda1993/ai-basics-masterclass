@@ -1,17 +1,17 @@
 # MCP server supply-chain baseline
 
-**Reviewed:** 2026-12-20 (upstream release re-check)  
+**Reviewed:** 2026-12-28 (upstream release re-check)  
 **Scope:** Optional third-party MCP server processes used by this product. These are deployment recommendations, not bundled dependencies or proof that any server is installed.
 
 ## Current upstream release review
 
-The official `modelcontextprotocol/servers` release page lists **v2.9.0 (2026-12-18)** as the latest release at review time (signed release commit `27190e1`). The release publishes filesystem `2.5.0`, fetch `2026.12.18`, and git `2026.12.18`. Its release notes include the following security-relevant changes:
+The official `modelcontextprotocol/servers` release page lists **v2.10.0 (2026-12-25)** as the latest release at review time (signed release commit `aeb33c4`). It publishes filesystem `2.6.0`, fetch `2026.12.25`, and git `2026.12.25`. v2.10.0 fixes a further `mcp-server-git` credential leak in error messages (GHSA-wmqp-mjqx-wrvr): errors could include credentials embedded in remote URLs. The release also includes filesystem symlink-move and bounded-read fixes.
 
 | Server package | Minimum version recommended here | Reason |
 |---|---:|---|
-| `@modelcontextprotocol/server-filesystem` | `2.5.0` | v2.9.0 release notes say the package was updated to 2.5.0; the preceding v2.8.0 notes identify a security fix in 2.4.3 for the prior affected range through 2.4.2. |
-| `mcp-server-fetch` | `2026.12.18` | Current package published in signed upstream release v2.9.0; retain the earlier 2026.12.11 security floor for GHSA-hv7x-73r7-c6pf, but pin the newer reviewed release for new deployments. |
-| `mcp-server-git` | `2026.12.18` | v2.9.0 fixed credential/command disclosure for `ext::` remotes and scheme-relative credential URLs (GHSA-3vc8-qc33-7g2j). |
+| `@modelcontextprotocol/server-filesystem` | `2.6.0` | Current v2.10.0 package; includes fixes for symlink-source moves and bounded whole-file reads. |
+| `mcp-server-fetch` | `2026.12.25` | Current package published in signed upstream release v2.10.0. |
+| `mcp-server-git` | `2026.12.25` | v2.10.0 fixes credential disclosure in Git error messages (GHSA-wmqp-mjqx-wrvr), in addition to the v2.9.0 remote-command/URL redaction fix. |
 
 These are minimum security floors based on the cited release notes, not a claim that the packages have no other vulnerabilities. Prefer the latest reviewed, signed release and re-check advisories before every deployment.
 
@@ -21,13 +21,13 @@ Pin versions explicitly; do not use floating `latest` tags in reproducible envir
 
 ```bash
 # Filesystem server (scope it to one dedicated workspace only)
-npx --yes @modelcontextprotocol/server-filesystem@2.5.0 /absolute/path/to/approved-workspace
+npx --yes @modelcontextprotocol/server-filesystem@2.6.0 /absolute/path/to/approved-workspace
 
 # Git server (run from a dedicated checkout; do not pass untrusted remote ext:: URLs)
-uvx mcp-server-git@2026.12.18 --repository /absolute/path/to/approved-workspace
+uvx mcp-server-git@2026.12.25 --repository /absolute/path/to/approved-workspace
 
 # Fetch server (network access still needs an egress policy)
-uvx mcp-server-fetch@2026.12.18
+uvx mcp-server-fetch@2026.12.25
 ```
 
 Before enabling any server, verify the package provenance, package manager lockfile, executable path, process environment and exact workspace/network scope. Stdio servers inherit the host process user's privileges and environment. Do not pass broad environment dumps or cloud credentials to a child process.
@@ -53,7 +53,7 @@ This is a supply-chain review and operator baseline. No package installation, si
 
 ## Sources
 
-- [Official MCP servers releases](https://github.com/modelcontextprotocol/servers/releases) — signed v2.9.0 commit `27190e1`, 2026-12-18; v2.8.0, 2026-12-11.
+- [Official MCP servers releases](https://github.com/modelcontextprotocol/servers/releases) — signed v2.10.0 commit `aeb33c4`, 2026-12-25; includes GHSA-wmqp-mjqx-wrvr remediation for mcp-server-git. v2.9.0, 2026-12-18.
 - [MCP Streamable HTTP 2026-07-28](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/docs/specification/2026-07-28/basic/transports/streamable-http.mdx) — Origin validation, localhost binding, authentication and transport requirements.
 - [MCP security best practices](https://modelcontextprotocol.org/docs/2026-07-28/tutorials/security/security_best_practices) — DNS rebinding, redirect-target validation and egress controls.
 
