@@ -9,7 +9,7 @@ This folder contains the standalone product implementation. The current delivera
 - MCP Streamable HTTP adapter using the maintained SDK v1 client transport (legacy session protocol).\n- Experimental isolated MCP 2026-07-28 stateless HTTP adapter using HTTPX, per-request metadata/routing headers, Base64 sentinel encoding for unsafe Mcp-Name values, schema-validated nested `x-mcp-header` extraction and forwarding, JSON or incrementally consumed request-scoped SSE responses (bounded per event), and cursor pagination.
   - Request-scoped progress tokens are sent per call; SSE progress is accepted only when the notification echoes the active token, with malformed numeric progress rejected.
 - Exact endpoint host allowlisting; HTTPS for remote hosts; literal loopback-only cleartext HTTP for local fixtures.
-- Transport-neutral connection/lifecycle protocols; the registry accepts stdio, legacy SDK HTTP, and modern stateless HTTP configuration types. The application-provided connection factory must explicitly construct the matching policy-enforcing lifecycle manager.
+- Transport-neutral connection/lifecycle protocols; the FastAPI application composes `MCPServerRegistry` over the same durable `CatalogCache` used by approval fingerprints. Inject `mcp_connection_factory` to enable connections; without it, registration is available but connection attempts fail closed. The embedding operator supplies a policy-enforcing factory.
 - Deterministic tool catalog with operator-owned risk labels.
 - Central `CatalogCache.validate_arguments(...)` helper for validating untrusted model-supplied JSON against discovered tool schemas; authorization and approval remain separate mandatory checks.
 - Durable SQLite approval tickets bound to operator identity, server, tool, canonical arguments and the complete discovered catalog/risk-policy fingerprint; expiry and single-use consumption. Any catalog/schema/description/risk change invalidates previously approved tickets. Tickets created before the operator-binding migration have a NULL operator and cannot be approved or consumed.
@@ -51,7 +51,7 @@ Do not mark a tool read-only unless its behavior has been independently reviewed
 ## Known limitations
 
 - No web UI, task engine, model gateway, Docker deployment, VS Code extension or native execution sandbox yet.
-- The registry now invokes `negotiate_protocol()` on stateless connection implementations before tool discovery; legacy SDK connections without that hook retain their SDK-managed handshake. Negotiation failure is handled by the registry's normal transport cleanup path. The default production connection factory is still application-supplied.
+- The registry invokes `negotiate_protocol()` on stateless connections before discovery; legacy SDK connections retain their SDK handshake. The application owns registry shutdown through FastAPI lifespan. A safe connection factory remains application-supplied; the default deliberately fails closed.
 - The separate `stateless_http.py` adapter remains an experimental partial implementation of MCP `2026-07-28`; it is reachable through the shared invocation gate's optional `call_tool_with_schema` hook, which supplies the exact schema from the active catalog after authorization and approval checks. It now supports explicit fail-closed protocol selection within the stateless adapter (currently only 2026-07-28). The registry now accepts `StatelessHTTPConfig` and passes it through the application-owned connection factory; an application factory that constructs the stateless lifecycle manager is still required, and no default production factory is shipped; MRTR, subscriptions, resources/prompts, OAuth and registry lifecycle integration also remain outstanding. HTTP stream cancellation is propagated by closing the request-scoped response stream. See [transport notes](docs/MCP_STATELESS_HTTP.md) and the [official specification](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/docs/specification/2026-07-28/basic/transports/streamable-http.mdx).
 - OAuth authorization lifecycle, resource/prompt APIs, pagination, progress subscriptions and reconnect supervisor are not implemented.
 - No secure OS keychain integration or authenticated approval operator UI.
@@ -316,3 +316,8 @@ The official Python SDK release page currently lists v2.4.1 (2026-12-21) as the 
 References:
 - https://github.com/modelcontextprotocol/python-sdk/releases
 - https://py.sdk.modelcontextprotocol.io/v2/
+
+
+## Application-owned MCP registry lifecycle
+
+The FastAPI factory exposes the registry as `app.state.mcp_registry` and shares its catalog with `app.state.mcp_catalog`. Supply `mcp_connection_factory` only after configuring executable allowlists, workspace scope, HTTP endpoint grants and secret resolution. Omitting the factory does not disable registry configuration, but every connection attempt fails closed. FastAPI lifespan closes registered transports on shutdown.
