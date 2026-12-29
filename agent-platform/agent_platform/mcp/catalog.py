@@ -14,21 +14,47 @@ from typing import Any
 from jsonschema import Draft202012Validator
 
 
-def _reject_external_schema_references(value: Any, *, path: str = "$") -> None:
-    """Reject external references and bound traversal of untrusted JSON schemas.
+from __future__ import annotations
 
-    Local fragment references (for example #/$defs/query) remain supported.
-    Iterative traversal avoids Python recursion exhaustion on hostile nesting.
+import copy
+import hashlib
+import json
+import math
+import re
+import sqlite3
+import threading
+import uuid
+from pathlib import Path
+from typing import Any
+
+from jsonschema import Draft202012Validator
+
+
+def _reject_external_schema_references(value: Any, *, path: str = "$") -> None:
+    """Reject external refs and cycles while bounding untrusted schema traversal.
+
+    Local fragment references remain supported. Active-path tracking rejects
+    cycles without rejecting shared acyclic schema fragments.
     """
-    pending: list[tuple[Any, str, int]] = [(value, path, 0)]
+    pending: list[tuple[Any, str, int, bool]] = [(value, path, 0, False)]
+    active: set[int] = set()
     visited = 0
     while pending:
-        current, current_path, depth = pending.pop()
+        current, current_path, depth, exiting = pending.pop()
+        if exiting:
+            active.remove(id(current))
+            continue
         visited += 1
         if depth > 64:
             raise ValueError("MCP schema exceeded the maximum nesting depth")
         if visited > 20_000:
             raise ValueError("MCP schema exceeded the maximum node count")
+        if isinstance(current, (dict, list)):
+            identity = id(current)
+            if identity in active:
+                raise ValueError(f"MCP schema contains a cyclic reference at {current_path}")
+            active.add(identity)
+            pending.append((current, current_path, depth, True))
         if isinstance(current, dict):
             if "$id" in current:
                 raise ValueError(f"external schema identifiers are not allowed at {current_path}")
@@ -41,13 +67,13 @@ def _reject_external_schema_references(value: Any, *, path: str = "$") -> None:
                         f"external schema reference is not allowed at {current_path}.{keyword}"
                     )
             pending.extend(
-                (child, f"{current_path}.{key}", depth + 1)
-                for key, child in current.items()
+                (child, f"{current_path}.{key}", depth + 1, False)
+                for key, child in reversed(list(current.items()))
             )
         elif isinstance(current, list):
             pending.extend(
-                (child, f"{current_path}[{index}]", depth + 1)
-                for index, child in enumerate(current)
+                (child, f"{current_path}[{index}]", depth + 1, False)
+                for index, child in reversed(list(enumerate(current)))
             )
 
 
