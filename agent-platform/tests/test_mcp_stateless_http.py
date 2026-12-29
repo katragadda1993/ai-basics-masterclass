@@ -716,3 +716,40 @@ async def test_discovery_accepts_explicit_complete_result_type():
 
     async with StatelessMCPHTTPConnection(cfg(), transport=httpx.MockTransport(handler)) as conn:
         assert (await conn.discover())["resultType"] == "complete"
+
+
+@pytest.mark.parametrize("payload", [
+    "[" * 65 + "0" + "]" * 65,
+    '{"nested":' + "[" * 65 + "0" + "]" * 65 + "}",
+])
+def test_bounded_json_decoder_rejects_excessive_nesting(payload):
+    from agent_platform.mcp.stateless_http import _bounded_json_loads
+
+    with pytest.raises(ValueError, match="nesting-depth"):
+        _bounded_json_loads(payload)
+
+
+def test_bounded_json_decoder_ignores_brackets_inside_escaped_strings():
+    from agent_platform.mcp.stateless_http import _bounded_json_loads
+
+    assert _bounded_json_loads('{"text":"\\\\\\\"[{not structure}]"}') == {
+        "text": '\\\\"[{not structure}]'
+    }
+
+
+@pytest.mark.asyncio
+async def test_stateless_http_rejects_deeply_nested_json_before_decoding():
+    async def handler(request: httpx.Request):
+        body = json.loads(request.content)
+        nested = "[" * 65 + "0" + "]" * 65
+        payload = (
+            '{"jsonrpc":"2.0","id":' + str(body["id"])
+            + ',"result":{"value":' + nested + "}}"
+        ).encode()
+        return httpx.Response(200, headers={"content-type": "application/json"}, content=payload)
+
+    async with StatelessMCPHTTPConnection(
+        cfg(), transport=httpx.MockTransport(handler)
+    ) as conn:
+        with pytest.raises(ValueError, match="nesting-depth"):
+            await conn.request("tools/list")
