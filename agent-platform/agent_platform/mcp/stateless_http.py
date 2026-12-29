@@ -42,7 +42,7 @@ def _bounded_json_loads(payload: str | bytes, *, max_depth: int = 64) -> Any:
         if in_string:
             if escaped:
                 escaped = False
-            elif char == "\\\\":
+            elif char == "\\":
                 escaped = True
             elif char == '"':
                 in_string = False
