@@ -50,7 +50,7 @@ def test_expired_audit_relay_lease_requeues_same_event_id(tmp_path):
 def test_only_dispatched_events_can_finish_and_inputs_are_bounded(tmp_path):
     store = SQLiteAuditOutbox(str(tmp_path / "audit.sqlite"))
     store.enqueue("evt-1", "op-1", {}, now=10)
-    assert not store.finish("evt-1", "completed", now=11)
+    assert not store.finish("evt-1", "completed", lease_token="unclaimed", now=11)
     with pytest.raises(ValueError):
         store.claim(limit=True)
     with pytest.raises(ValueError):
@@ -89,7 +89,6 @@ def test_audit_delivery_retry_limit_is_validated(tmp_path):
         store.claim(max_attempts=0)
 
 
-
 def test_stale_worker_cannot_finish_reclaimed_lease(tmp_path):
     store = SQLiteAuditOutbox(str(tmp_path / "fenced.sqlite"))
     store.enqueue("evt-1", "op-1", {"status": "pending"}, now=10)
@@ -110,6 +109,27 @@ def test_stale_worker_cannot_finish_reclaimed_lease(tmp_path):
     )
     assert store.get("evt-1")["state"] == "completed"
 
+
+def test_expired_lease_cannot_finish_before_another_worker_reclaims_it(tmp_path):
+    store = SQLiteAuditOutbox(str(tmp_path / "expired.sqlite"))
+    store.enqueue("evt-expired", "op-expired", {"status": "pending"}, now=10)
+    claim = store.claim(now=11, lease_seconds=2)[0]
+
+    # The token is still the stored token, but the lease expired at t=13.
+    # A delayed worker must not acknowledge after expiry even before reclaim.
+    assert not store.finish(
+        "evt-expired", "completed", lease_token=claim["lease_token"], now=13
+    )
+    row = store.get("evt-expired")
+    assert row is not None
+    assert row["state"] == "dispatched"
+
+    reclaimed = store.claim(now=14, lease_seconds=2)[0]
+    assert reclaimed["event_id"] == "evt-expired"
+    assert reclaimed["lease_token"] != claim["lease_token"]
+    assert store.finish(
+        "evt-expired", "completed", lease_token=reclaimed["lease_token"], now=15
+    )
 
 
 def test_existing_outbox_schema_migrates_lease_token_additively(tmp_path):
