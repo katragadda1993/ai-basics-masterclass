@@ -1,10 +1,10 @@
 from __future__ import annotations
 
 import json
-from contextlib import closing
 import math
 import sqlite3
 import time
+from contextlib import closing
 from pathlib import Path
 from typing import Any, Literal
 
@@ -78,7 +78,7 @@ class SQLiteAuditOutbox:
             raise ValueError("operation_id must be non-empty")
         encoded = self._payload(payload)
         stamp = self._now(now)
-        with self._connect() as db:
+        with closing(self._connect()) as db:
             db.execute("BEGIN IMMEDIATE")
             row = db.execute(
                 "SELECT operation_id, payload FROM audit_outbox WHERE event_id=?",
@@ -104,7 +104,7 @@ class SQLiteAuditOutbox:
             raise ValueError("lease_seconds must be finite and in [1, 3600]")
         stamp = self._now(now)
         claimed: list[dict[str, Any]] = []
-        with self._connect() as db:
+        with closing(self._connect()) as db:
             db.execute("BEGIN IMMEDIATE")
             # A relay crash may cause duplicate delivery. Requeue only the audit
             # event with its stable event_id; never retry the represented action.
@@ -139,7 +139,7 @@ class SQLiteAuditOutbox:
         if state not in ("completed", "failed", "outcome_unknown"):
             raise ValueError("invalid terminal state")
         stamp = self._now(now)
-        with self._connect() as db:
+        with closing(self._connect()) as db:
             cursor = db.execute(
                 "UPDATE audit_outbox SET state=?, lease_until=NULL, updated_at=? "
                 "WHERE event_id=? AND state='dispatched'",
@@ -148,7 +148,7 @@ class SQLiteAuditOutbox:
             return cursor.rowcount == 1
 
     def get(self, event_id: str) -> dict[str, Any] | None:
-        with self._connect() as db:
+        with closing(self._connect()) as db:
             row = db.execute(
                 "SELECT event_id,operation_id,payload,state,attempts,lease_until,created_at,updated_at "
                 "FROM audit_outbox WHERE event_id=?",
