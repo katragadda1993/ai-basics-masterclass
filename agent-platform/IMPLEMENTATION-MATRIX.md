@@ -543,3 +543,10 @@ The earlier inbox implementation used script-src unsafe-inline despite a nonce p
 | Application shutdown closes MCP registry | implemented; runtime pending | FastAPI lifespan regression in `tests/test_web_app.py` asserts the app-owned registry close hook is awaited on shutdown. The test is authored but has not been executed in this environment. |
 
 | MCP SDK v2 argument preflight | implemented; runtime pending | Before transport dispatch, validates JSON-compatible argument trees and bounds depth (64), nodes (20,000), and encoded size (256 KiB); rejects cycles, non-string keys, non-finite floats and arbitrary objects. Negative tests in tests/test_mcp_sdk_v2_compat.py; runtime execution pending. |
+
+
+## 2026-12-29 — cycle-aware untrusted catalog preflight
+
+| Capability | Status | Evidence / limitation |
+|---|---|---|
+| MCP catalog and schema traversal cycle handling | implemented; runtime pending | Both raw catalog preflight and schema-reference traversal now reject direct/indirect container cycles using active-path tracking while accepting shared acyclic subtrees. Iterative traversal and existing depth/node/string limits remain. Regression tests cover direct and indirect cycles plus shared references. Commits: `64031d11df62f2b60449d963d711dccc4d83f963`, `b7ce8246cd5671305855abcdb512547ae02c219c`. Pytest/Ruff/mypy not run in connector-only session. |
