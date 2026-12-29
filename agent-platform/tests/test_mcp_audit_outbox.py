@@ -51,3 +51,33 @@ def test_only_dispatched_events_can_finish_and_inputs_are_bounded(tmp_path):
         store.enqueue("evt-2", "op-2", {"bad": object()})
     with pytest.raises(ValueError):
         SQLiteAuditOutbox(":memory:")
+
+
+def test_audit_delivery_retries_are_bounded_and_do_not_repeat_action(tmp_path):
+    store = SQLiteAuditOutbox(str(tmp_path / "audit.sqlite"))
+    store.enqueue("evt-poison", "op-original", {"outcome": "succeeded"}, now=10)
+
+    first = store.claim(now=11, lease_seconds=1, max_attempts=2)
+    assert [event["event_id"] for event in first] == ["evt-poison"]
+    assert first[0]["attempt"] == 1
+
+    second = store.claim(now=13, lease_seconds=1, max_attempts=2)
+    assert [event["event_id"] for event in second] == ["evt-poison"]
+    assert second[0]["attempt"] == 2
+
+    # The second lease expires. The event is terminally failed instead of
+    # being delivered forever; this only affects audit delivery, not op-original.
+    assert store.claim(now=15, lease_seconds=1, max_attempts=2) == []
+    row = store.get("evt-poison")
+    assert row is not None
+    assert row["state"] == "failed"
+    assert row["attempts"] == 2
+    assert row["operation_id"] == "op-original"
+
+
+def test_audit_delivery_retry_limit_is_validated(tmp_path):
+    store = SQLiteAuditOutbox(str(tmp_path / "audit.sqlite"))
+    with pytest.raises(ValueError, match="max_attempts"):
+        store.claim(max_attempts=True)
+    with pytest.raises(ValueError, match="max_attempts"):
+        store.claim(max_attempts=0)
