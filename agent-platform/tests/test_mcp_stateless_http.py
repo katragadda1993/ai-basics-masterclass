@@ -760,3 +760,50 @@ def test_bounded_json_decoder_rejects_invalid_utf8():
 
     with pytest.raises(ValueError, match="UTF-8"):
         _bounded_json_loads(b"\\xff")
+
+
+@pytest.mark.parametrize("value", (0, -1, True, 257, 1.5))
+def test_json_depth_limit_rejects_invalid_configuration(value):
+    with pytest.raises(ValueError, match="max_json_depth"):
+        validate_endpoint(cfg(max_json_depth=value))
+
+
+@pytest.mark.asyncio
+async def test_json_response_uses_configured_nesting_limit():
+    async def handler(request: httpx.Request):
+        body = json.loads(request.content)
+        nested = {"leaf": "ok"}
+        for _ in range(5):
+            nested = {"child": nested}
+        return httpx.Response(200, json={
+            "jsonrpc": "2.0", "id": body["id"],
+            "result": {"nested": nested},
+        })
+
+    async with StatelessMCPHTTPConnection(
+        cfg(max_json_depth=4), transport=httpx.MockTransport(handler)
+    ) as conn:
+        with pytest.raises(ValueError, match="nesting-depth limit"):
+            await conn.request("tools/list")
+
+
+@pytest.mark.asyncio
+async def test_sse_response_uses_configured_nesting_limit():
+    async def handler(request: httpx.Request):
+        body = json.loads(request.content)
+        nested = {"leaf": "ok"}
+        for _ in range(5):
+            nested = {"child": nested}
+        payload = "data: " + json.dumps({
+            "jsonrpc": "2.0", "id": body["id"],
+            "result": {"nested": nested},
+        }) + "\\n\\n"
+        return httpx.Response(
+            200, headers={"content-type": "text/event-stream"}, text=payload
+        )
+
+    async with StatelessMCPHTTPConnection(
+        cfg(max_json_depth=4), transport=httpx.MockTransport(handler)
+    ) as conn:
+        with pytest.raises(ValueError, match="nesting-depth limit"):
+            await conn.request("tools/list")
