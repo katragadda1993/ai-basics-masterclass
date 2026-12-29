@@ -1187,3 +1187,19 @@
 - Benchmark impact: no coding or Linux kernel benchmark executed; no task-success, latency, token or cost improvement claimed. Security improvement is preventive input bounding only.
 - Remaining risks: this adapter is still isolated from production registry wiring; actual SDK v2 client semantics are not runtime-verified. Argument schema validation and authorization must still execute in the host policy layer. Global identity tracking currently rejects repeated references as well as cycles, a conservative compatibility restriction. No GitHub MCP credentials/configuration are asserted.
 - Next: run the SDK v2 adapter contract tests in a real Python 3.11+ checkout, add an in-process real SDK server test, then connect the adapter through the existing fail-closed registry factory with permission and approval gates intact. Continue provider capability probes and the Linux benchmark baseline without claiming results.
+
+
+## Quality-gate record — 2026-12-29 (MCP SDK v2 shared-reference cycle validation)
+
+- Re-inspected the default branch and confirmed the prior patch's source and test base blobs still matched exactly. The defect was real: a global visited set classified a repeated acyclic object reference as a cycle, even though JSON encoding duplicates shared subtrees.
+- Shipped a focused fix in `agent-platform/agent_platform/mcp/sdk_v2_compat.py`: iterative DFS now tracks only containers on the active traversal path and removes identities on exit. Dict/list/tuple aliases are accepted; active-path recurrence remains rejected. Existing depth, node-count, non-finite-number, key-type and 256 KiB payload limits are preserved.
+- Added regression cases in `agent-platform/tests/test_mcp_sdk_v2_compat.py` for shared dict, list, tuple and nested references, plus direct, indirect and tuple/list cycles.
+- Alternatives: (1) global visited set (rejected: false positives on aliases); (2) recursive traversal (rejected: risks Python recursion exhaustion); (3) iterative enter/exit DFS with active-path identity set (selected: preserves bounds and avoids recursion).
+- Changed paths: `agent-platform/agent_platform/mcp/sdk_v2_compat.py`, `agent-platform/tests/test_mcp_sdk_v2_compat.py`, `agent-platform/IMPLEMENTATION-MATRIX.md`.
+- Commits: implementation `3713ba4dee929216f1daa59218c666b279cb88e5`; regression tests `a292ec7ef4a9ac04b4a6b43f2b3c679dcdd3faef`; matrix `9f1c361f07b7952ac92bb9666ec48ac7b164bfa5`.
+- Verification: GitHub writes succeeded. No Python runtime is available through the connected GitHub environment; pytest, Ruff, mypy and smoke tests were not run. No runtime pass count is claimed.
+- Security/recovery review: traversal remains iterative and bounded; cycles fail before serialization/transport; shared references are encoded normally. No transport invocation occurs when validation raises. The original object graph is not mutated.
+- Current public SDK lookup (2026-12-29): official Python SDK v2.4.1 is the latest stable 2.x release, published 2026-12-21; it includes bounded JSON decoding and bounded elicitation multi-select validation. SDK v2 requires Python 3.11+ and supports stdio, Streamable HTTP, SSE and OAuth client APIs. Sources: https://github.com/modelcontextprotocol/python-sdk/releases and https://py.sdk.modelcontextprotocol.io/.
+- Benchmark impact: no general coding or Linux kernel benchmark executed; no task-success, token, latency or cost improvement claimed.
+- Remaining risks: the production host remains on SDK v1; SDK v2 transport, OAuth, registry and full two-server acceptance remain experimental/incomplete. The focused test suite and release gates require a real checkout/runtime.
+- Next: close the integration gap by wiring SDK v2 transport into the shared registry/invocation gate behind explicit transport policy, then execute the focused suite locally. Preserve fail-closed grants, approval and audit checks.
