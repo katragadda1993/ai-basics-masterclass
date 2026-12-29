@@ -32,9 +32,12 @@ def _bounded_json_loads(payload: str | bytes, *, max_depth: int = 64) -> Any:
     """
     if isinstance(max_depth, bool) or not isinstance(max_depth, int) or not 1 <= max_depth <= 256:
         raise ValueError("JSON maximum depth must be an integer in [1, 256]")
-    source = payload.decode("utf-8", errors="strict") if isinstance(payload, bytes) else payload
-    if not isinstance(source, str):
+    if not isinstance(payload, (str, bytes)):
         raise ValueError("MCP JSON payload must be text or bytes")
+    try:
+        source = payload.decode("utf-8", errors="strict") if isinstance(payload, bytes) else payload
+    except UnicodeDecodeError as exc:
+        raise ValueError("MCP JSON payload is not valid UTF-8") from exc
     depth = 0
     in_string = False
     escaped = False
