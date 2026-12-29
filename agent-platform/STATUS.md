@@ -1203,3 +1203,18 @@
 - Benchmark impact: no general coding or Linux kernel benchmark executed; no task-success, token, latency or cost improvement claimed.
 - Remaining risks: the production host remains on SDK v1; SDK v2 transport, OAuth, registry and full two-server acceptance remain experimental/incomplete. The focused test suite and release gates require a real checkout/runtime.
 - Next: close the integration gap by wiring SDK v2 transport into the shared registry/invocation gate behind explicit transport policy, then execute the focused suite locally. Preserve fail-closed grants, approval and audit checks.
+
+
+## Quality-gate record — 2026-12-29 (cycle-aware MCP catalog preflight)
+
+- Re-inspected the latest default-branch MCP catalog preflight, existing cyclic-fixture regression, SDK v2 adapter and recent commits. Existing preflight bounded cycles by allowing repeated traversal until the 20,000-node limit. This was fail-closed but wasteful and misclassified cycles as generic node exhaustion; it also did not explicitly prove that shared acyclic schema fragments remain valid.
+- Updated both raw catalog preflight and schema-reference traversal to track container identities only along the active DFS path. Direct and indirect cycles now fail immediately with an explicit error; shared acyclic subtrees remain accepted. Traversal remains iterative and retains depth, node, string-byte and external-reference limits.
+- Alternatives: (1) retain node-count exhaustion (safe but wasteful and ambiguous); (2) global visited set (rejects valid shared subtrees); (3) active-path identity tracking (selected: detects cycles without rejecting DAG-shaped schemas).
+- Changed paths: `agent-platform/agent_platform/mcp/catalog.py`, `agent-platform/tests/test_mcp_catalog_preflight.py`.
+- Commits: implementation `64031d11df62f2b60449d963d711dccc4d83f963`; regression tests `b7ce8246cd5671305855abcdb512547ae02c219c`.
+- Verification: GitHub source writes succeeded; final read-back pending in this run. Runtime pytest, Ruff, mypy and Docker checks are unavailable through the GitHub connector and were not run. No runtime pass count claimed.
+- Current public MCP check (2026-12-29): official Python SDK v2.4.1 remains the latest release, dated 2026-12-21; v2 is the current stable line, requires Python 3.11+, and supports stdio, Streamable HTTP, SSE and OAuth client support. SDK v1 is maintenance-only; keep the product's v1.30.1 pin until a migration test suite covers transport, auth, cancellation, discovery and error behavior. Sources: https://github.com/modelcontextprotocol/python-sdk/releases and https://py.sdk.modelcontextprotocol.io/get-started/installation/.
+- Benchmark impact: no model or repository-task benchmark executed; this hardens the MCP untrusted-catalog boundary and improves early cycle rejection. No task-success, latency or token improvement claimed.
+- Remaining risks: app configuration persistence, OAuth lifecycle, resource/prompt discovery, reconnect supervision, two-server acceptance tests and full runtime verification remain incomplete. GitHub MCP credentials/server are not configured or claimed.
+- Next: run this regression in a real checkout, then wire and test the first-party allowlisted stdio manager against the mock local server and a separately configured GitHub MCP server.
+- No hosted CI; curriculum and workflow-platform prototype untouched; no production-readiness claim.
