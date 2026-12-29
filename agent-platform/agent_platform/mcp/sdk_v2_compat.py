@@ -101,31 +101,34 @@ class MCPV2ClientConnection:
         if not isinstance(arguments, Mapping):
             raise ValueError("tool arguments must be a mapping")
         payload = dict(arguments)
-        stack: list[tuple[Any, int]] = [(payload, 0)]
-        seen: set[int] = set()
+        # Track containers on the active DFS path, not globally: shared acyclic
+        # references serialize as duplicated JSON subtrees and are valid.
+        stack: list[tuple[Any, int, bool]] = [(payload, 0, False)]
+        active: set[int] = set()
         nodes = 0
         while stack:
-            value, depth = stack.pop()
+            value, depth, exiting = stack.pop()
+            if exiting:
+                active.remove(id(value))
+                continue
             nodes += 1
             if nodes > 20_000:
                 raise ValueError("tool arguments exceed the 20000-node limit")
             if depth > 64:
                 raise ValueError("tool arguments exceed the depth limit of 64")
-            if isinstance(value, dict):
+            if isinstance(value, (dict, list, tuple)):
                 identity = id(value)
-                if identity in seen:
+                if identity in active:
                     raise ValueError("tool arguments contain a cyclic reference")
-                seen.add(identity)
-                for key, child in value.items():
-                    if not isinstance(key, str):
-                        raise ValueError("tool argument object keys must be strings")
-                    stack.append((child, depth + 1))
-            elif isinstance(value, (list, tuple)):
-                identity = id(value)
-                if identity in seen:
-                    raise ValueError("tool arguments contain a cyclic reference")
-                seen.add(identity)
-                stack.extend((child, depth + 1) for child in value)
+                active.add(identity)
+                stack.append((value, depth, True))
+                if isinstance(value, dict):
+                    for key, child in reversed(list(value.items())):
+                        if not isinstance(key, str):
+                            raise ValueError("tool argument object keys must be strings")
+                        stack.append((child, depth + 1, False))
+                else:
+                    stack.extend((child, depth + 1, False) for child in reversed(value))
             elif isinstance(value, float) and not math.isfinite(value):
                 raise ValueError("tool arguments contain a non-finite number")
             elif value is None or isinstance(value, (str, int, float, bool)):
