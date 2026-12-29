@@ -326,3 +326,24 @@ The FastAPI factory exposes the registry as `app.state.mcp_registry` and shares 
 ## Host-scoped stdio MCP connections
 
 The FastAPI factory can construct a restricted local stdio factory by supplying both `mcp_allowed_commands` and `mcp_workspace_root`. The allowlist must contain absolute, existing executable paths. The host fixes the workspace root; server configuration cannot widen it, and working directories outside it are rejected. Stdio child processes receive an empty environment (`env={}`) so they do not inherit host model/API credentials. Per-server environment variables and secret references are not enabled yet. Remote HTTP transports still require a separately injected endpoint- and egress-enforcing factory. This is a restricted local stdio slice, not the guided server settings UI or a complete MCP manager.
+
+## Terminal-audit cancellation hardening (2026-12-29)
+
+When a dispatched MCP operation is cancelled, the host shields its terminal audit
+write and waits for that audit task. If the audit task itself is cancelled by a
+shutdown supervisor, _record_terminal() now emits a RuntimeWarning and
+preserves the caller's original cancellation instead of replacing it with a
+second CancelledError. The remote side-effect outcome remains unknown; this
+warning is not evidence that the event was durably stored.
+
+Regression coverage:
+```bash
+cd agent-platform
+pytest -q tests/test_mcp_invocation_cancelled_audit.py
+```
+
+The focused test was added on branch
+agent-platform/mcp-terminal-audit-hardening-20261229. Runtime execution
+remains pending because this run could not clone the repository (DNS/network
+resolution failed). This change does not provide a durable outbox or exactly-once
+remote execution; those remain planned.
