@@ -756,3 +756,37 @@ async def test_repeated_cancellation_cannot_interrupt_terminal_audit(tmp_path):
         "risk": "read",
         "side_effect_status": "not_applicable",
     }
+
+
+@pytest.mark.asyncio
+async def test_completed_write_result_survives_completion_audit_outage(tmp_path):
+    async def fail_only_completion(event):
+        if event["outcome"] == "succeeded":
+            raise OSError("audit database unavailable")
+
+    gate, connection, _ = setup(tmp_path, audit=fail_only_completion)
+    ticket = gate.prepare(
+        "alice-session", "local", "write_item", {"value": "once"}
+    )
+    assert ticket and gate.approvals.approve(ticket, "alice")
+
+    # The remote side effect completed. Do not report this as a failed tool call
+    # merely because the post-dispatch audit sink is unavailable: that can
+    # provoke an unsafe retry of an already-completed operation.
+    with pytest.warns(RuntimeWarning, match="completion audit unavailable"):
+        result = await gate.invoke(
+            "alice-session", "local", "write_item", {"value": "once"},
+            approval_ticket=ticket,
+        )
+
+    assert result == {"ok": True}
+    assert connection.calls == [("write_item", {"value": "once"})]
+
+    # The consumed approval cannot be replayed even though the completion
+    # event could not be persisted.
+    with pytest.raises(PermissionError, match="valid, unexpired approval"):
+        await gate.invoke(
+            "alice-session", "local", "write_item", {"value": "once"},
+            approval_ticket=ticket,
+        )
+    assert connection.calls == [("write_item", {"value": "once"})]
