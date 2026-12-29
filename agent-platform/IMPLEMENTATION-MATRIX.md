@@ -558,3 +558,6 @@ The earlier inbox implementation used script-src unsafe-inline despite a nonce p
 | MCP audit outbox relay | implemented; runtime pending | `agent_platform/mcp/audit_relay.py` provides a bounded supervised relay loop, per-delivery deadline shorter than lease, stable event-id propagation, lease-fenced acknowledgement, retry after expiry, and cancellation recovery. `tests/test_mcp_audit_relay.py` covers success, retry/deduplication key, cancellation recovery and invalid timeout/lease configuration. Relay is not yet wired into `MCPInvocationGate`; downstream consumers must deduplicate by event_id. No runtime tests run in this connector session. |
 
 | Stateless HTTP JSON nesting configuration | Implemented; runtime verification pending | Configurable maximum depth (1–256, default 64) enforced for JSON and SSE response messages; invalid configuration rejected. |
+
+
+| Audit relay authoritative clock | implemented; runtime pending | Removed the synthetic run_once timestamp path that could manufacture an acknowledgement time before lease expiry. Claim and finish use the same outbox clock; tests control that clock at the outbox boundary. Commits: bd30ae1d57db3ffd57ebfec8fb9c3d43fd4034c7, 1b3a4babe4aa3a868a07aa973a10be511fe508d6. Relay remains uncomposed with MCPInvocationGate. |
