@@ -271,3 +271,50 @@ async def test_repeated_cancellation_does_not_abandon_completion_audit(tmp_path)
 
     assert events == ["write_intent", "write_authorized", "succeeded"]
     assert connection.calls == [("update_record", {"value": "approved"})]
+
+
+@pytest.mark.asyncio
+async def test_cancelled_terminal_audit_does_not_replace_transport_cancellation(tmp_path):
+    import warnings
+
+    catalog = CatalogCache()
+    catalog.update(
+        "local",
+        [{
+            "name": "read_record",
+            "inputSchema": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": False,
+            },
+        }],
+        risk_overrides={"read_record": "read"},
+    )
+
+    async def cancelled_audit(_event: dict[str, object]) -> None:
+        raise asyncio.CancelledError
+
+    gate = MCPInvocationGate(
+        catalog,
+        SQLiteApprovalStore(str(tmp_path / "terminal-audit-cancel.sqlite")),
+        lambda _server: Connection(),
+        lambda *_args: True,
+        lambda credential: "operator-1" if credential == "trusted-session" else None,
+        cancelled_audit,
+    )
+
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        await gate._record_terminal(
+            "cancelled",
+            "local",
+            "read_record",
+            "read",
+            side_effect_status="not_applicable",
+        )
+
+    assert any(
+        issubclass(item.category, RuntimeWarning)
+        and "terminal audit task was cancelled" in str(item.message)
+        for item in caught
+    )
