@@ -1304,3 +1304,17 @@
 - Benchmark impact: none measured; no coding or Linux kernel benchmark executed.
 - Remaining risks: runtime tests and Docker smoke checks remain pending; full two-server MCP acceptance, OAuth migration and audit outbox/invocation integration remain incomplete. No GitHub MCP credentials are assumed configured.
 - Next: execute focused stateless HTTP tests in a real checkout, then continue durable audit integration and provider capability contract testing. No hosted CI; curriculum and workflow-platform prototype unchanged; no production-readiness claim.
+
+
+## 2026-12-30 — Audit relay lease-clock correctness
+
+- Re-inspected the current relay, outbox and relay tests. Found that the test-only `run_once(now=...)` parameter synthesized the acknowledgement timestamp as `claim_time + lease - 1ms`. A slow delivery could therefore be acknowledged as valid even after the real lease had expired. This was an unsafe clock seam, not merely a flaky test.
+- Removed caller-supplied time from the relay API. Claim and finish now both use the outbox's authoritative clock. Deterministic tests patch the outbox clock at its boundary rather than supplying an artificial acknowledgement time.
+- Tightened numeric configuration validation to reject booleans, non-finite values and wrong types.
+- Changed: `agent-platform/agent_platform/mcp/audit_relay.py`, `agent-platform/tests/test_mcp_audit_relay.py`.
+- Commits: relay fix `bd30ae1d57db3ffd57ebfec8fb9c3d43fd4034c7`; clock-controlled tests `1b3a4babe4aa3a868a07aa973a10be511fe508d6`.
+- Verification: GitHub source read, two focused updates and subsequent read-back are available. Runtime pytest, Ruff, mypy and Docker smoke tests were not run; no runtime pass count is claimed.
+- Design alternatives: retain synthetic relay timestamps (rejected: can bypass lease expiry); use wall-clock sleeps in tests (rejected: slow/flaky); inject a clock into the outbox boundary (selected: deterministic while preserving one authoritative timestamp source).
+- Benchmark impact: none measured. No general coding or Linux kernel benchmark was run.
+- Remaining risks: downstream consumer must deduplicate event_id; relay is not yet composed into MCPInvocationGate or application lifespan; process-crash and consumer-commit/ack-loss integration tests remain pending.
+- Next: add a regression in which the consumer runs beyond lease expiry and prove the stale acknowledgement is rejected, then wire the relay into application lifespan behind explicit dependency injection. No hosted CI; curriculum and workflow-platform prototype unchanged; no production-readiness claim.
