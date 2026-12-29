@@ -90,6 +90,7 @@ class StatelessHTTPConfig:
     headers: Mapping[str, str] = field(default_factory=dict, repr=False)
     timeout_seconds: float = 15.0
     max_response_bytes: int = 1_048_576
+    max_json_depth: int = 64
     client_name: str = "local-agent-platform"
     client_version: str = "0.1.0"
     # A trusted egress proxy must resolve and enforce destination IP policy at connect time.
@@ -108,6 +109,12 @@ def validate_endpoint(config: StatelessHTTPConfig) -> str:
         or not 1 <= config.max_response_bytes <= 16_777_216
     ):
         raise ValueError("max_response_bytes must be an integer in [1, 16777216]")
+    if (
+        isinstance(config.max_json_depth, bool)
+        or not isinstance(config.max_json_depth, int)
+        or not 1 <= config.max_json_depth <= 256
+    ):
+        raise ValueError("max_json_depth must be an integer in [1, 256]")
     parsed = urlsplit(config.endpoint)
     if parsed.scheme not in {"https", "http"} or not parsed.hostname:
         raise ValueError("endpoint must be an absolute HTTP(S) URL")
@@ -293,7 +300,7 @@ class StatelessMCPHTTPConnection:
                                 raise ValueError("MCP JSON response exceeded the size limit")
                             chunks.append(chunk)
                         try:
-                            message = _bounded_json_loads(b"".join(chunks))
+                            message = _bounded_json_loads(b"".join(chunks), max_depth=self.config.max_json_depth)
                         except (UnicodeDecodeError, json.JSONDecodeError) as exc:
                             raise ValueError("malformed MCP JSON response body") from exc
                     elif content_type == "text/event-stream":
@@ -301,6 +308,7 @@ class StatelessMCPHTTPConnection:
                             response, request_id=request_id,
                             progress_token=progress_token,
                             max_stream_bytes=self.config.max_response_bytes,
+                            max_json_depth=self.config.max_json_depth,
                             progress_handler=progress_handler
                         )
                     else:
@@ -336,6 +344,7 @@ class StatelessMCPHTTPConnection:
         response: httpx.Response, *, request_id: int, progress_token: str,
         max_event_bytes: int = 1_048_576,
         max_stream_bytes: int = 1_048_576,
+        max_json_depth: int = 64,
         progress_handler: Callable[[dict[str, Any]], Awaitable[None]] | None = None
     ) -> dict[str, Any]:
         """Consume a request-scoped SSE stream incrementally.
@@ -355,7 +364,7 @@ class StatelessMCPHTTPConnection:
             raw = "\n".join(data)
             data = []
             event_bytes = 0
-            decoded = _bounded_json_loads(raw)
+            decoded = _bounded_json_loads(raw, max_depth=max_json_depth)
             if not isinstance(decoded, dict) or decoded.get("jsonrpc") != "2.0":
                 raise ValueError("malformed MCP SSE JSON-RPC message")
             # Request-scoped progress is delivered immediately; never buffer it
