@@ -294,9 +294,18 @@ class MCPInvocationGate:
                 # Keep waiting; propagate cancellation only after the audit
                 # task has reached a terminal state.
                 cancellation_requested = True
-        # Surface audit failures (including a cancelled audit task) rather than
-        # disguising them as caller cancellation.
-        audit_task.result()
+        # The remote operation has already completed. A completion-audit outage
+        # must not turn success into an apparent tool failure: callers may retry
+        # and duplicate an irreversible side effect. Keep the warning visible,
+        # preserve the result, and rely on the consumed approval plus the earlier
+        # durable write_authorized event to prevent replay of this ticket.
+        try:
+            audit_task.result()
+        except Exception as exc:
+            warnings.warn(
+                f"MCP completion audit unavailable after dispatch ({type(exc).__name__})",
+                RuntimeWarning,
+            )
         if cancellation_requested:
             raise asyncio.CancelledError
 
