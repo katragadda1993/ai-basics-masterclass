@@ -347,3 +347,27 @@ agent-platform/mcp-terminal-audit-hardening-20261229. Runtime execution
 remains pending because this run could not clone the repository (DNS/network
 resolution failed). This change does not provide a durable outbox or exactly-once
 remote execution; those remain planned.
+
+
+## Durable audit outbox (new)
+
+`agent_platform.mcp.audit_outbox.SQLiteAuditOutbox` is a file-backed SQLite
+outbox for relaying audit events. It persists stable event IDs, rejects
+idempotency-key reuse with different payloads, claims bounded batches under
+`BEGIN IMMEDIATE`, and records terminal states (`completed`, `failed`,
+`outcome_unknown`). Expired relay leases return the *same audit event ID* to
+`pending`; downstream audit consumers must deduplicate by that ID.
+
+This outbox is for audit-event delivery only. It does **not** queue or retry
+external MCP actions and cannot provide exactly-once semantics for a remote
+side effect. A timeout or crash after remote dispatch still requires an
+`outcome_unknown` record and human reconciliation; never replay the original
+MCP write just because an audit relay lease expired.
+
+Focused tests:
+```bash
+cd agent-platform
+pytest -q tests/test_mcp_audit_outbox.py
+```
+
+These tests are committed but were not executed by the GitHub connector.
