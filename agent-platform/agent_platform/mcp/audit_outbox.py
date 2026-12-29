@@ -169,8 +169,8 @@ class SQLiteAuditOutbox:
         with closing(self._connect()) as db:
             cursor = db.execute(
                 "UPDATE audit_outbox SET state=?, lease_until=NULL, lease_token=NULL, updated_at=? "
-                "WHERE event_id=? AND state='dispatched' AND lease_token=?",
-                (state, stamp, event_id, lease_token),
+                "WHERE event_id=? AND state='dispatched' AND lease_token=? AND lease_until>?",
+                (state, stamp, event_id, lease_token, stamp),
             )
             return cursor.rowcount == 1
 
