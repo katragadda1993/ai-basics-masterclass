@@ -753,3 +753,10 @@ async def test_stateless_http_rejects_deeply_nested_json_before_decoding():
     ) as conn:
         with pytest.raises(ValueError, match="nesting-depth"):
             await conn.request("tools/list")
+
+
+def test_bounded_json_decoder_rejects_invalid_utf8():
+    from agent_platform.mcp.stateless_http import _bounded_json_loads
+
+    with pytest.raises(ValueError, match="UTF-8"):
+        _bounded_json_loads(b"\\xff")
