@@ -97,11 +97,16 @@ class SQLiteAuditOutbox:
             db.commit()
         return True
 
-    def claim(self, *, limit: int = 50, lease_seconds: float = 30, now: float | None = None) -> list[dict[str, Any]]:
+    def claim(
+        self, *, limit: int = 50, lease_seconds: float = 30,
+        max_attempts: int = 5, now: float | None = None,
+    ) -> list[dict[str, Any]]:
         if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 500:
             raise ValueError("limit must be an integer in [1, 500]")
         if isinstance(lease_seconds, bool) or not isinstance(lease_seconds, (int, float)) or not math.isfinite(lease_seconds) or not 1 <= lease_seconds <= 3600:
             raise ValueError("lease_seconds must be finite and in [1, 3600]")
+        if isinstance(max_attempts, bool) or not isinstance(max_attempts, int) or not 1 <= max_attempts <= 100:
+            raise ValueError("max_attempts must be an integer in [1, 100]")
         stamp = self._now(now)
         claimed: list[dict[str, Any]] = []
         with closing(self._connect()) as db:
@@ -113,10 +118,18 @@ class SQLiteAuditOutbox:
                 "WHERE state='dispatched' AND lease_until<=?",
                 (stamp, stamp),
             )
+            # A poison event must not be retried forever or starve later events.
+            # Exhaustion applies only to audit delivery, never to the represented action.
+            db.execute(
+                "UPDATE audit_outbox SET state='failed', lease_until=NULL, updated_at=? "
+                "WHERE state='pending' AND attempts>=?",
+                (stamp, max_attempts),
+            )
             rows = db.execute(
                 "SELECT event_id,operation_id,payload,attempts FROM audit_outbox "
-                "WHERE state='pending' ORDER BY created_at,event_id LIMIT ?",
-                (limit,),
+                "WHERE state='pending' AND attempts<? "
+                "ORDER BY created_at,event_id LIMIT ?",
+                (max_attempts, limit),
             ).fetchall()
             for row in rows:
                 db.execute(
