@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from contextlib import closing
 import math
 import sqlite3
 import time
@@ -22,7 +23,7 @@ class SQLiteAuditOutbox:
             raise ValueError("audit outbox requires a file-backed SQLite database")
         self.path = str(path)
         Path(self.path).parent.mkdir(parents=True, exist_ok=True)
-        with self._connect() as db:
+        with closing(self._connect()) as db:
             db.execute("PRAGMA journal_mode=WAL")
             db.execute(
                 """CREATE TABLE IF NOT EXISTS audit_outbox (
