@@ -4,6 +4,7 @@ import json
 import math
 import sqlite3
 import time
+import uuid
 from contextlib import closing
 from pathlib import Path
 from typing import Any, Literal
@@ -38,6 +39,9 @@ class SQLiteAuditOutbox:
                     updated_at REAL NOT NULL
                 )"""
             )
+            columns = {row["name"] for row in db.execute("PRAGMA table_info(audit_outbox)")}
+            if "lease_token" not in columns:
+                db.execute("ALTER TABLE audit_outbox ADD COLUMN lease_token TEXT")
             db.execute(
                 "CREATE INDEX IF NOT EXISTS idx_audit_outbox_pending "
                 "ON audit_outbox(state, created_at, event_id)"
@@ -132,31 +136,41 @@ class SQLiteAuditOutbox:
                 (max_attempts, limit),
             ).fetchall()
             for row in rows:
+                lease_token = uuid.uuid4().hex
                 db.execute(
                     "UPDATE audit_outbox SET state='dispatched', attempts=attempts+1, "
-                    "lease_until=?, updated_at=? WHERE event_id=? AND state='pending'",
-                    (stamp + float(lease_seconds), stamp, row["event_id"]),
+                    "lease_until=?, lease_token=?, updated_at=? "
+                    "WHERE event_id=? AND state='pending'",
+                    (stamp + float(lease_seconds), lease_token, stamp, row["event_id"]),
                 )
                 claimed.append({
                     "event_id": row["event_id"],
                     "operation_id": row["operation_id"],
                     "payload": json.loads(row["payload"]),
                     "attempt": int(row["attempts"]) + 1,
+                    "lease_token": lease_token,
                 })
             db.commit()
         return claimed
 
     def finish(
-        self, event_id: str, state: TerminalState, *, now: float | None = None
+        self,
+        event_id: str,
+        state: TerminalState,
+        *,
+        lease_token: str,
+        now: float | None = None,
     ) -> bool:
         if state not in ("completed", "failed", "outcome_unknown"):
             raise ValueError("invalid terminal state")
+        if not isinstance(lease_token, str) or not lease_token:
+            raise ValueError("lease_token must be non-empty")
         stamp = self._now(now)
         with closing(self._connect()) as db:
             cursor = db.execute(
-                "UPDATE audit_outbox SET state=?, lease_until=NULL, updated_at=? "
-                "WHERE event_id=? AND state='dispatched'",
-                (state, stamp, event_id),
+                "UPDATE audit_outbox SET state=?, lease_until=NULL, lease_token=NULL, updated_at=? "
+                "WHERE event_id=? AND state='dispatched' AND lease_token=?",
+                (state, stamp, event_id, lease_token),
             )
             return cursor.rowcount == 1
 
