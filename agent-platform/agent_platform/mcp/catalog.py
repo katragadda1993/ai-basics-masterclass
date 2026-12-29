@@ -143,25 +143,35 @@ def _preflight_catalog_value(
     value: Any, *, max_depth: int = 64, max_nodes: int = 20_000,
     max_string_bytes: int = 131_072,
 ) -> None:
-    """Bound raw catalog data before deepcopy, JSON encoding, or schema validation."""
-    pending: list[tuple[Any, int]] = [(value, 0)]
+    """Bound catalog data and reject cycles without rejecting shared subtrees."""
+    pending: list[tuple[Any, int, bool]] = [(value, 0, False)]
+    active: set[int] = set()
     visited = 0
     string_bytes = 0
     while pending:
-        current, depth = pending.pop()
+        current, depth, exiting = pending.pop()
+        if exiting:
+            active.remove(id(current))
+            continue
         visited += 1
         if depth > max_depth:
             raise ValueError("MCP catalog exceeded the maximum nesting depth")
         if visited > max_nodes:
             raise ValueError("MCP catalog exceeded the maximum node count")
+        if isinstance(current, (dict, list, tuple)):
+            identity = id(current)
+            if identity in active:
+                raise ValueError("MCP catalog contains a cyclic reference")
+            active.add(identity)
+            pending.append((current, depth, True))
         if isinstance(current, dict):
-            for key, child in current.items():
+            for key, child in reversed(list(current.items())):
                 if not isinstance(key, str):
                     raise ValueError("MCP catalog object keys must be strings")
                 string_bytes += len(key.encode("utf-8"))
-                pending.append((child, depth + 1))
+                pending.append((child, depth + 1, False))
         elif isinstance(current, (list, tuple)):
-            pending.extend((child, depth + 1) for child in current)
+            pending.extend((child, depth + 1, False) for child in reversed(current))
         elif isinstance(current, str):
             string_bytes += len(current.encode("utf-8"))
         elif isinstance(current, float):
