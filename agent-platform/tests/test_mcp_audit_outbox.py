@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import pytest
+import sqlite3
 
 from agent_platform.mcp.audit_outbox import SQLiteAuditOutbox
 
@@ -108,3 +109,37 @@ def test_stale_worker_cannot_finish_reclaimed_lease(tmp_path):
         "evt-1", "completed", lease_token=second["lease_token"], now=16
     )
     assert store.get("evt-1")["state"] == "completed"
+
+
+
+def test_existing_outbox_schema_migrates_lease_token_additively(tmp_path):
+    path = str(tmp_path / "legacy.sqlite")
+    db = sqlite3.connect(path)
+    db.execute(
+        """CREATE TABLE audit_outbox (
+            event_id TEXT PRIMARY KEY,
+            operation_id TEXT NOT NULL,
+            payload TEXT NOT NULL,
+            state TEXT NOT NULL CHECK(state IN
+                ('pending','dispatched','completed','failed','outcome_unknown')),
+            attempts INTEGER NOT NULL DEFAULT 0 CHECK(attempts >= 0),
+            lease_until REAL,
+            created_at REAL NOT NULL,
+            updated_at REAL NOT NULL
+        )"""
+    )
+    db.execute(
+        "INSERT INTO audit_outbox(event_id,operation_id,payload,state,created_at,updated_at) "
+        "VALUES('legacy','op-legacy','{}','pending',1,1)"
+    )
+    db.commit()
+    db.close()
+
+    store = SQLiteAuditOutbox(path)
+    db = sqlite3.connect(path)
+    columns = {row[1] for row in db.execute("PRAGMA table_info(audit_outbox)")}
+    db.close()
+    assert "lease_token" in columns
+    claimed = store.claim(now=2)[0]
+    assert claimed["event_id"] == "legacy"
+    assert claimed["lease_token"]
