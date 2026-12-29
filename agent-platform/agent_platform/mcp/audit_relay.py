@@ -1,0 +1,110 @@
+"""Supervised, idempotency-keyed relay for the durable MCP audit outbox.
+
+The relay retries audit delivery only. It never replays the external MCP call
+represented by an event. Downstream consumers must deduplicate by event_id.
+"""
+from __future__ import annotations
+
+import asyncio
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
+from typing import Any
+
+from .audit_outbox import SQLiteAuditOutbox
+
+AuditConsumer = Callable[[str, str, dict[str, Any]], Awaitable[None]]
+
+
+@dataclass(frozen=True, slots=True)
+class RelayReport:
+    claimed: int
+    completed: int
+    delivery_errors: int
+    stale_leases: int
+
+
+class AuditOutboxRelay:
+    """Deliver claimed audit events with bounded time and lease fencing."""
+
+    def __init__(
+        self,
+        outbox: SQLiteAuditOutbox,
+        consumer: AuditConsumer,
+        *,
+        batch_size: int = 25,
+        lease_seconds: float = 60,
+        delivery_timeout_seconds: float = 20,
+        max_attempts: int = 5,
+        idle_sleep_seconds: float = 1,
+    ) -> None:
+        if not callable(consumer):
+            raise ValueError("consumer must be callable")
+        if not 1 <= batch_size <= 500:
+            raise ValueError("batch_size must be in [1, 500]")
+        if not 1 <= lease_seconds <= 3600:
+            raise ValueError("lease_seconds must be in [1, 3600]")
+        if not 0 < delivery_timeout_seconds < lease_seconds:
+            raise ValueError("delivery timeout must be positive and shorter than lease")
+        if not 1 <= max_attempts <= 100:
+            raise ValueError("max_attempts must be in [1, 100]")
+        if not 0.05 <= idle_sleep_seconds <= 60:
+            raise ValueError("idle sleep must be in [0.05, 60]")
+        self.outbox = outbox
+        self.consumer = consumer
+        self.batch_size = batch_size
+        self.lease_seconds = float(lease_seconds)
+        self.delivery_timeout_seconds = float(delivery_timeout_seconds)
+        self.max_attempts = max_attempts
+        self.idle_sleep_seconds = float(idle_sleep_seconds)
+
+    async def run_once(self, *, now: float | None = None) -> RelayReport:
+        """Deliver one batch. Failed deliveries remain leased until expiry.
+
+        Leaving a failed event leased (rather than immediately releasing it)
+        avoids a hot retry loop. A later claim retries only the audit event,
+        retaining its stable event_id and operation_id.
+        """
+        claimed = await asyncio.to_thread(
+            self.outbox.claim,
+            limit=self.batch_size,
+            lease_seconds=self.lease_seconds,
+            max_attempts=self.max_attempts,
+            now=now,
+        )
+        completed = errors = stale = 0
+        for event in claimed:
+            try:
+                await asyncio.wait_for(
+                    self.consumer(
+                        event["event_id"], event["operation_id"], event["payload"]
+                    ),
+                    timeout=self.delivery_timeout_seconds,
+                )
+            except asyncio.CancelledError:
+                # Keep the lease. A restarted worker can reclaim it after expiry.
+                raise
+            except Exception:
+                # Do not mark terminal: lease expiry provides bounded retry.
+                # Consumer idempotency by event_id is mandatory because an
+                # exception may occur after the consumer committed the event.
+                errors += 1
+                continue
+            finished = await asyncio.to_thread(
+                self.outbox.finish,
+                event["event_id"],
+                "completed",
+                lease_token=event["lease_token"],
+                now=now + self.lease_seconds - 0.001 if now is not None else None,
+            )
+            if finished:
+                completed += 1
+            else:
+                stale += 1
+        return RelayReport(len(claimed), completed, errors, stale)
+
+    async def run_forever(self) -> None:
+        """Run until cancelled; cancellation leaves in-flight leases recoverable."""
+        while True:
+            report = await self.run_once()
+            if report.claimed == 0:
+                await asyncio.sleep(self.idle_sleep_seconds)
