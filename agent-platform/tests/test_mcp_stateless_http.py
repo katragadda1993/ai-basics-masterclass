@@ -797,7 +797,7 @@ async def test_sse_response_uses_configured_nesting_limit():
         payload = "data: " + json.dumps({
             "jsonrpc": "2.0", "id": body["id"],
             "result": {"nested": nested},
-        }) + "\\n\\n"
+        }) + chr(10) + chr(10)
         return httpx.Response(
             200, headers={"content-type": "text/event-stream"}, text=payload
         )
