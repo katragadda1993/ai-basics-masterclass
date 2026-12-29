@@ -1242,3 +1242,20 @@
 - Benchmark impact: no general coding or Linux kernel benchmark executed; no task success, token, latency or cost improvement claimed.
 - Remaining risks: outbox is not yet wired into invocation audit sink; there is no supervised relay worker, downstream idempotent consumer, dead-letter inspection UI, or process-crash integration test. Audit outbox delivery is at-least-once, not exactly-once. External action execution remains separate and must never be retried based on an audit lease.
 - Next: integrate the outbox as a durable invocation audit sink with stable operation/event IDs, then add a supervised bounded relay and restart/concurrency failure-injection tests. Do not add hosted CI; keep curriculum and workflow-platform unchanged; no production-readiness claim.
+
+
+## Quality-gate record — 2026-12-29 (MCP audit outbox lease fencing)
+
+- Re-inspected the active branch, outbox implementation, invocation gate, outbox tests and status matrix. Found a concurrency defect: a relay worker whose lease expired could later call finish(event_id, ...) after another worker reclaimed the same event. Because acknowledgement was keyed only by event ID and dispatched state, the stale worker could complete the newer worker's lease.
+- Added per-claim opaque lease tokens. Each claim rotates the token; finish now requires the exact token and atomically matches event ID, dispatched state and current token. A stale worker can no longer acknowledge a newer claim.
+- Added additive SQLite migration for the lease_token column so existing outbox databases upgrade without destructive recreation. New claims retain stable event IDs and operation IDs; only the relay lease identity changes.
+- Added regressions for stale-worker acknowledgement rejection and migration of a pre-token schema.
+- Alternatives: database row lock held during delivery (rejected: long transactions and lock contention); timestamp-only fencing (rejected: collisions/clock ambiguity); fresh opaque token per lease with conditional acknowledgement (selected).
+- Changed paths: agent-platform/agent_platform/mcp/audit_outbox.py, agent-platform/tests/test_mcp_audit_outbox.py, agent-platform/IMPLEMENTATION-MATRIX.md, agent-platform/STATUS.md.
+- Commits: implementation 52f8e14d899670d305e23da7e28fdf52345fb079; initial regression tests 0129f00e4a501ea60b94107daa706e81898618b8; migration regression and matrix/status updates follow.
+- Verification: GitHub source reads and writes only. Runtime pytest, Ruff, mypy, SQLite concurrency/migration execution and Docker smoke tests were not run because the connected repository interface does not provide a Python checkout/runtime. No runtime pass count is claimed.
+- Security/recovery invariant: a stale relay worker cannot terminally acknowledge a reclaimed event. Audit delivery remains at-least-once and requires an idempotent downstream consumer. This fencing does not make arbitrary external MCP operations exactly-once and must never be used to retry those operations.
+- Current public SDK check (2026-12-29): official Python MCP SDK v2.4.1 remains latest stable, published 2026-12-21. SDK v2 is the current stable line; v1 remains maintenance-only. v2 supports Python 3.11+, stdio, Streamable HTTP, SSE and OAuth client APIs. Sources: https://github.com/modelcontextprotocol/python-sdk/releases and https://py.sdk.modelcontextprotocol.io/get-started/installation/.
+- Benchmark impact: no general coding or Linux kernel benchmark executed; no task-success, token, latency or cost improvement claimed.
+- Remaining risks: outbox still is not wired into MCPInvocationGate; no supervised relay worker, downstream idempotent sink, retention/dead-letter inspection or crash/concurrency runtime suite exists. No GitHub MCP server credentials/configuration are assumed.
+- Next: add an explicit outbox-backed audit sink and supervised relay interface, then integrate with invocation operation IDs while preserving fail-closed pre-dispatch authorization and never retrying external side effects.
