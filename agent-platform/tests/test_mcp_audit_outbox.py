@@ -19,11 +19,15 @@ def test_claim_and_terminal_state_survive_reopen(tmp_path):
     store = SQLiteAuditOutbox(path)
     store.enqueue("evt-1", "op-1", {"status": "unknown"}, now=10)
     claimed = store.claim(now=11, lease_seconds=5)
-    assert claimed == [{
-        "event_id": "evt-1", "operation_id": "op-1",
-        "payload": {"status": "unknown"}, "attempt": 1,
-    }]
-    assert store.finish("evt-1", "outcome_unknown", now=12)
+    assert len(claimed) == 1
+    assert claimed[0]["event_id"] == "evt-1"
+    assert claimed[0]["operation_id"] == "op-1"
+    assert claimed[0]["payload"] == {"status": "unknown"}
+    assert claimed[0]["attempt"] == 1
+    assert claimed[0]["lease_token"]
+    assert store.finish(
+        "evt-1", "outcome_unknown", lease_token=claimed[0]["lease_token"], now=12
+    )
     reopened = SQLiteAuditOutbox(path)
     row = reopened.get("evt-1")
     assert row is not None
@@ -39,6 +43,7 @@ def test_expired_audit_relay_lease_requeues_same_event_id(tmp_path):
     replay = store.claim(now=14, lease_seconds=2)
     assert replay[0]["event_id"] == "evt-1"
     assert replay[0]["attempt"] == 2
+    assert replay[0]["lease_token"]
 
 
 def test_only_dispatched_events_can_finish_and_inputs_are_bounded(tmp_path):
@@ -81,3 +86,25 @@ def test_audit_delivery_retry_limit_is_validated(tmp_path):
         store.claim(max_attempts=True)
     with pytest.raises(ValueError, match="max_attempts"):
         store.claim(max_attempts=0)
+
+
+
+def test_stale_worker_cannot_finish_reclaimed_lease(tmp_path):
+    store = SQLiteAuditOutbox(str(tmp_path / "fenced.sqlite"))
+    store.enqueue("evt-1", "op-1", {"status": "pending"}, now=10)
+
+    first = store.claim(now=11, lease_seconds=2)[0]
+    second = store.claim(now=14, lease_seconds=2)[0]
+
+    assert first["lease_token"] != second["lease_token"]
+    assert not store.finish(
+        "evt-1", "completed", lease_token=first["lease_token"], now=15
+    )
+    row = store.get("evt-1")
+    assert row is not None
+    assert row["state"] == "dispatched"
+
+    assert store.finish(
+        "evt-1", "completed", lease_token=second["lease_token"], now=16
+    )
+    assert store.get("evt-1")["state"] == "completed"
