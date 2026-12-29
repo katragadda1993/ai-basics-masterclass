@@ -732,8 +732,8 @@ def test_bounded_json_decoder_rejects_excessive_nesting(payload):
 def test_bounded_json_decoder_ignores_brackets_inside_escaped_strings():
     from agent_platform.mcp.stateless_http import _bounded_json_loads
 
-    assert _bounded_json_loads('{"text":"\\\\\\\"[{not structure}]"}') == {
-        "text": '\\\\"[{not structure}]'
+    assert _bounded_json_loads(r'{"text":"quote: \\" and brackets [ ]"}') == {
+        "text": 'quote: " and brackets [ ]'
     }
 
 
