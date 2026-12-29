@@ -1218,3 +1218,12 @@
 - Remaining risks: app configuration persistence, OAuth lifecycle, resource/prompt discovery, reconnect supervision, two-server acceptance tests and full runtime verification remain incomplete. GitHub MCP credentials/server are not configured or claimed.
 - Next: run this regression in a real checkout, then wire and test the first-party allowlisted stdio manager against the mock local server and a separately configured GitHub MCP server.
 - No hosted CI; curriculum and workflow-platform prototype untouched; no production-readiness claim.
+
+
+## 2026-12-29 — MCP completion-audit outage semantics
+
+- Fixed `MCPInvocationGate._record_completion`: once a remote operation has returned successfully, failure to persist the post-dispatch completion event now emits a visible `RuntimeWarning` while preserving the successful tool result.
+- Kept the pre-dispatch `write_authorized` audit mandatory and fail-closed. The single-use approval remains consumed; a retry with the same ticket is denied.
+- Added regression `tests/test_mcp_invocation.py::test_completed_write_result_survives_completion_audit_outage`.
+- Rationale: reporting a completed remote write as a failed tool call can induce an agent/user retry and duplicate an irreversible side effect. This change does not claim durable completion audit; a transactional outbox remains future work.
+- Verification: GitHub source edits and read-back only. Python/pytest/Ruff/mypy/Docker were not executable through the connected repository interface; runtime verification is pending.
