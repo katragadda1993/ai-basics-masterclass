@@ -1290,3 +1290,17 @@
 - Benchmark impact: no general coding or Linux kernel benchmark run; no task success, latency, token or cost improvement claimed. This adds a negative-path protocol robustness regression only.
 - Remaining risks: no actual local test execution; JSON preflight max depth is 64 (configurable only at helper level, not public config); current SDK v1 pin needs a planned v2 migration; the scanner deliberately delegates full JSON syntax validation to the decoder.
 - Next milestone: execute the focused stateless HTTP suite in a real checkout, then add equivalent malformed/deep SSE event coverage and a compatibility test matrix for SDK v1.30.1 versus v2.4.1 before changing the dependency.
+
+
+## 2026-12-30 — Configurable stateless MCP JSON depth
+
+- Added `StatelessHTTPConfig.max_json_depth` (default 64; valid range 1–256) and applied it consistently to JSON and SSE response decoding.
+- Added invalid-configuration cases and JSON/SSE transport regressions for a configured depth limit of 4. Corrected the SSE fixture to use real LF event delimiters.
+- Changed: `agent-platform/agent_platform/mcp/stateless_http.py`, `agent-platform/tests/test_mcp_stateless_http.py`, `agent-platform/IMPLEMENTATION-MATRIX.md`, `agent-platform/STATUS.md`.
+- Commits: implementation `94e616c17dd738f21e9a06093f0d53b4035df492`; tests `321fc1bda0397ca5f2146d77c1953d8393171b24`; SSE fixture correction `c00aeafc0474fdc1d1176aac0041f58ce097d73c`.
+- Design choice: retain a conservative default, allow bounded operator tuning, reject unbounded/invalid values. One shared setting governs both response encodings to avoid a JSON/SSE policy split.
+- Verification: GitHub reads/writes/read-back and branch comparison only. pytest, Ruff, mypy and Docker smoke tests were not executed; no runtime pass count claimed.
+- Current public SDK check (2026-12-30): official MCP Python SDK v2.4.1, released 2026-12-21, is the latest v2 release. v2 is the current stable line, requires Python 3.11+, and v1 is maintenance-only. Product remains pinned to v1.30.1 pending migration contract tests. Sources: https://github.com/modelcontextprotocol/python-sdk/releases and https://py.sdk.modelcontextprotocol.io/get-started/installation/.
+- Benchmark impact: none measured; no coding or Linux kernel benchmark executed.
+- Remaining risks: runtime tests and Docker smoke checks remain pending; full two-server MCP acceptance, OAuth migration and audit outbox/invocation integration remain incomplete. No GitHub MCP credentials are assumed configured.
+- Next: execute focused stateless HTTP tests in a real checkout, then continue durable audit integration and provider capability contract testing. No hosted CI; curriculum and workflow-platform prototype unchanged; no production-readiness claim.
