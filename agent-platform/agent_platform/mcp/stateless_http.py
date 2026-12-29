@@ -23,6 +23,46 @@ PROTOCOL_VERSION = "2026-07-28"
 SUPPORTED_PROTOCOL_VERSIONS = (PROTOCOL_VERSION,)
 
 
+def _bounded_json_loads(payload: str | bytes, *, max_depth: int = 64) -> Any:
+    """Decode untrusted MCP JSON only after bounding structural nesting.
+
+    The byte limit bounds total work; this lexical pass bounds nesting before
+    the standard decoder allocates nested Python containers. Braces inside JSON
+    strings and escaped quotes do not affect the depth counter.
+    """
+    if isinstance(max_depth, bool) or not isinstance(max_depth, int) or not 1 <= max_depth <= 256:
+        raise ValueError("JSON maximum depth must be an integer in [1, 256]")
+    source = payload.decode("utf-8", errors="strict") if isinstance(payload, bytes) else payload
+    if not isinstance(source, str):
+        raise ValueError("MCP JSON payload must be text or bytes")
+    depth = 0
+    in_string = False
+    escaped = False
+    for char in source:
+        if in_string:
+            if escaped:
+                escaped = False
+            elif char == "\\\\":
+                escaped = True
+            elif char == '"':
+                in_string = False
+            continue
+        if char == '"':
+            in_string = True
+        elif char in "[{":
+            depth += 1
+            if depth > max_depth:
+                raise ValueError("MCP JSON response exceeded the nesting-depth limit")
+        elif char in "]}":
+            depth -= 1
+            if depth < 0:
+                break
+    try:
+        return json.loads(source)
+    except (json.JSONDecodeError, RecursionError) as exc:
+        raise ValueError("malformed or excessively nested MCP JSON response") from exc
+
+
 def _encode_header_value(value: str) -> str:
     """Encode MCP header values using the 2026-07-28 Base64 sentinel rule."""
     import base64
@@ -250,7 +290,7 @@ class StatelessMCPHTTPConnection:
                                 raise ValueError("MCP JSON response exceeded the size limit")
                             chunks.append(chunk)
                         try:
-                            message = json.loads(b"".join(chunks))
+                            message = _bounded_json_loads(b"".join(chunks))
                         except (UnicodeDecodeError, json.JSONDecodeError) as exc:
                             raise ValueError("malformed MCP JSON response body") from exc
                     elif content_type == "text/event-stream":
@@ -312,7 +352,7 @@ class StatelessMCPHTTPConnection:
             raw = "\n".join(data)
             data = []
             event_bytes = 0
-            decoded = json.loads(raw)
+            decoded = _bounded_json_loads(raw)
             if not isinstance(decoded, dict) or decoded.get("jsonrpc") != "2.0":
                 raise ValueError("malformed MCP SSE JSON-RPC message")
             # Request-scoped progress is delivered immediately; never buffer it
@@ -413,7 +453,7 @@ class StatelessMCPHTTPConnection:
         for line in payload.splitlines() + [""]:
             if line == "":
                 if data:
-                    decoded = json.loads("\n".join(data))
+                    decoded = _bounded_json_loads("\n".join(data))
                     if isinstance(decoded, dict) and "id" in decoded:
                         messages.append(decoded)
                     data = []
