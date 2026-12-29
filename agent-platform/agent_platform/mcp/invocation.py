@@ -268,7 +268,17 @@ class MCPInvocationGate:
                 # Repeated cancellation must not erase the only record of an
                 # operation whose remote outcome may be unknown.
                 continue
-        audit_task.result()
+        try:
+            audit_task.result()
+        except asyncio.CancelledError:
+            # The audit coroutine itself may be cancelled (for example by a
+            # shutdown supervisor). Do not let that replace the original
+            # transport cancellation, but make the missing terminal record
+            # visible. The remote outcome remains unknown.
+            warnings.warn(
+                "MCP terminal audit task was cancelled; outcome record may be missing",
+                RuntimeWarning,
+            )
 
     async def _record_completion(
         self,
