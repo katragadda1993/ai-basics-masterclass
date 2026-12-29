@@ -1227,3 +1227,18 @@
 - Added regression `tests/test_mcp_invocation.py::test_completed_write_result_survives_completion_audit_outage`.
 - Rationale: reporting a completed remote write as a failed tool call can induce an agent/user retry and duplicate an irreversible side effect. This change does not claim durable completion audit; a transactional outbox remains future work.
 - Verification: GitHub source edits and read-back only. Python/pytest/Ruff/mypy/Docker were not executable through the connected repository interface; runtime verification is pending.
+
+
+## Quality-gate record — 2026-12-29 (bounded audit outbox delivery)
+
+- Re-inspected the active MCP hardening branch, outbox implementation, invocation gate, app composition and current product status. The SQLite outbox already persisted stable event IDs and recovered expired leases, but it would reclaim an audit event indefinitely. A poison event could consume worker capacity forever and starve later audit records.
+- Added a validated `max_attempts` limit to `SQLiteAuditOutbox.claim` (default 5, allowed 1–100). Expired leases retain the same event ID and increment attempts; once the configured limit is reached, the audit event transitions to terminal `failed` and is no longer claimed. This is strictly an audit-delivery retry policy and never retries the external operation represented by the event.
+- Added regressions for exhaustion after lease expiry, stable operation ID preservation, and invalid retry limits.
+- Alternatives: unlimited at-least-once retries (rejected: poison-event starvation); immediate terminal failure on first delivery issue (rejected: transient outage recovery); bounded same-event-ID delivery attempts with explicit terminal failure (selected).
+- Changed paths: `agent-platform/agent_platform/mcp/audit_outbox.py`, `agent-platform/tests/test_mcp_audit_outbox.py`.
+- Commits: implementation `d95e45d16dd2dd6a49ef02d78d4b4a358674507d`; regression tests `47fe94bdd574828c4c7716d8857227bf34bb38ae`.
+- Verification: GitHub source writes succeeded. Final source/test read-back and branch comparison are performed for this run. No Python runtime is exposed through the GitHub connector; pytest, Ruff, mypy, concurrency tests and Docker smoke tests were not executed. No runtime pass count is claimed.
+- Current public MCP lookup (2026-12-29): official Python SDK v2.4.1 remains current stable 2.x (released 2026-12-21); SDK v2 supports the 2026-07-28 protocol revision, stdio, Streamable HTTP, SSE and OAuth client APIs. SDK v1 is maintenance-only. Keep product's v1.30.1 pin until migration tests cover transport redirects, OAuth, catalog schema, approval and cancellation. Sources: https://github.com/modelcontextprotocol/python-sdk/releases and https://py.sdk.modelcontextprotocol.io/.
+- Benchmark impact: no general coding or Linux kernel benchmark executed; no task success, token, latency or cost improvement claimed.
+- Remaining risks: outbox is not yet wired into invocation audit sink; there is no supervised relay worker, downstream idempotent consumer, dead-letter inspection UI, or process-crash integration test. Audit outbox delivery is at-least-once, not exactly-once. External action execution remains separate and must never be retried based on an audit lease.
+- Next: integrate the outbox as a durable invocation audit sink with stable operation/event IDs, then add a supervised bounded relay and restart/concurrency failure-injection tests. Do not add hosted CI; keep curriculum and workflow-platform unchanged; no production-readiness claim.
