@@ -42,7 +42,7 @@ def test_rejects_cyclic_python_fixture_without_recursing():
     cyclic = tool()
     cyclic["metadata"] = cyclic
     cache = CatalogCache()
-    with pytest.raises(ValueError, match="node count"):
+    with pytest.raises(ValueError, match="cyclic reference"):
         cache._normalize([cyclic])
 
 
@@ -50,3 +50,39 @@ def test_rejects_non_finite_numbers_before_schema_validation():
     cache = CatalogCache()
     with pytest.raises(ValueError, match="non-finite"):
         cache._normalize([tool(metadata={"score": math.nan})])
+
+
+
+def test_rejects_indirect_catalog_cycle_without_node_exhaustion():
+    parent: list[object] = []
+    child = {"parent": parent}
+    parent.append(child)
+    cache = CatalogCache()
+    with pytest.raises(ValueError, match="cyclic reference"):
+        cache._normalize([tool(metadata={"nested": parent})])
+
+
+def test_accepts_shared_acyclic_catalog_subtrees():
+    shared = {"type": "string", "maxLength": 80}
+    cache = CatalogCache()
+    cache.update("local", [tool(inputSchema={
+        "type": "object",
+        "properties": {"first": shared, "second": shared},
+    })])
+    assert cache.find("local", "read_record") is not None
+
+
+def test_schema_reference_scan_rejects_cycles_and_accepts_shared_fragments():
+    from agent_platform.mcp.catalog import _reject_external_schema_references
+
+    cyclic: dict[str, object] = {"type": "object"}
+    cyclic["properties"] = {"self": cyclic}
+    with pytest.raises(ValueError, match="cyclic reference"):
+        _reject_external_schema_references(cyclic)
+
+    shared = {"$ref": "#/$defs/item"}
+    schema = {
+        "$defs": {"item": {"type": "string"}},
+        "properties": {"first": shared, "second": shared},
+    }
+    _reject_external_schema_references(schema)
