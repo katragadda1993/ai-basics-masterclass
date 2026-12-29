@@ -155,3 +155,37 @@ async def test_v2_adapter_bounds_argument_payload_before_transport():
         with pytest.raises(ValueError, match="256 KiB"):
             await adapter.call_tool("write", {"value": "x" * (256 * 1024)})
         assert client.call is None
+
+
+@pytest.mark.parametrize(
+    "arguments",
+    [
+        {"left": (shared := {"value": 1}), "right": shared},
+        {"left": (shared_list := [1, 2]), "right": shared_list},
+        {"left": (shared_tuple := (1, 2)), "right": shared_tuple},
+        {"outer": [{"shared": (nested := {"ok": True})}, nested]},
+    ],
+)
+def test_v2_argument_validation_accepts_shared_acyclic_references(arguments):
+    assert MCPV2ClientConnection._validate_arguments(arguments) == arguments
+
+
+def test_v2_argument_validation_rejects_direct_and_indirect_cycles():
+    direct: dict[str, object] = {}
+    direct["self"] = direct
+    with pytest.raises(ValueError, match="cyclic reference"):
+        MCPV2ClientConnection._validate_arguments(direct)
+
+    parent: list[object] = []
+    child = {"parent": parent}
+    parent.append(child)
+    with pytest.raises(ValueError, match="cyclic reference"):
+        MCPV2ClientConnection._validate_arguments({"cycle": parent})
+
+
+def test_v2_argument_validation_rejects_tuple_list_cycle():
+    cycle_list: list[object] = []
+    cycle_tuple = (cycle_list,)
+    cycle_list.append(cycle_tuple)
+    with pytest.raises(ValueError, match="cyclic reference"):
+        MCPV2ClientConnection._validate_arguments({"cycle": cycle_tuple})
