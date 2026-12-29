@@ -1318,3 +1318,16 @@
 - Benchmark impact: none measured. No general coding or Linux kernel benchmark was run.
 - Remaining risks: downstream consumer must deduplicate event_id; relay is not yet composed into MCPInvocationGate or application lifespan; process-crash and consumer-commit/ack-loss integration tests remain pending.
 - Next: add a regression in which the consumer runs beyond lease expiry and prove the stale acknowledgement is rejected, then wire the relay into application lifespan behind explicit dependency injection. No hosted CI; curriculum and workflow-platform prototype unchanged; no production-readiness claim.
+
+
+## Quality-gate record — 2026-12-30 (audit relay timeout recovery)
+
+- Re-inspected the relay, SQLite outbox, application composition and current implementation matrix before selecting this slice. The relay already had bounded delivery and lease fencing, but had no explicit regression for a consumer that hangs until asyncio.wait_for times out.
+- Added tests/test_mcp_audit_relay_failures.py: verifies timeout cancellation, no acknowledgement on timeout, lease-expiry recovery with the same audit event ID, and rejects NaN/infinite timing configuration. The recovery assertion makes the boundary explicit: retry redelivers only the audit envelope; the relay has no callback capable of re-running the represented external operation.
+- Changed paths: agent-platform/tests/test_mcp_audit_relay_failures.py.
+- GitHub commit: 97a3839b3519782f599f1f551559c78ff7cfdeb8.
+- Verification: created the file on the existing development branch and read it back from GitHub. Python/pytest/Ruff/mypy/Docker execution remains unavailable in this connected GitHub environment; no runtime pass count is claimed.
+- Design alternatives considered: (1) retry the whole operation (rejected: duplicate external side effects); (2) mark timeout as completed (rejected: audit loss); (3) leave the audit event leased and retry only the same event ID after expiry (selected). If a consumer accepted the event but its acknowledgement was lost, duplicate audit delivery remains possible; consumers must deduplicate by event ID.
+- Public SDK check (2026-12-30): official MCP Python SDK v2.4.1 is latest, released 2026-12-21; v2 is the current stable line, requires Python 3.11+, and v1 is maintenance-only. Product remains on v1.30.1 pending a dedicated migration and compatibility test run. Sources: https://github.com/modelcontextprotocol/python-sdk/releases and https://py.sdk.modelcontextprotocol.io/get-started/installation/.
+- Benchmark impact: no model or coding benchmark run; no success-rate, latency, token or cost improvement claimed.
+- Next: wire relay startup/shutdown into the application lifespan with an explicit consumer interface and test the full approval-gate → outbox → relay path, including process restart and consumer deduplication.
