@@ -48,3 +48,40 @@ def test_rejects_missing_run_evidence_fields():
     data["run_record_required"].remove("validation_commands_and_exit_codes")
     errors = validator.validate_manifest(data)
     assert any("validation_commands_and_exit_codes" in error for error in errors)
+
+
+def test_rejects_boolean_scoring_weight():
+    data = load_manifest()
+    data["scoring"]["security_and_concurrency"] = True
+    errors = validator.validate_manifest(data)
+    assert any("booleans are invalid" in error for error in errors)
+
+
+def test_rejects_unknown_scoring_field_instead_of_counting_it_as_weight():
+    data = load_manifest()
+    data["scoring"]["unreviewed_metric"] = 10
+    errors = validator.validate_manifest(data)
+    assert any("unknown field: unreviewed_metric" in error for error in errors)
+
+
+def test_rejects_empty_task_objective():
+    data = load_manifest()
+    data["tasks"][0]["objective"] = "  "
+    errors = validator.validate_manifest(data)
+    assert any("tasks[0].objective" in error for error in errors)
+
+
+def test_rejects_duplicate_run_record_fields():
+    data = load_manifest()
+    data["run_record_required"].append(data["run_record_required"][0])
+    errors = validator.validate_manifest(data)
+    assert any("must not contain duplicates" in error for error in errors)
+
+
+def test_rejects_missing_revision_and_execution_policy():
+    data = load_manifest()
+    del data["revision"]
+    del data["execution_policy"]
+    errors = validator.validate_manifest(data)
+    assert "missing required field: revision" in errors
+    assert "missing required field: execution_policy" in errors
