@@ -579,3 +579,10 @@ The earlier inbox implementation used script-src unsafe-inline despite a nonce p
 | Capability | Status | Evidence / limitation |
 |---|---|---|
 | SDK v2 pagination page-count and cursor-type guards | implemented; runtime pending | Added a page-limit test proving no extra request is made after the configured bound, plus parameterized rejection tests for empty, numeric, boolean, list and mapping cursors. Tests are in `experiments/mcp-sdk-v2/test_inmemory_servers.py`; committed as `4ae329c12d275d99e696e2ec4afc6187ce903370` and fixture correction `b958564227cbbfe893b7e8ff1733626b49a6cfb2`. Python execution remains unavailable in the connector environment; no pass count claimed. |
+
+
+## 2026-12-30 — capability evidence identity isolation
+
+| Capability | Status | Evidence / limitation |
+|---|---|---|
+| Provider/model-scoped capability evidence IDs | implemented; runtime pending | Evidence digest now includes provider ID, exact model ID, protocol and declared context/output limits as well as normalized feature evidence. This prevents identical feature booleans from producing a shared evidence identifier across different models/providers. Regression: `tests/test_provider_capabilities.py::test_evidence_id_is_scoped_to_provider_model_and_limits`. Source commit `896e695644ef9c898e2641c90d0b3eeb4229b3d7`; test commit `6b65b10059bc2acbcff5bd335a7479a55d327604`. No runtime test execution claimed. |
