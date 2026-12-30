@@ -1227,3 +1227,18 @@
 - Added regression `tests/test_mcp_invocation.py::test_completed_write_result_survives_completion_audit_outage`.
 - Rationale: reporting a completed remote write as a failed tool call can induce an agent/user retry and duplicate an irreversible side effect. This change does not claim durable completion audit; a transactional outbox remains future work.
 - Verification: GitHub source edits and read-back only. Python/pytest/Ruff/mypy/Docker were not executable through the connected repository interface; runtime verification is pending.
+
+
+## Quality-gate record — 2026-12-30 (provider capability probe runner)
+
+- Re-inspected the default-branch provider capability profile, MCP invocation gate, latest commit history and existing status matrix. The default branch had deterministic capability profile normalization but no reusable bounded runner for adapter-owned live probes.
+- Added `agent-platform/agent_platform/provider_probe.py`. It validates provider/model/protocol metadata and the entire probe mapping before invoking any callback; runs each adapter probe with a bounded deadline; records only stable failure categories; preserves UNKNOWN on timeout, exceptions or ambiguous non-boolean results; and propagates caller cancellation.
+- Added `agent-platform/tests/test_provider_probe.py` with eight tests covering tri-state normalization, timeout, exception redaction, invalid results, cancellation, deadline validation and preflight preventing partial probe side effects.
+- Alternatives considered: (1) hardcode capability flags by provider name (rejected: model/version/gateway differences make it unreliable); (2) infer capabilities from successful HTTP responses (rejected: reachability is not feature support); (3) explicit adapter probes normalized through a bounded tri-state runner (selected: capability evidence is attributable and failures remain unknown).
+- Changed paths: `agent-platform/agent_platform/provider_probe.py`, `agent-platform/tests/test_provider_probe.py`, `agent-platform/IMPLEMENTATION-MATRIX.md`, `agent-platform/STATUS.md`.
+- Commits: implementation `a64dc9f471eeded021f1369aadbd4248ad7e0bfa`; regression tests `899097ef1c6b99737dcb7f49c6fdd03337d9ad0f`; documentation commits recorded below.
+- Verification: GitHub source writes succeeded. Final source/test/matrix/status read-back is required; pytest, Ruff, mypy, Docker and benchmark execution are not available through this connector-only environment and are not claimed.
+- Failure review: malformed later probe entries are rejected before any earlier probe can consume quota; timeout and exception do not falsely classify features as unsupported; cancellation is not swallowed; exception text is not returned in diagnostic failures.
+- Benchmark impact: no coding benchmark executed; no token, latency or task-success improvement claimed.
+- Remaining risks: no concrete Ollama/OpenAI-compatible adapter has yet been wired to the runner; no runtime test execution; SDK v1 production integration and MCP acceptance gaps remain. GitHub MCP is not configured as a product-side server.
+- Next milestone: wire one local Ollama probe adapter and a deterministic mock HTTP contract suite, then run tests in a real Python checkout. Continue MCP approval/audit boundary remediation; do not add hosted CI.
