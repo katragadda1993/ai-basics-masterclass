@@ -123,3 +123,36 @@ async def test_unknown_feature_is_rejected_before_any_probe_runs():
             probes={"tool_calling": should_not_run, "future_feature": should_not_run},
         )
     assert calls == 0
+
+
+
+@pytest.mark.asyncio
+async def test_total_probe_budget_bounds_cumulative_latency():
+    calls = []
+
+    async def first():
+        calls.append("first")
+        await asyncio.sleep(0.04)
+        return True
+
+    async def second():
+        calls.append("second")
+        await asyncio.sleep(0.04)
+        return True
+
+    profile, failures = await CapabilityProbeRunner(
+        timeout_seconds=1, total_timeout_seconds=0.06
+    ).run(
+        provider_id="p", model_id="m", api_protocol="chat",
+        probes={"tool_calling": first, "streaming": second},
+    )
+    assert calls == ["first", "second"]
+    assert profile.features["tool_calling"] is Support.SUPPORTED
+    assert profile.features["streaming"] is Support.UNKNOWN
+    assert failures == {"streaming": "timeout"}
+
+
+@pytest.mark.parametrize("total_timeout", [0, -1, True, 301])
+def test_total_probe_budget_is_bounded(total_timeout):
+    with pytest.raises(ValueError):
+        CapabilityProbeRunner(total_timeout_seconds=total_timeout)
