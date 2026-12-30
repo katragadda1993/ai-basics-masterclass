@@ -7,6 +7,9 @@ fixture is deliberately a local mock, not the official GitHub MCP server.
 from __future__ import annotations
 
 import pytest
+from types import SimpleNamespace
+
+from probe import collect_pages
 
 from mcp import Client
 from mcp.server import MCPServer
@@ -126,15 +129,39 @@ async def test_low_level_server_paginates_tools_with_opaque_cursors():
 
     server = Server("paginated-tools-fixture", on_list_tools=list_tools)
     async with Client(server, raise_exceptions=True) as client:
-        collected: list[str] = []
-        cursor: str | None = None
-        while True:
-            page = await client.list_tools(cursor=cursor)
-            collected.extend(tool.name for tool in page.tools)
-            if page.next_cursor is None:
-                break
-            cursor = page.next_cursor
+        collected = await collect_pages(client.list_tools, item_field="tools")
 
-    assert collected == names
+    assert [tool.name for tool in collected] == names
     assert cursors_seen == [None, "opaque:page-two", "opaque:page-three"]
 
+
+
+@pytest.mark.asyncio
+async def test_collect_pages_rejects_repeated_opaque_cursor():
+    calls: list[str | None] = []
+
+    async def list_page(*, cursor: str | None):
+        calls.append(cursor)
+        return SimpleNamespace(items=[cursor], next_cursor="repeat")
+
+    with pytest.raises(ValueError, match="repeated a pagination cursor"):
+        await collect_pages(list_page, item_field="items")
+    assert calls == [None, "repeat"]
+
+
+@pytest.mark.asyncio
+async def test_collect_pages_rejects_item_limit_before_accumulating_unbounded_data():
+    async def list_page(*, cursor: str | None):
+        return SimpleNamespace(items=["a", "b"], next_cursor=None)
+
+    with pytest.raises(ValueError, match="maximum item count"):
+        await collect_pages(list_page, item_field="items", max_items=1)
+
+
+@pytest.mark.asyncio
+async def test_collect_pages_rejects_malformed_page_collection():
+    async def list_page(*, cursor: str | None):
+        return SimpleNamespace(items=None, next_cursor=None)
+
+    with pytest.raises(ValueError, match="invalid item collection"):
+        await collect_pages(list_page, item_field="items")
