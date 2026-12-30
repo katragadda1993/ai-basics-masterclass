@@ -558,3 +558,6 @@ The earlier inbox implementation used script-src unsafe-inline despite a nonce p
 |---|---|---|
 | Bounded provider capability probe runner | implemented; runtime pending | Added `agent_platform/provider_probe.py`: per-probe deadlines, explicit tri-state evidence, safe failure categories and caller cancellation propagation. Provider/model/protocol metadata and the complete feature callback map are validated before any callback runs. |
 | Provider probe regression tests | authored; runtime pending | `tests/test_provider_probe.py` covers explicit supported/unsupported/unknown, timeout, exception redaction, non-boolean result, cancellation, invalid deadline, invalid metadata and unknown feature preflight. No runtime pass count claimed. |
+
+
+| Total provider-probe wall-clock budget | implemented; runtime pending | CapabilityProbeRunner now enforces a 30-second default aggregate deadline (configurable up to 300 seconds) in addition to each probe's 8-second default deadline; probes after exhaustion are not started. Regression tests authored in test_provider_probe.py; runtime execution pending. |
