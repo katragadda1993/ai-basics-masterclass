@@ -16,15 +16,35 @@ REQUIRED_RUN_FIELDS = {
     "validation_commands_and_exit_codes",
     "score_and_failure_category",
 }
+SCORING_WEIGHT_FIELDS = {
+    "functional_correctness_and_regression_free_validation",
+    "root_cause_and_codebase_understanding",
+    "patch_quality_and_maintainability",
+    "security_and_concurrency",
+    "efficiency_and_reproducibility",
+}
+REQUIRED_EXECUTION_FIELDS = {
+    "network", "workspace", "baseline", "writes", "external_effects",
+    "task_timeout_seconds", "repeat_runs",
+}
 
 
 def validate_manifest(data: Any) -> list[str]:
     errors: list[str] = []
     if not isinstance(data, dict):
         return ["manifest root must be an object"]
-    for field in ("schema_version", "benchmark_id", "benchmark_version", "status", "tasks", "scoring"):
+    for field in (
+        "schema_version", "benchmark_id", "benchmark_version", "status",
+        "repository", "revision", "execution_policy", "tasks", "scoring",
+        "run_record_required", "comparison_rules",
+    ):
         if field not in data:
             errors.append(f"missing required field: {field}")
+    for field in ("schema_version", "benchmark_id", "benchmark_version", "status", "repository"):
+        value = data.get(field)
+        if not isinstance(value, str) or not value.strip():
+            errors.append(f"{field} must be a non-empty string")
+
     tasks = data.get("tasks")
     if not isinstance(tasks, list) or not tasks:
         errors.append("tasks must be a non-empty array")
@@ -44,39 +64,73 @@ def validate_manifest(data: Any) -> list[str]:
             errors.append(f"duplicate task id: {task_id}")
         else:
             seen.add(task_id)
+        for name in ("category", "objective"):
+            value = task.get(name)
+            if not isinstance(value, str) or not value.strip():
+                errors.append(f"{prefix}.{name} must be a non-empty string")
         for name in ("expected_evidence", "pass_criteria"):
             values = task.get(name)
             if not isinstance(values, list) or not values or not all(
                 isinstance(value, str) and value.strip() for value in values
             ):
                 errors.append(f"{prefix}.{name} must be a non-empty array of strings")
+
     scoring = data.get("scoring")
     if not isinstance(scoring, dict):
         errors.append("scoring must be an object")
     else:
-        weights = [
-            value for key, value in scoring.items()
-            if key not in {"pass_threshold", "critical_failure"}
-        ]
-        if not weights or any(type(value) is not int or value < 0 for value in weights):
-            errors.append("scoring weights must be non-negative integers")
-        elif sum(weights) != 100:
+        missing = SCORING_WEIGHT_FIELDS - scoring.keys()
+        unknown = scoring.keys() - SCORING_WEIGHT_FIELDS - {"pass_threshold", "critical_failure"}
+        errors.extend(f"scoring missing weight: {name}" for name in sorted(missing))
+        errors.extend(f"scoring has unknown field: {name}" for name in sorted(unknown))
+        weights = [scoring[name] for name in SCORING_WEIGHT_FIELDS if name in scoring]
+        if any(type(value) is not int or value < 0 for value in weights):
+            errors.append("scoring weights must be non-negative integers (booleans are invalid)")
+        elif len(weights) == len(SCORING_WEIGHT_FIELDS) and sum(weights) != 100:
             errors.append(f"scoring weights must total 100, got {sum(weights)}")
         threshold = scoring.get("pass_threshold")
         if type(threshold) is not int or not 0 <= threshold <= 100:
             errors.append("scoring.pass_threshold must be an integer from 0 to 100")
+        critical_failure = scoring.get("critical_failure")
+        if not isinstance(critical_failure, str) or not critical_failure.strip():
+            errors.append("scoring.critical_failure must be a non-empty string")
+
     run_fields = data.get("run_record_required")
-    if not isinstance(run_fields, list):
-        errors.append("run_record_required must be an array")
+    if not isinstance(run_fields, list) or not all(
+        isinstance(value, str) and value.strip() for value in run_fields
+    ):
+        errors.append("run_record_required must be an array of non-empty strings")
     else:
+        if len(run_fields) != len(set(run_fields)):
+            errors.append("run_record_required must not contain duplicates")
         missing = REQUIRED_RUN_FIELDS - set(run_fields)
         errors.extend(f"run_record_required missing field: {name}" for name in sorted(missing))
+
     revision = data.get("revision")
-    if revision is not None:
-        if not isinstance(revision, dict) or not re.fullmatch(
-            r"[0-9a-f]{40}", str(revision.get("commit", ""))
-        ):
+    if not isinstance(revision, dict):
+        errors.append("revision must be an object")
+    else:
+        if not isinstance(revision.get("tag"), str) or not revision["tag"].strip():
+            errors.append("revision.tag must be a non-empty string")
+        if not re.fullmatch(r"[0-9a-f]{40}", str(revision.get("commit", ""))):
             errors.append("revision.commit must be a full 40-character lowercase Git SHA")
+
+    policy = data.get("execution_policy")
+    if not isinstance(policy, dict):
+        errors.append("execution_policy must be an object")
+    else:
+        missing = REQUIRED_EXECUTION_FIELDS - policy.keys()
+        errors.extend(f"execution_policy missing field: {name}" for name in sorted(missing))
+        for field in ("task_timeout_seconds", "repeat_runs"):
+            value = policy.get(field)
+            if type(value) is not int or value <= 0:
+                errors.append(f"execution_policy.{field} must be a positive integer")
+
+    rules = data.get("comparison_rules")
+    if not isinstance(rules, list) or not rules or not all(
+        isinstance(value, str) and value.strip() for value in rules
+    ):
+        errors.append("comparison_rules must be a non-empty array of strings")
     return errors
 
 
