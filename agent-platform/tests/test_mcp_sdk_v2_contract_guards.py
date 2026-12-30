@@ -96,3 +96,56 @@ async def test_list_tools_enforces_page_limit():
     connection._client = Client()
     with pytest.raises(RuntimeError, match="page limit"):
         await connection.list_tools()
+
+
+@pytest.mark.asyncio
+async def test_call_tool_rejects_blank_name_before_transport_call():
+    class Client:
+        called = False
+
+        async def call_tool(self, name, arguments, *, read_timeout_seconds):
+            self.called = True
+
+    connection = MCPV2ClientConnection(object())
+    connection._client = Client()
+    with pytest.raises(ValueError, match="tool name"):
+        await connection.call_tool("  ", {})
+    assert connection._client.called is False
+
+
+@pytest.mark.asyncio
+async def test_call_tool_rejects_non_mapping_arguments_before_transport_call():
+    class Client:
+        called = False
+
+        async def call_tool(self, name, arguments, *, read_timeout_seconds):
+            self.called = True
+
+    connection = MCPV2ClientConnection(object())
+    connection._client = Client()
+    with pytest.raises(ValueError, match="mapping"):
+        await connection.call_tool("read_item", ["not", "an", "object"])
+    assert connection._client.called is False
+
+
+@pytest.mark.asyncio
+async def test_call_tool_forwards_validated_arguments_and_timeout():
+    expected_result = object()
+
+    class Client:
+        async def call_tool(self, name, arguments, *, read_timeout_seconds):
+            assert name == "read_item"
+            assert arguments == {"item_id": "item-7"}
+            assert read_timeout_seconds == 7.5
+            return expected_result
+
+    connection = MCPV2ClientConnection(object(), timeout_seconds=7.5)
+    connection._client = Client()
+    assert await connection.call_tool("read_item", {"item_id": "item-7"}) is expected_result
+
+
+@pytest.mark.asyncio
+async def test_call_tool_fails_closed_when_connection_is_not_open():
+    connection = MCPV2ClientConnection(object())
+    with pytest.raises(RuntimeError, match="not open"):
+        await connection.call_tool("read_item", {})
