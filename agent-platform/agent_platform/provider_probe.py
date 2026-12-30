@@ -9,7 +9,11 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Awaitable, Callable, Mapping
 
-from .provider_capabilities import CapabilityProfile, profile_from_probe
+from .provider_capabilities import (
+    SUPPORTED_FEATURES,
+    CapabilityProfile,
+    profile_from_probe,
+)
 
 Probe = Callable[[], Awaitable[bool]]
 
@@ -44,11 +48,29 @@ class CapabilityProbeRunner:
         """
         if not isinstance(probes, Mapping):
             raise ValueError("probes must be a feature-to-callable mapping")
+
+        # Validate all metadata and feature names before invoking any adapter.
+        # Otherwise a malformed later entry could fail only after earlier probes
+        # have already made network requests or consumed provider quota.
+        CapabilityProfile(
+            provider_id=provider_id,
+            model_id=model_id,
+            api_protocol=api_protocol,
+            features={},
+            context_limit=context_limit,
+            output_limit=output_limit,
+        )
+        for feature, probe in probes.items():
+            if (
+                not isinstance(feature, str)
+                or feature not in SUPPORTED_FEATURES
+                or not callable(probe)
+            ):
+                raise ValueError("probe entries require supported feature names and callables")
+
         evidence: dict[str, object] = {}
         failures: dict[str, str] = {}
         for feature, probe in probes.items():
-            if not isinstance(feature, str) or not callable(probe):
-                raise ValueError("probe entries require feature names and callables")
             try:
                 result = await asyncio.wait_for(
                     probe(), timeout=self.timeout_seconds
