@@ -1,6 +1,7 @@
 """Durable adapter for MCP invocation audit callbacks."""
 from __future__ import annotations
 
+import asyncio
 import uuid
 from collections.abc import Mapping
 from typing import Any
@@ -33,7 +34,8 @@ class SQLiteAuditSink:
                 raise ValueError(f"invalid audit field: {key}")
         operation_id = uuid.uuid4().hex
         event_id = uuid.uuid4().hex
-        self.outbox.enqueue(
+        await asyncio.to_thread(
+            self.outbox.enqueue,
             event_id,
             operation_id,
             {"schema_version": 1, **event},
