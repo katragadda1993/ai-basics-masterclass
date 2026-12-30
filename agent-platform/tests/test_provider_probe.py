@@ -88,3 +88,43 @@ async def test_invalid_probe_configuration_rejected():
 def test_probe_deadline_is_bounded(timeout):
     with pytest.raises(ValueError):
         CapabilityProbeRunner(timeout_seconds=timeout)
+
+
+@pytest.mark.asyncio
+async def test_invalid_metadata_is_rejected_before_any_probe_runs():
+    calls = 0
+
+    async def should_not_run():
+        nonlocal calls
+        calls += 1
+        return True
+
+    with pytest.raises(ValueError):
+        await CapabilityProbeRunner().run(
+            provider_id="p",
+            model_id="m",
+            api_protocol="chat",
+            context_limit=100,
+            output_limit=101,
+            probes={"tool_calling": should_not_run},
+        )
+    assert calls == 0
+
+
+@pytest.mark.asyncio
+async def test_unknown_feature_is_rejected_before_any_probe_runs():
+    calls = 0
+
+    async def should_not_run():
+        nonlocal calls
+        calls += 1
+        return True
+
+    with pytest.raises(ValueError):
+        await CapabilityProbeRunner().run(
+            provider_id="p",
+            model_id="m",
+            api_protocol="chat",
+            probes={"tool_calling": should_not_run, "future_feature": should_not_run},
+        )
+    assert calls == 0
