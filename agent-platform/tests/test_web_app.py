@@ -176,3 +176,37 @@ def test_application_exposes_durable_mcp_configuration_store(tmp_path):
     assert loaded is not None
     assert loaded.config == config
     assert loaded.enabled is False
+
+@pytest.mark.asyncio
+async def test_application_lifespan_starts_and_stops_optional_audit_relay(tmp_path):
+    from fastapi.testclient import TestClient
+    import threading
+    import time
+
+    delivered = []
+    observed = threading.Event()
+
+    async def consume(event_id, operation_id, payload):
+        delivered.append((event_id, operation_id, payload))
+        observed.set()
+
+    app = create_app(
+        tmp_path / "agent.sqlite3",
+        csrf_secret=b"k" * 32,
+        cookie_secure=False,
+        mcp_audit_consumer=consume,
+    )
+    assert app.state.mcp_audit_relay is not None
+    import asyncio
+    asyncio.run(app.state.mcp_audit_sink({
+        "outcome": "succeeded",
+        "server_id": "server-a",
+        "tool_name": "read",
+        "risk": "read",
+    }))
+
+    with TestClient(app):
+        assert observed.wait(timeout=1.0)
+
+    assert len(delivered) == 1
+    assert delivered[0][2]["outcome"] == "succeeded"
