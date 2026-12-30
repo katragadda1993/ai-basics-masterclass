@@ -311,6 +311,15 @@ class MCPInvocationGate:
         # durable write_authorized event to prevent replay of this ticket.
         try:
             audit_task.result()
+        except asyncio.CancelledError:
+            # The audit worker itself may be cancelled by application shutdown.
+            # The remote operation has already succeeded, so preserve its result
+            # rather than inviting a duplicate retry. The missing event remains
+            # an observable operational warning.
+            warnings.warn(
+                "MCP completion audit task was cancelled after dispatch; outcome record may be missing",
+                RuntimeWarning,
+            )
         except Exception as exc:
             warnings.warn(
                 f"MCP completion audit unavailable after dispatch ({type(exc).__name__})",
