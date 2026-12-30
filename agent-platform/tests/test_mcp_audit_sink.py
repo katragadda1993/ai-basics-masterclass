@@ -63,3 +63,61 @@ async def test_sink_event_is_delivered_by_relay_without_operation_replay(tmp_pat
     assert len(received) == 1
     assert received[0][2]["outcome"] == "succeeded"
     assert outbox.get(received[0][0])["state"] == "completed"
+
+
+@pytest.mark.asyncio
+async def test_sink_stable_ids_make_audit_write_retry_idempotent(tmp_path):
+    outbox = SQLiteAuditOutbox(str(tmp_path / "audit.sqlite"))
+    sink = SQLiteAuditSink(outbox)
+    event = {
+        "event_id": "audit-event-42",
+        "operation_id": "mcp-operation-7",
+        "outcome": "succeeded",
+        "server_id": "server-a",
+        "tool_name": "read_status",
+        "risk": "read",
+    }
+
+    await sink(event)
+    await sink(event)
+
+    claimed = outbox.claim()
+    assert len(claimed) == 1
+    assert claimed[0]["event_id"] == "audit-event-42"
+    assert claimed[0]["operation_id"] == "mcp-operation-7"
+    assert "event_id" not in claimed[0]["payload"]
+    assert "operation_id" not in claimed[0]["payload"]
+
+
+@pytest.mark.asyncio
+async def test_sink_rejects_stable_id_reuse_with_changed_payload(tmp_path):
+    sink = SQLiteAuditSink(SQLiteAuditOutbox(str(tmp_path / "audit.sqlite")))
+    base = {
+        "event_id": "audit-event-42",
+        "operation_id": "mcp-operation-7",
+        "outcome": "succeeded",
+        "server_id": "server-a",
+        "tool_name": "read_status",
+        "risk": "read",
+    }
+    await sink(base)
+    changed = {**base, "outcome": "failed"}
+
+    with pytest.raises(ValueError, match="event_id already exists with different content"):
+        await sink(changed)
+
+
+@pytest.mark.asyncio
+async def test_sink_rejects_invalid_or_colliding_stable_ids(tmp_path):
+    sink = SQLiteAuditSink(SQLiteAuditOutbox(str(tmp_path / "audit.sqlite")))
+    base = {
+        "outcome": "succeeded",
+        "server_id": "server-a",
+        "tool_name": "read_status",
+        "risk": "read",
+    }
+
+    with pytest.raises(ValueError, match="invalid audit field"):
+        await sink({**base, "event_id": ""})
+    with pytest.raises(ValueError, match="must be distinct"):
+        await sink({**base, "event_id": "same", "operation_id": "same"})
