@@ -820,3 +820,36 @@ async def test_completed_write_result_survives_completion_audit_worker_cancellat
             approval_ticket=ticket,
         )
     assert connection.calls == [("write_item", {"value": "once"})]
+
+
+@pytest.mark.asyncio
+async def test_invocation_propagates_one_stable_operation_id_to_unique_audit_events(tmp_path):
+    events = []
+
+    async def audit(event):
+        events.append(dict(event))
+
+    gate, connection, _ = setup(tmp_path, audit=audit)
+    result = await gate.invoke(
+        "alice-session", "local", "read_item", {"id": 9},
+        operation_id="operation-stable-9",
+    )
+
+    assert result == {"ok": True}
+    assert connection.calls == [("read_item", {"id": 9})]
+    assert events
+    assert {event["operation_id"] for event in events} == {"operation-stable-9"}
+    event_ids = [event["event_id"] for event in events]
+    assert len(event_ids) == len(set(event_ids))
+    assert all(len(event_id) == 32 for event_id in event_ids)
+
+
+@pytest.mark.asyncio
+async def test_invocation_rejects_invalid_operation_id_before_dispatch(tmp_path):
+    gate, connection, _ = setup(tmp_path)
+    with pytest.raises(ValueError, match="operation_id"):
+        await gate.invoke(
+            "alice-session", "local", "read_item", {"id": 9},
+            operation_id="",
+        )
+    assert connection.calls == []
