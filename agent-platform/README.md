@@ -372,3 +372,24 @@ The validator is a manifest-integrity gate, not a benchmark runner. The
 benchmark remains specification-only until synthetic fixtures, isolated
 worktree execution, and scoring evidence are implemented and run. These tests
 are committed but have not been executed in the GitHub connector environment.
+
+
+## Strict benchmark manifest schema validation (2026-12-31)
+
+The dependency-free validator now enforces the complete required top-level structure,
+the exact five scoring dimensions (unknown scoring keys are rejected), non-empty
+task category/objective text, unique run-evidence fields, a required pinned revision,
+and positive execution timeout/repeat counts. Boolean values are explicitly rejected
+as numeric scoring weights. This prevents an accidental or misspelled metric from
+being silently included in the scoring total.
+
+Run the focused gate:
+
+```bash
+python evals/validate_manifest.py evals/linux_kernel_driver_v1.json
+pytest -q tests/test_eval_manifest_validator.py
+```
+
+The additional negative cases are committed but have not been executed in the
+GitHub connector environment. This is manifest input hardening only; it does not
+execute benchmark tasks or establish model performance.
