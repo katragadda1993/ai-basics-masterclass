@@ -1,3 +1,15 @@
+## Quality-gate record — 2026-12-30 (invocation-scoped audit correlation)
+
+- Inspected the latest development branch, invocation gate, durable outbox/sink and existing regression suite before changing code.
+- Added optional operation_id to MCPInvocationGate.invoke. Each invocation establishes a task-local audit context; every audit event emitted during that invocation receives the same operation ID and a deterministic unique event ID derived from the operation ID plus a monotonic per-invocation sequence. ContextVar isolation prevents concurrent asyncio invocations from sharing sequence state.
+- Added regressions for operation ID propagation, unique event IDs, and invalid IDs rejected before dispatch.
+- Alternatives considered: mutable gate-global operation state (rejected: concurrent calls cross-contaminate); thread-local state (insufficient for async tasks); ContextVar-scoped sequence state (selected). Caller-supplied IDs are correlation keys, not remote-tool idempotency guarantees. A new logical invocation must use a new ID; reusing an ID for a second dispatch does not make the remote MCP server idempotent.
+- Changed paths: agent-platform/agent_platform/mcp/invocation.py, agent-platform/tests/test_mcp_invocation.py.
+- Commits: implementation d42860990716f56542eadd25339976ffc08d8ab6; tests 9f368079554d20b6266dc76949602e713647f026.
+- Verification: GitHub source inspection, writes and read-back only. No Python runtime/checkout is available through this connected repository tool; pytest, Ruff, mypy, concurrency tests and Docker smoke tests were not executed. Runtime pass count is not claimed.
+- Failure cases considered: overlapping asyncio invocations, invalid caller IDs, repeated audit stages, cancellation, and audit sink retry. ContextVar scope is reset in finally, including exceptions and cancellation.
+- Benchmark impact: no benchmark executed; no model, task-success, latency, token or cost improvement claimed.
+- Next milestone: run the focused invocation/outbox tests in a real checkout; then implement downstream audit-consumer idempotency and process-crash reconciliation. The consumer dedupe transaction must be atomic with its own state update; the relay remains at-least-once.
 ## Quality-gate record — 2026-12-30 (idempotent audit enqueue)
 
 - Inspected the current audit sink, SQLite outbox, relay, invocation gate, application composition, tests and implementation matrix before changing code.
