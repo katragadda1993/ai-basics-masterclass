@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import asyncio
+import contextvars
 import math
+import uuid
 import warnings
 from collections.abc import Awaitable, Callable
 from typing import Any, Protocol
@@ -18,6 +20,7 @@ class ToolConnection(Protocol):
 # enforcement, not a misleading annotation, defines the authorization contract.
 GrantCheck = Callable[[str, str, str, str], object]
 AuditSink = Callable[[dict[str, Any]], Awaitable[None]]
+_AuditContext = contextvars.ContextVar[tuple[str, int] | None]("mcp_audit_context", default=None)
 
 
 class _GrantRevoked(PermissionError):
@@ -91,6 +94,35 @@ class MCPInvocationGate:
         )
 
     async def invoke(
+        self,
+        operator_credential: str,
+        server_id: str,
+        tool_name: str,
+        arguments: Any,
+        *,
+        approval_ticket: str | None = None,
+        operation_id: str | None = None,
+    ) -> Any:
+        """Invoke one tool with stable audit correlation across its lifecycle.
+
+        Callers that retry an audit persistence operation may reuse operation_id.
+        A new tool invocation must use a new operation_id; this identifier does
+        not make the remote MCP tool itself idempotent.
+        """
+        if operation_id is None:
+            operation_id = uuid.uuid4().hex
+        if not isinstance(operation_id, str) or not operation_id.strip() or len(operation_id) > 256:
+            raise ValueError("operation_id must be a non-empty string of at most 256 characters")
+        token = _AuditContext.set((operation_id, 0))
+        try:
+            return await self._invoke(
+                operator_credential, server_id, tool_name, arguments,
+                approval_ticket=approval_ticket,
+            )
+        finally:
+            _AuditContext.reset(token)
+
+    async def _invoke(
         self,
         operator_credential: str,
         server_id: str,
@@ -348,6 +380,15 @@ class MCPInvocationGate:
             "tool_name": tool_name,
             "risk": risk,
         }
+        context = _AuditContext.get()
+        if context is not None:
+            operation_id, sequence = context
+            event["operation_id"] = operation_id
+            event["event_id"] = uuid.uuid5(
+                uuid.NAMESPACE_URL,
+                f"agent-platform:mcp-audit:{operation_id}:{sequence}",
+            ).hex
+            _AuditContext.set((operation_id, sequence + 1))
         if side_effect_status is not None:
             event["side_effect_status"] = side_effect_status
         try:
