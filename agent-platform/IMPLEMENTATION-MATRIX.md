@@ -4,6 +4,7 @@ Status meanings: implemented means source exists; tested means tests have actual
 
 | Capability | Status | Evidence / limitation |
 |---|---|---|
+| Invocation-scoped MCP audit correlation | implemented; runtime pending | MCPInvocationGate.invoke(operation_id=...) propagates one operation ID and unique deterministic per-stage event IDs using an asyncio ContextVar; invalid IDs fail before dispatch. Tests authored in tests/test_mcp_invocation.py; runtime execution pending. |
 | Python package metadata | implemented | Direct dependencies pinned; official MCP Python SDK v1.30.1 maintenance release applied; no transitive lockfile yet |
 | MCP stdio subprocess client | experimental | Official SDK adapter; allowlisted command, bounded argv, timeout, workspace cwd containment and empty child environment. Real-process discovery/call/disconnect/reconnect plus cancellation-and-reuse acceptance tests authored in `tests/test_mcp_stdio_e2e.py`; runtime execution pending |
 | MCP Streamable HTTP client | experimental | Official SDK v1 transport; literal IP destinations only, exact host allowlist, HTTPS except literal loopback, URL credential/query/fragment rejection, bounded timeouts. DNS-name endpoints fail closed because this adapter has no enforced connection-time pinning hook; use the separate stateless adapter with trusted egress proxy for remote DNS names |
