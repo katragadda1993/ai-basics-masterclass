@@ -18,3 +18,23 @@ Every run must record exact provider/model identifiers, capability fingerprint, 
 ### Limitations
 
 The current artifact defines tasks and objective pass criteria. Synthetic bug fixtures, executable validators, runner integration and baseline measurements remain planned. Do not treat the task descriptions as completed test cases.
+
+
+## Execution-policy schema closed-world check (2026-12-31)
+
+The Linux benchmark manifest validator now rejects unknown execution-policy keys,
+not just unsafe values for known keys. A misspelled or newly introduced policy
+cannot be silently ignored by the validator. For example, an unrecognized
+`allow_network` field fails validation rather than being treated as harmless
+metadata. Two regression cases cover unknown keys and non-string policy values.
+
+Run locally:
+
+```bash
+cd agent-platform
+python evals/validate_manifest.py evals/linux_kernel_driver_v1.json
+pytest -q tests/test_eval_manifest_validator.py
+```
+
+This is a manifest-schema hardening change. It does not execute benchmark tasks,
+provide OS-level network isolation, or establish model performance.
