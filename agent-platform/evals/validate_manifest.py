@@ -120,7 +120,9 @@ def validate_manifest(data: Any) -> list[str]:
         errors.append("execution_policy must be an object")
     else:
         missing = REQUIRED_EXECUTION_FIELDS - policy.keys()
+        unknown = policy.keys() - REQUIRED_EXECUTION_FIELDS
         errors.extend(f"execution_policy missing field: {name}" for name in sorted(missing))
+        errors.extend(f"execution_policy has unknown field: {name}" for name in sorted(unknown))
         allowed_policy_values = {
             "network": {"disabled_during_task_execution"},
             "workspace": {"fresh_detached_worktree_per_run"},
