@@ -81,7 +81,8 @@ class CapabilityProfile:
 
 
 def profile_from_probe(
-    *, provider_id: str, model_id: str, api_protocol: str,
+    *,
+    provider_id: str, model_id: str, api_protocol: str,
     evidence: Mapping[str, object], context_limit: int | None = None,
     output_limit: int | None = None,
 ) -> CapabilityProfile:
@@ -109,8 +110,18 @@ def profile_from_probe(
             features[name] = Support.UNSUPPORTED
         else:
             features[name] = Support.UNKNOWN
+
+    # Evidence identity must be scoped to the exact provider/model and declared
+    # limits. Otherwise two models with identical booleans share an evidence ID,
+    # which can mislead persistence and diagnostics even though profile
+    # fingerprints differ. Do not include endpoint credentials or free-form
+    # provider metadata in this digest.
     safe_evidence = {
+        "provider_id": provider_id,
+        "model_id": model_id,
         "protocol": api_protocol,
+        "context_limit": context_limit,
+        "output_limit": output_limit,
         "features": {k: v.value for k, v in sorted(features.items())},
     }
     evidence_id = sha256(
