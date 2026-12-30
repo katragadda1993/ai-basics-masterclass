@@ -5,6 +5,7 @@ never exposes a login/session-issuance HTTP endpoint.
 """
 from __future__ import annotations
 
+import asyncio
 import os
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -13,6 +14,9 @@ from typing import Any
 from fastapi import FastAPI, Response
 
 from agent_platform.mcp.approval_store import SQLiteApprovalStore
+from agent_platform.mcp.audit_outbox import SQLiteAuditOutbox
+from agent_platform.mcp.audit_relay import AuditConsumer, AuditOutboxRelay
+from agent_platform.mcp.audit_sink import SQLiteAuditSink
 from agent_platform.mcp.config_store import SQLiteMCPConfigStore
 from agent_platform.mcp.connection_protocol import MCPConnectionFactoryProtocol
 from agent_platform.mcp.registry import MCPServerRegistry
@@ -36,6 +40,7 @@ def create_app(
     mcp_allowed_commands: frozenset[str] | None = None,
     mcp_workspace_root: str | Path | None = None,
     mcp_connection_timeout_seconds: float = 15,
+    mcp_audit_consumer: AuditConsumer | None = None,
 ) -> FastAPI:
     """Create the approval UI/API with durable SQLite stores.
 
@@ -90,12 +95,28 @@ def create_app(
 
     registry = MCPServerRegistry(catalog, connection_factory=connection_factory)
     mcp_config_store = SQLiteMCPConfigStore(path)
+    audit_outbox = SQLiteAuditOutbox(str(path))
+    audit_sink = SQLiteAuditSink(audit_outbox)
+    audit_relay = (
+        AuditOutboxRelay(audit_outbox, mcp_audit_consumer)
+        if mcp_audit_consumer is not None else None
+    )
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
+        relay_task = (
+            asyncio.create_task(audit_relay.run_forever(), name="mcp-audit-relay")
+            if audit_relay is not None else None
+        )
         try:
             yield
         finally:
+            if relay_task is not None:
+                relay_task.cancel()
+                try:
+                    await relay_task
+                except asyncio.CancelledError:
+                    pass
             await registry.close()
 
     require_session = approval_session_dependency(sessions)
@@ -106,6 +127,9 @@ def create_app(
     app.state.mcp_catalog = catalog
     app.state.mcp_registry = registry
     app.state.mcp_config_store = mcp_config_store
+    app.state.mcp_audit_outbox = audit_outbox
+    app.state.mcp_audit_sink = audit_sink
+    app.state.mcp_audit_relay = audit_relay
     app.state.catalog_deployment_epoch = catalog.deployment_epoch
     app.state.cookie_secure = cookie_secure
 
