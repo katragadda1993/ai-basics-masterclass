@@ -181,10 +181,10 @@ async def test_collect_pages_rejects_page_limit_without_following_cursor():
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("cursor", ["", 7, False, [], {}])
-async def test_collect_pages_rejects_invalid_opaque_cursor(cursor):
+@pytest.mark.parametrize("invalid_cursor", ["", 7, False, [], {}])
+async def test_collect_pages_rejects_invalid_opaque_cursor(invalid_cursor):
     async def list_page(*, cursor: str | None):
-        return SimpleNamespace(items=[], next_cursor=cursor)
+        return SimpleNamespace(items=[], next_cursor=invalid_cursor)
 
     with pytest.raises(ValueError, match="invalid cursor"):
         await collect_pages(list_page, item_field="items")
