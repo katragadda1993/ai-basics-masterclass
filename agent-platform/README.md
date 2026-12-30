@@ -331,3 +331,23 @@ The FastAPI factory can construct a restricted local stdio factory by supplying 
 ## GitHub MCP integration reference
 
 A credential-safe manual setup reference for the official GitHub MCP Server is available in [docs/GITHUB_MCP_INTEGRATION.md](docs/GITHUB_MCP_INTEGRATION.md). It documents remote OAuth-host setup and a local read-only Docker example. This is an operator reference only: no GitHub credentials are configured and the platform's OAuth lifecycle and in-product connection wizard remain unimplemented.
+
+
+## MCP SDK v2 invocation guard regressions (2026-12-30)
+
+The isolated v2 adapter contract suite now also verifies that blank tool names
+and non-object arguments are rejected before transport dispatch, that validated
+arguments and the configured timeout are forwarded unchanged, and that calls
+fail closed when the connection is not open.
+
+Run locally:
+
+```bash
+cd agent-platform
+pytest -q tests/test_mcp_sdk_v2_contract_guards.py
+```
+
+These are authored regression tests, not executed test results. The GitHub
+connector can inspect and commit source but does not provide a Python runtime.
+The production dependency remains pinned to SDK v1.30.1; this adapter remains
+opt-in and import-lazy until the v2 transport/auth/lifecycle matrix is run.
