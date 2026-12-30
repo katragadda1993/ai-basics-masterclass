@@ -572,3 +572,10 @@ The earlier inbox implementation used script-src unsafe-inline despite a nonce p
 | Capability | Status | Evidence / limitation |
 |---|---|---|
 | SDK v2 in-memory tests use bounded pagination collector | implemented; runtime pending | The three-page opaque-cursor integration now exercises the same `collect_pages` helper used by the read-only probe rather than a test-local loop. Added negative tests for repeated cursors, malformed item collections and item-count overflow in `experiments/mcp-sdk-v2/test_inmemory_servers.py`. GitHub commit `6ae9557941278ac87dc7cd1a6a3edf5ce194be21`; tests have not been executed in this connector environment. |
+
+
+## 2026-12-30 — SDK v2 pagination negative coverage
+
+| Capability | Status | Evidence / limitation |
+|---|---|---|
+| SDK v2 pagination page-count and cursor-type guards | implemented; runtime pending | Added a page-limit test proving no extra request is made after the configured bound, plus parameterized rejection tests for empty, numeric, boolean, list and mapping cursors. Tests are in `experiments/mcp-sdk-v2/test_inmemory_servers.py`; committed as `4ae329c12d275d99e696e2ec4afc6187ce903370` and fixture correction `b958564227cbbfe893b7e8ff1733626b49a6cfb2`. Python execution remains unavailable in the connector environment; no pass count claimed. |
