@@ -1,3 +1,15 @@
+## Quality-gate record — 2026-12-30 (idempotent audit enqueue)
+
+- Inspected the current audit sink, SQLite outbox, relay, invocation gate, application composition, tests and implementation matrix before changing code.
+- Added optional caller-supplied stable `event_id` and `operation_id` controls to `SQLiteAuditSink`. These identifiers are validated, excluded from the persisted payload, and passed unchanged to the outbox. Repeating the same sink call is now idempotent through the outbox primary key; reusing an event ID with changed operation/payload is rejected.
+- Added regressions for stable-ID replay, payload mismatch, empty IDs and identifier collision.
+- Design alternatives: random IDs on every enqueue (not retry-idempotent); derive IDs from payload (can collapse distinct legitimate events); caller-supplied stable IDs with random defaults (selected, preserving backwards compatibility). Important limitation: the invocation gate does not yet propagate one operation ID across its lifecycle audit callbacks; this change enables reliable caller-controlled retries but does not claim end-to-end invocation correlation.
+- Changed paths: `agent-platform/agent_platform/mcp/audit_sink.py`, `agent-platform/tests/test_mcp_audit_sink.py`, `agent-platform/STATUS.md`.
+- Verification: GitHub source inspection and write/read-back only. Python/pytest/Ruff/mypy/Docker runtime checks were not available; runtime pass count is zero verified, not zero tests passed.
+- Failure cases considered: retry after sink timeout, conflicting event-ID reuse, accidental identifier collision, secret fields in payload, and outbox duplicate delivery. Outbox consumer must still deduplicate by event ID; this does not provide exactly-once delivery across an arbitrary external consumer.
+- Benchmark impact: no coding benchmark executed; no task-success, latency, token or cost improvement claimed.
+- Next milestone: propagate an explicit invocation ID through all gate audit events, assign deterministic per-event IDs, and add a crash/retry integration test that verifies operation correlation without re-dispatching the MCP tool.
+
 - Follow-up correctness fix: injected MCP factory selection now checks `is not None` rather than truthiness, so a valid falsey callable is not silently replaced by the fail-closed factory. Commit: `1e6ed2e0b78d9800cdddc97f13654f30527b08ca`.
 
 ## Commit and read-back record — 2026-12-28
