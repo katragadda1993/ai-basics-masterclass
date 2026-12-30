@@ -52,6 +52,9 @@ Status meanings: implemented means source exists; tested means tests have actual
 | Bounded Ollama NDJSON reader | implemented | Incremental byte-chunk framing; per-record and total-byte budgets enforced before buffering; tests authored, not runtime-verified |
 | Ollama native /api/show loopback fetch | implemented | Literal loopback IP only; proxy inheritance and redirects disabled; 15-second timeout cap; 256 KiB decoded response cap; HTTP contract tests authored, runtime execution pending |
 
+
+| MCP grant input type validation | implemented; runtime pending | `ToolGrant` rejects empty scope, untyped risk values and non-boolean permission flags; prevents truthy strings/integers from becoming authorization. Regression coverage in `tests/test_mcp_policy_grants.py`; source committed, runtime execution pending. |
+
 ## Benchmark manifests — 2026-12-20
 
 | Capability | Status | Evidence / limitation |
