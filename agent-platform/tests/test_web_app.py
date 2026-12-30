@@ -196,13 +196,12 @@ async def test_application_lifespan_starts_and_stops_optional_audit_relay(tmp_pa
         mcp_audit_consumer=consume,
     )
     assert app.state.mcp_audit_relay is not None
-    import asyncio
-    asyncio.run(app.state.mcp_audit_sink({
+    await app.state.mcp_audit_sink({
         "outcome": "succeeded",
         "server_id": "server-a",
         "tool_name": "read",
         "risk": "read",
-    }))
+    })
 
     with TestClient(app):
         assert observed.wait(timeout=1.0)
