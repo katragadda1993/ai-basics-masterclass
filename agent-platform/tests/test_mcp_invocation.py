@@ -790,3 +790,33 @@ async def test_completed_write_result_survives_completion_audit_outage(tmp_path)
             approval_ticket=ticket,
         )
     assert connection.calls == [("write_item", {"value": "once"})]
+
+
+@pytest.mark.asyncio
+async def test_completed_write_result_survives_completion_audit_worker_cancellation(tmp_path):
+    import asyncio
+
+    async def cancel_only_completion(event):
+        if event["outcome"] == "succeeded":
+            raise asyncio.CancelledError()
+
+    gate, connection, _ = setup(tmp_path, audit=cancel_only_completion)
+    ticket = gate.prepare(
+        "alice-session", "local", "write_item", {"value": "once"}
+    )
+    assert ticket and gate.approvals.approve(ticket, "alice")
+
+    with pytest.warns(RuntimeWarning, match="completion audit task was cancelled"):
+        result = await gate.invoke(
+            "alice-session", "local", "write_item", {"value": "once"},
+            approval_ticket=ticket,
+        )
+
+    assert result == {"ok": True}
+    assert connection.calls == [("write_item", {"value": "once"})]
+    with pytest.raises(PermissionError, match="valid, unexpired approval"):
+        await gate.invoke(
+            "alice-session", "local", "write_item", {"value": "once"},
+            approval_ticket=ticket,
+        )
+    assert connection.calls == [("write_item", {"value": "once"})]
