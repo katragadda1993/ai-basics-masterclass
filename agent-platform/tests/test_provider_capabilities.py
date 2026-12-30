@@ -128,3 +128,17 @@ def test_probe_rejects_non_mapping_evidence(evidence):
             provider_id="p", model_id="m", api_protocol="chat",
             evidence=evidence,
         )
+
+def test_evidence_id_is_scoped_to_provider_model_and_limits():
+    base = dict(api_protocol="chat", evidence={"tool_calling": True})
+    first = profile_from_probe(provider_id="local", model_id="model-a", **base)
+    other_model = profile_from_probe(provider_id="local", model_id="model-b", **base)
+    other_provider = profile_from_probe(provider_id="remote", model_id="model-a", **base)
+    other_limit = profile_from_probe(
+        provider_id="local", model_id="model-a", context_limit=8192, **base
+    )
+    assert len({first.evidence_id, other_model.evidence_id,
+                other_provider.evidence_id, other_limit.evidence_id}) == 4
+    assert first.evidence_id == profile_from_probe(
+        provider_id="local", model_id="model-a", **base
+    ).evidence_id
