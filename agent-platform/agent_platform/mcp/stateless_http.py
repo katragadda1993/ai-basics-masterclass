@@ -23,6 +23,16 @@ PROTOCOL_VERSION = "2026-07-28"
 SUPPORTED_PROTOCOL_VERSIONS = (PROTOCOL_VERSION,)
 
 
+def _reject_duplicate_json_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    """Reject ambiguous JSON objects instead of silently keeping the last key."""
+    result: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("duplicate key in MCP JSON response")
+        result[key] = value
+    return result
+
+
 def _encode_header_value(value: str) -> str:
     """Encode MCP header values using the 2026-07-28 Base64 sentinel rule."""
     import base64
@@ -250,7 +260,7 @@ class StatelessMCPHTTPConnection:
                                 raise ValueError("MCP JSON response exceeded the size limit")
                             chunks.append(chunk)
                         try:
-                            message = json.loads(b"".join(chunks))
+                            message = json.loads(b"".join(chunks), object_pairs_hook=_reject_duplicate_json_keys)
                         except (UnicodeDecodeError, json.JSONDecodeError) as exc:
                             raise ValueError("malformed MCP JSON response body") from exc
                     elif content_type == "text/event-stream":
@@ -312,7 +322,7 @@ class StatelessMCPHTTPConnection:
             raw = "\n".join(data)
             data = []
             event_bytes = 0
-            decoded = json.loads(raw)
+            decoded = json.loads(raw, object_pairs_hook=_reject_duplicate_json_keys)
             if not isinstance(decoded, dict) or decoded.get("jsonrpc") != "2.0":
                 raise ValueError("malformed MCP SSE JSON-RPC message")
             # Request-scoped progress is delivered immediately; never buffer it
