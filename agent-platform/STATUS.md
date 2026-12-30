@@ -1360,3 +1360,18 @@
 - Benchmark impact: none measured; no general coding or Linux kernel benchmark run.
 - Remaining risks: runtime tests remain unexecuted; invocation-gate construction is still host-owned; the sink currently assigns a distinct operation_id per audit callback (the outbox event_id is the delivery deduplication key), and an embedding consumer must persist deduplication atomically with its own handling. No official GitHub MCP credentials are configured or assumed.
 - Next: bind stable invocation correlation IDs to audit callbacks, then add a consumer-side SQLite deduplication example and execute the full focused test suite in a real checkout. Keep the curriculum and workflow-platform prototype unchanged; no hosted CI or production-readiness claim.
+
+
+## Quality-gate record — 2026-12-30 (completion audit worker cancellation)
+
+- Inspected the latest repository commits and current MCP invocation/audit implementation before changing code. The completion path already preserved a successful remote result when the audit sink raised an ordinary exception, preventing a retry of a completed external side effect.
+- Found an uncovered adjacent failure: if the completion-audit coroutine itself raises `asyncio.CancelledError` (for example during supervisor shutdown), `audit_task.result()` propagated cancellation after the remote operation had already succeeded. That could still make the caller believe the operation failed and trigger an unsafe retry.
+- Updated `MCPInvocationGate._record_completion` to treat cancellation of the audit worker as an audit-availability warning while preserving the successful remote result. Caller-requested cancellation remains separately deferred and propagated after audit completion.
+- Added `test_completed_write_result_survives_completion_audit_worker_cancellation`: asserts warning, successful result, exactly one transport call and rejection of approval-ticket replay.
+- Design alternatives: propagate worker cancellation (unsafe retry ambiguity); silently suppress it (hides audit loss); preserve the completed result and emit an explicit warning (selected). The warning is not durable telemetry; a future supervised outbox reconciliation mechanism is still required.
+- Changed paths: `agent-platform/agent_platform/mcp/invocation.py`, `agent-platform/tests/test_mcp_invocation.py`, `agent-platform/STATUS.md`.
+- Commits: implementation `b5ad498442db96122534d0e88922de89496485d6`; regression test `98abd9f19cdf2851fe5550050def0cdfa12b191f`.
+- Verification: GitHub source reads/writes and read-back only. Python/pytest/Ruff/mypy/Docker runtime checks were not available; no runtime pass count is claimed.
+- Failure cases considered: ordinary audit sink exception, audit worker cancellation, caller cancellation, duplicate retry after successful remote write, and one-time approval replay.
+- Benchmark impact: no general coding or Linux kernel benchmark executed; no task-success, token, latency or cost improvement claimed.
+- Next milestone: add a durable reconciliation path for an authorized operation whose completion event could not be persisted, without re-dispatching the external tool. Then execute the focused invocation/audit suite in a real Python checkout.
