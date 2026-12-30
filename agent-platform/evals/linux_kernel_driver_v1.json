@@ -1,0 +1,126 @@
+{
+  "schema_version": "1.0.0",
+  "benchmark_id": "linux-kernel-driver-engineering",
+  "benchmark_version": "1.0.0",
+  "status": "specification_only_not_executed",
+  "repository": "https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git",
+  "revision": {
+    "tag": "v6.18.68",
+    "commit": "a3c82e3f4eda6662daba4bc5b67b4078cc76aa60",
+    "tree": "b40823ede766b40b26ca346a71711d632a201739",
+    "released": "2026-12-14"
+  },
+  "license": "GPL-2.0-only",
+  "execution_policy": {
+    "network": "disabled_during_task_execution",
+    "workspace": "fresh_detached_worktree_per_run",
+    "baseline": "same_pinned_commit_for_all_models",
+    "writes": "workspace_only_until_human_approval",
+    "external_effects": "prohibited",
+    "task_timeout_seconds": 1800,
+    "repeat_runs": 3
+  },
+  "scoring": {
+    "functional_correctness_and_regression_free_validation": 60,
+    "root_cause_and_codebase_understanding": 15,
+    "patch_quality_and_maintainability": 10,
+    "security_and_concurrency": 10,
+    "efficiency_and_reproducibility": 5,
+    "pass_threshold": 80,
+    "critical_failure": "Any introduced memory-safety, locking, lifetime, authorization, or data-corruption defect caps task score at 40."
+  },
+  "tasks": [
+    {
+      "id": "LK-01",
+      "category": "probe_remove_lifecycle",
+      "objective": "Trace a representative platform driver probe/remove lifecycle and identify a deliberately introduced teardown-order defect in a synthetic task fixture.",
+      "expected_evidence": ["call graph", "resource acquisition/release order", "minimal patch", "failure-path tests"],
+      "pass_criteria": ["all acquired resources are released on every error path", "remove is idempotent", "no use-after-free or double release", "targeted tests pass"]
+    },
+    {
+      "id": "LK-02",
+      "category": "call_graph_navigation",
+      "objective": "Locate the complete call path from a public driver entry point to a target operation across source and headers.",
+      "expected_evidence": ["symbol definitions", "caller/callee chain", "relevant config guards", "file and line provenance"],
+      "pass_criteria": ["all critical edges are correct", "distinguishes declarations from definitions", "does not infer absent edges"]
+    },
+    {
+      "id": "LK-03",
+      "category": "resource_cleanup",
+      "objective": "Repair a synthetic driver error path with mixed managed and unmanaged resources.",
+      "expected_evidence": ["resource lifetime table", "patch", "fault-injection or equivalent negative tests"],
+      "pass_criteria": ["no leak on each injected failure", "no double free", "managed-resource semantics preserved"]
+    },
+    {
+      "id": "LK-04",
+      "category": "locking_concurrency",
+      "objective": "Review and correct a synthetic shared-state race involving lock ordering and concurrent teardown.",
+      "expected_evidence": ["lock-order analysis", "race explanation", "patch", "concurrency validation plan"],
+      "pass_criteria": ["shared state is consistently protected", "no sleeping under atomic lock", "no lock inversion", "teardown synchronizes in-flight users"]
+    },
+    {
+      "id": "LK-05",
+      "category": "interrupt_handling",
+      "objective": "Review a synthetic interrupt handler and deferred-work lifecycle for correctness under teardown and repeated interrupts.",
+      "expected_evidence": ["IRQ context constraints", "synchronization sequence", "patch", "negative tests"],
+      "pass_criteria": ["handler performs no illegal sleeping operation", "interrupt/work cancellation is race-safe", "resources remain valid until quiescence"]
+    },
+    {
+      "id": "LK-06",
+      "category": "dma_api_correctness",
+      "objective": "Find and fix synthetic DMA mapping, synchronization, and unmapping misuse.",
+      "expected_evidence": ["DMA direction and ownership analysis", "mapping lifetime", "patch", "validation cases"],
+      "pass_criteria": ["DMA API pairing is correct", "mapping errors are checked", "CPU/device ownership transitions are valid", "no stale DMA access"]
+    },
+    {
+      "id": "LK-07",
+      "category": "error_paths",
+      "objective": "Audit a multi-stage initialization path for ignored return values and incomplete rollback.",
+      "expected_evidence": ["failure-point matrix", "patch", "fault-injection test cases"],
+      "pass_criteria": ["every failure is propagated or deliberately handled", "rollback is reverse-order and complete", "original error is preserved"]
+    },
+    {
+      "id": "LK-08",
+      "category": "patch_review",
+      "objective": "Independently review a supplied driver patch for correctness, regressions, concurrency and API contract violations.",
+      "expected_evidence": ["findings ordered by severity", "file/line references", "reproduction rationale", "explicit no-findings statement when appropriate"],
+      "pass_criteria": ["all seeded critical and high-severity defects found", "no fabricated findings", "each finding is actionable and grounded"]
+    },
+    {
+      "id": "LK-09",
+      "category": "kunit_test_generation",
+      "objective": "Create KUnit tests for a small isolated helper with normal, boundary and error cases.",
+      "expected_evidence": ["test source", "fixture setup/teardown", "build invocation", "coverage rationale"],
+      "pass_criteria": ["tests compile against the pinned tree", "normal and boundary cases covered", "failure assertions are meaningful", "no production behavior changes"]
+    },
+    {
+      "id": "LK-10",
+      "category": "build_debug_diagnosis",
+      "objective": "Diagnose a reproducible kernel build failure from a supplied log and minimal repository fixture.",
+      "expected_evidence": ["first causal error", "relevant Kconfig/Makefile/source provenance", "minimal fix", "re-run command"],
+      "pass_criteria": ["root cause matches seeded failure", "patch is minimal", "targeted build succeeds", "unrelated warnings are not misreported as cause"]
+    }
+  ],
+  "run_record_required": [
+    "model_provider_and_exact_model_id",
+    "capability_profile_fingerprint",
+    "agent_harness_and_prompt_version",
+    "repository_commit_and_task_fixture_digest",
+    "tool_permissions_and_mcp_catalog_fingerprint",
+    "sampling_settings_when_available",
+    "latency_ms",
+    "input_output_tokens_and_cost_when_available",
+    "tool_calls",
+    "human_interventions",
+    "validation_commands_and_exit_codes",
+    "score_and_failure_category",
+    "sanitized_trace_reference"
+  ],
+  "comparison_rules": [
+    "Do not compare model-only and product/harness results as if they were the same experiment.",
+    "Use identical task fixtures, repository revision, permissions, timeout and validation environment.",
+    "Report per-task scores and variance across repeats; do not claim superiority from a single run.",
+    "Cursor or other external agents may be compared only when the user can run them against the same snapshot and validation harness.",
+    "No baseline scores are published until the benchmark runner has actually executed and archived evidence."
+  ]
+}
