@@ -565,3 +565,10 @@ The earlier inbox implementation used script-src unsafe-inline despite a nonce p
 | GitHub MCP operator integration guide | experimental reference | `docs/GITHUB_MCP_INTEGRATION.md` documents official remote endpoint and local read-only Docker configuration; no credentials configured, no built-in OAuth flow or connection wizard, and no live integration acceptance test. |
 
 | Official MCP Python SDK v2 in-process adapter contract | implemented; runtime pending | Added `tests/test_mcp_sdk_v2_official.py` using the real `MCPServer`/`Client` path for discovery and tool invocation. It skips when the isolated v2 SDK is not installed; production remains pinned to v1. Dedicated v2 environment and test execution are pending. |
+
+
+## 2026-12-30 — SDK v2 pagination helper integration
+
+| Capability | Status | Evidence / limitation |
+|---|---|---|
+| SDK v2 in-memory tests use bounded pagination collector | implemented; runtime pending | The three-page opaque-cursor integration now exercises the same `collect_pages` helper used by the read-only probe rather than a test-local loop. Added negative tests for repeated cursors, malformed item collections and item-count overflow in `experiments/mcp-sdk-v2/test_inmemory_servers.py`. GitHub commit `6ae9557941278ac87dc7cd1a6a3edf5ce194be21`; tests have not been executed in this connector environment. |
