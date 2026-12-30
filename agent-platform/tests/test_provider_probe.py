@@ -1,0 +1,90 @@
+import asyncio
+
+import pytest
+
+from agent_platform.provider_capabilities import Support
+from agent_platform.provider_probe import CapabilityProbeRunner
+
+
+@pytest.mark.asyncio
+async def test_probe_runner_records_explicit_support_and_unknowns():
+    async def yes():
+        return True
+
+    async def no():
+        return False
+
+    profile, failures = await CapabilityProbeRunner().run(
+        provider_id="local", model_id="m1", api_protocol="chat-completions",
+        probes={"tool_calling": yes, "parallel_tool_calls": no},
+    )
+    assert profile.features["tool_calling"] is Support.SUPPORTED
+    assert profile.features["parallel_tool_calls"] is Support.UNSUPPORTED
+    assert profile.features["streaming"] is Support.UNKNOWN
+    assert failures == {}
+
+
+@pytest.mark.asyncio
+async def test_timeout_and_exception_remain_unknown_not_unsupported():
+    async def slow():
+        await asyncio.sleep(0.05)
+        return True
+
+    async def broken():
+        raise RuntimeError("sensitive endpoint detail")
+
+    profile, failures = await CapabilityProbeRunner(timeout_seconds=0.01).run(
+        provider_id="gateway", model_id="m2", api_protocol="chat",
+        probes={"streaming": slow, "tool_calling": broken},
+    )
+    assert profile.features["streaming"] is Support.UNKNOWN
+    assert profile.features["tool_calling"] is Support.UNKNOWN
+    assert failures == {"streaming": "timeout", "tool_calling": "probe_error"}
+    assert "sensitive" not in str(failures)
+
+
+@pytest.mark.asyncio
+async def test_non_boolean_probe_result_is_not_coerced():
+    async def ambiguous():
+        return "yes"
+
+    profile, failures = await CapabilityProbeRunner().run(
+        provider_id="p", model_id="m", api_protocol="chat",
+        probes={"tool_calling": ambiguous},
+    )
+    assert profile.features["tool_calling"] is Support.UNKNOWN
+    assert failures == {"tool_calling": "invalid_probe_result"}
+
+
+@pytest.mark.asyncio
+async def test_caller_cancellation_propagates():
+    started = asyncio.Event()
+
+    async def blocked():
+        started.set()
+        await asyncio.Event().wait()
+
+    task = asyncio.create_task(CapabilityProbeRunner(timeout_seconds=30).run(
+        provider_id="p", model_id="m", api_protocol="chat",
+        probes={"streaming": blocked},
+    ))
+    await started.wait()
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+
+
+@pytest.mark.asyncio
+async def test_invalid_probe_configuration_rejected():
+    runner = CapabilityProbeRunner()
+    with pytest.raises(ValueError):
+        await runner.run(
+            provider_id="p", model_id="m", api_protocol="chat",
+            probes={"unknown_feature": lambda: asyncio.sleep(0, result=True)},
+        )
+
+
+@pytest.mark.parametrize("timeout", [0, -1, True, 61])
+def test_probe_deadline_is_bounded(timeout):
+    with pytest.raises(ValueError):
+        CapabilityProbeRunner(timeout_seconds=timeout)
