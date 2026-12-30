@@ -181,7 +181,6 @@ def test_application_exposes_durable_mcp_configuration_store(tmp_path):
 async def test_application_lifespan_starts_and_stops_optional_audit_relay(tmp_path):
     from fastapi.testclient import TestClient
     import threading
-    import time
 
     delivered = []
     observed = threading.Event()
