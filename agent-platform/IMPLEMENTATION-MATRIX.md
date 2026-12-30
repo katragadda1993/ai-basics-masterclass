@@ -550,3 +550,11 @@ The earlier inbox implementation used script-src unsafe-inline despite a nonce p
 | Capability | Status | Evidence / limitation |
 |---|---|---|
 | MCP catalog and schema traversal cycle handling | implemented; runtime pending | Both raw catalog preflight and schema-reference traversal now reject direct/indirect container cycles using active-path tracking while accepting shared acyclic subtrees. Iterative traversal and existing depth/node/string limits remain. Regression tests cover direct and indirect cycles plus shared references. Commits: `64031d11df62f2b60449d963d711dccc4d83f963`, `b7ce8246cd5671305855abcdb512547ae02c219c`. Pytest/Ruff/mypy not run in connector-only session. |
+
+
+## 2026-12-30 — provider capability probe runner
+
+| Capability | Status | Evidence / limitation |
+|---|---|---|
+| Bounded provider capability probe runner | implemented; runtime pending | Added `agent_platform/provider_probe.py`: per-probe deadlines, explicit tri-state evidence, safe failure categories and caller cancellation propagation. Provider/model/protocol metadata and the complete feature callback map are validated before any callback runs. |
+| Provider probe regression tests | authored; runtime pending | `tests/test_provider_probe.py` covers explicit supported/unsupported/unknown, timeout, exception redaction, non-boolean result, cancellation, invalid deadline, invalid metadata and unknown feature preflight. No runtime pass count claimed. |
