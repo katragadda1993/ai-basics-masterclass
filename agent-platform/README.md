@@ -351,3 +351,24 @@ These are authored regression tests, not executed test results. The GitHub
 connector can inspect and commit source but does not provide a Python runtime.
 The production dependency remains pinned to SDK v1.30.1; this adapter remains
 opt-in and import-lazy until the v2 transport/auth/lifecycle matrix is run.
+
+
+## Linux benchmark manifest validator (2026-12-30)
+
+A dependency-free validator now checks the versioned Linux kernel benchmark
+manifest before an evaluation runner consumes it. It verifies required task
+fields, unique task IDs, non-empty evidence/pass criteria, scoring weights
+(total 100), threshold bounds, required run-evidence fields, and the pinned
+40-character Git revision.
+
+Run from this folder:
+
+```bash
+python evals/validate_manifest.py evals/linux_kernel_driver_v1.json
+pytest -q tests/test_eval_manifest_validator.py
+```
+
+The validator is a manifest-integrity gate, not a benchmark runner. The
+benchmark remains specification-only until synthetic fixtures, isolated
+worktree execution, and scoring evidence are implemented and run. These tests
+are committed but have not been executed in the GitHub connector environment.
