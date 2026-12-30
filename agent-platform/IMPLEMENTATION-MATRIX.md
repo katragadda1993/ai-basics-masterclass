@@ -563,3 +563,11 @@ The earlier inbox implementation used script-src unsafe-inline despite a nonce p
 
 
 | Audit relay authoritative clock | implemented; runtime pending | Removed the synthetic run_once timestamp path that could manufacture an acknowledgement time before lease expiry. Claim and finish use the same outbox clock; tests control that clock at the outbox boundary. Commits: bd30ae1d57db3ffd57ebfec8fb9c3d43fd4034c7, 1b3a4babe4aa3a868a07aa973a10be511fe508d6. Relay remains uncomposed with MCPInvocationGate. |
+
+
+## 2026-12-30 — Provider probe fail-fast validation
+
+| Capability | Status | Evidence / limitation |
+|---|---|---|
+| Validate provider metadata before probing | implemented; runtime pending | CapabilityProbeRunner now validates provider/model/protocol identifiers and context/output limits before invoking adapter callbacks. Invalid output-limit relationships therefore cannot consume provider quota or trigger partial probe side effects. |
+| Validate complete probe catalog before probing | implemented; runtime pending | Unsupported feature names and non-callable entries are rejected before the first callback executes, preventing partial network activity from a malformed later entry. Regressions: `tests/test_provider_probe.py::test_invalid_metadata_is_rejected_before_any_probe_runs` and `test_unknown_feature_is_rejected_before_any_probe_runs`. |
