@@ -563,3 +563,5 @@ The earlier inbox implementation used script-src unsafe-inline despite a nonce p
 | Total provider-probe wall-clock budget | implemented; runtime pending | CapabilityProbeRunner now enforces a 30-second default aggregate deadline (configurable up to 300 seconds) in addition to each probe's 8-second default deadline; probes after exhaustion are not started. Regression tests authored in test_provider_probe.py; runtime execution pending. |
 
 | GitHub MCP operator integration guide | experimental reference | `docs/GITHUB_MCP_INTEGRATION.md` documents official remote endpoint and local read-only Docker configuration; no credentials configured, no built-in OAuth flow or connection wizard, and no live integration acceptance test. |
+
+| Official MCP Python SDK v2 in-process adapter contract | implemented; runtime pending | Added `tests/test_mcp_sdk_v2_official.py` using the real `MCPServer`/`Client` path for discovery and tool invocation. It skips when the isolated v2 SDK is not installed; production remains pinned to v1. Dedicated v2 environment and test execution are pending. |
