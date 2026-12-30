@@ -78,6 +78,21 @@ def test_rejects_duplicate_run_record_fields():
     assert any("must not contain duplicates" in error for error in errors)
 
 
+
+def test_rejects_unsafe_execution_policy_values():
+    invalid_values = {
+        "network": "enabled",
+        "workspace": "shared_worktree",
+        "baseline": "latest_default_branch",
+        "writes": "repository_direct",
+        "external_effects": "allowed",
+    }
+    for field, value in invalid_values.items():
+        data = load_manifest()
+        data["execution_policy"][field] = value
+        errors = validator.validate_manifest(data)
+        assert any(f"execution_policy.{field} must be one of" in error for error in errors)
+
 def test_rejects_missing_revision_and_execution_policy():
     data = load_manifest()
     del data["revision"]
