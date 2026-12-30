@@ -326,3 +326,8 @@ The FastAPI factory exposes the registry as `app.state.mcp_registry` and shares 
 ## Host-scoped stdio MCP connections
 
 The FastAPI factory can construct a restricted local stdio factory by supplying both `mcp_allowed_commands` and `mcp_workspace_root`. The allowlist must contain absolute, existing executable paths. The host fixes the workspace root; server configuration cannot widen it, and working directories outside it are rejected. Stdio child processes receive an empty environment (`env={}`) so they do not inherit host model/API credentials. Per-server environment variables and secret references are not enabled yet. Remote HTTP transports still require a separately injected endpoint- and egress-enforcing factory. This is a restricted local stdio slice, not the guided server settings UI or a complete MCP manager.
+
+
+## GitHub MCP integration reference
+
+A credential-safe manual setup reference for the official GitHub MCP Server is available in [docs/GITHUB_MCP_INTEGRATION.md](docs/GITHUB_MCP_INTEGRATION.md). It documents remote OAuth-host setup and a local read-only Docker example. This is an operator reference only: no GitHub credentials are configured and the platform's OAuth lifecycle and in-product connection wizard remain unimplemented.
