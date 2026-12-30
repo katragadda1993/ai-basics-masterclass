@@ -61,3 +61,74 @@ async def test_list_tools_rejects_empty_cursor_without_an_extra_request():
         await connection.list_tools()
 
     assert client.calls == 1
+
+
+@pytest.mark.asyncio
+async def test_list_tools_rejects_repeated_cursor_before_requesting_it_again():
+    class Page:
+        tools = []
+        next_cursor = "same-cursor"
+
+    class Client:
+        def __init__(self):
+            self.cursors = []
+
+        async def list_tools(self, *, cursor=None):
+            self.cursors.append(cursor)
+            return Page()
+
+    connection = MCPV2ClientConnection(object(), max_pages=10)
+    client = Client()
+    connection._client = client
+
+    with pytest.raises(RuntimeError, match="repeated a pagination cursor"):
+        await connection.list_tools()
+
+    assert client.cursors == [None, "same-cursor"]
+
+
+@pytest.mark.asyncio
+async def test_list_tools_enforces_page_limit_without_fetching_an_extra_page():
+    class Page:
+        tools = []
+        next_cursor = "next"
+
+    class Client:
+        def __init__(self):
+            self.cursors = []
+
+        async def list_tools(self, *, cursor=None):
+            self.cursors.append(cursor)
+            return Page()
+
+    connection = MCPV2ClientConnection(object(), max_pages=2)
+    client = Client()
+    connection._client = client
+
+    with pytest.raises(RuntimeError, match="exceeded the configured page limit"):
+        await connection.list_tools()
+
+    assert client.cursors == [None, "next"]
+
+
+@pytest.mark.asyncio
+async def test_list_tools_rejects_malformed_page_without_following_cursor():
+    class Page:
+        tools = None
+        next_cursor = "should-not-be-used"
+
+    class Client:
+        calls = 0
+
+        async def list_tools(self, *, cursor=None):
+            self.calls += 1
+            return Page()
+
+    connection = MCPV2ClientConnection(object())
+    client = Client()
+    connection._client = client
+
+    with pytest.raises(RuntimeError, match="malformed page"):
+        await connection.list_tools()
+
+    assert client.calls == 1
