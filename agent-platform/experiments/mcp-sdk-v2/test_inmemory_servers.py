@@ -165,3 +165,26 @@ async def test_collect_pages_rejects_malformed_page_collection():
 
     with pytest.raises(ValueError, match="invalid item collection"):
         await collect_pages(list_page, item_field="items")
+
+
+@pytest.mark.asyncio
+async def test_collect_pages_rejects_page_limit_without_following_cursor():
+    calls: list[str | None] = []
+
+    async def list_page(*, cursor: str | None):
+        calls.append(cursor)
+        return SimpleNamespace(items=["item"], next_cursor=f"opaque:{len(calls) + 1}")
+
+    with pytest.raises(ValueError, match="maximum page count"):
+        await collect_pages(list_page, item_field="items", max_pages=2)
+    assert calls == [None, "opaque:2"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("cursor", ["", 7, False, [], {}])
+async def test_collect_pages_rejects_invalid_opaque_cursor(cursor):
+    async def list_page(*, cursor: str | None):
+        return SimpleNamespace(items=[], next_cursor=cursor)
+
+    with pytest.raises(ValueError, match="invalid cursor"):
+        await collect_pages(list_page, item_field="items")
