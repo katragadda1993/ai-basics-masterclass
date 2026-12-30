@@ -121,6 +121,19 @@ def validate_manifest(data: Any) -> list[str]:
     else:
         missing = REQUIRED_EXECUTION_FIELDS - policy.keys()
         errors.extend(f"execution_policy missing field: {name}" for name in sorted(missing))
+        allowed_policy_values = {
+            "network": {"disabled_during_task_execution"},
+            "workspace": {"fresh_detached_worktree_per_run"},
+            "baseline": {"same_pinned_commit_for_all_models"},
+            "writes": {"workspace_only_until_human_approval"},
+            "external_effects": {"prohibited"},
+        }
+        for field, allowed in allowed_policy_values.items():
+            value = policy.get(field)
+            if not isinstance(value, str) or value not in allowed:
+                errors.append(
+                    f"execution_policy.{field} must be one of: {', '.join(sorted(allowed))}"
+                )
         for field in ("task_timeout_seconds", "repeat_runs"):
             value = policy.get(field)
             if type(value) is not int or value <= 0:
