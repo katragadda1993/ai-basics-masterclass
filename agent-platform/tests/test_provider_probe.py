@@ -132,16 +132,16 @@ async def test_total_probe_budget_bounds_cumulative_latency():
 
     async def first():
         calls.append("first")
-        await asyncio.sleep(0.04)
+        await asyncio.sleep(0.01)
         return True
 
     async def second():
         calls.append("second")
-        await asyncio.sleep(0.04)
+        await asyncio.sleep(0.1)
         return True
 
     profile, failures = await CapabilityProbeRunner(
-        timeout_seconds=1, total_timeout_seconds=0.06
+        timeout_seconds=1, total_timeout_seconds=0.04
     ).run(
         provider_id="p", model_id="m", api_protocol="chat",
         probes={"tool_calling": first, "streaming": second},
