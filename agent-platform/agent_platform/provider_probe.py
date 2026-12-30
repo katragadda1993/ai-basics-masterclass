@@ -21,14 +21,26 @@ Probe = Callable[[], Awaitable[bool]]
 class CapabilityProbeRunner:
     """Run explicitly supplied feature probes with a per-probe deadline."""
 
-    def __init__(self, *, timeout_seconds: float = 8.0) -> None:
+    def __init__(
+        self,
+        *,
+        timeout_seconds: float = 8.0,
+        total_timeout_seconds: float = 30.0,
+    ) -> None:
         if (
             isinstance(timeout_seconds, bool)
             or not isinstance(timeout_seconds, (int, float))
             or not 0 < timeout_seconds <= 60
         ):
             raise ValueError("timeout_seconds must be in (0, 60]")
+        if (
+            isinstance(total_timeout_seconds, bool)
+            or not isinstance(total_timeout_seconds, (int, float))
+            or not 0 < total_timeout_seconds <= 300
+        ):
+            raise ValueError("total_timeout_seconds must be in (0, 300]")
         self.timeout_seconds = float(timeout_seconds)
+        self.total_timeout_seconds = float(total_timeout_seconds)
 
     async def run(
         self,
@@ -67,10 +79,15 @@ class CapabilityProbeRunner:
 
         evidence: dict[str, object] = {}
         failures: dict[str, str] = {}
+        deadline = asyncio.get_running_loop().time() + self.total_timeout_seconds
         for feature, probe in probes.items():
+            remaining = deadline - asyncio.get_running_loop().time()
+            if remaining <= 0:
+                failures[feature] = "budget_exhausted"
+                continue
             try:
                 result = await asyncio.wait_for(
-                    probe(), timeout=self.timeout_seconds
+                    probe(), timeout=min(self.timeout_seconds, remaining)
                 )
             except asyncio.CancelledError:
                 raise
