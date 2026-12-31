@@ -141,3 +141,41 @@ def test_trace_redaction_preserves_token_metrics_but_hides_token_credentials():
     assert safe["metadata"]["output_tokens"] == 240
     assert "opaque-pagination-secret" not in json.dumps(safe)
     assert "bearer-secret-value" not in json.dumps(safe)
+
+
+def test_redaction_preserves_common_numeric_provider_token_counters():
+    safe = redact({
+        "prompt_tokens": 120,
+        "completion_tokens": 30,
+        "total_tokens": 150,
+        "cached_tokens": 40,
+        "cache_read_input_tokens": 12,
+        "cache_creation_input_tokens": 8,
+        "reasoning_tokens": 5,
+        "input_token_count": 120,
+    })
+    assert safe == {
+        "prompt_tokens": 120,
+        "completion_tokens": 30,
+        "total_tokens": 150,
+        "cached_tokens": 40,
+        "cache_read_input_tokens": 12,
+        "cache_creation_input_tokens": 8,
+        "reasoning_tokens": 5,
+        "input_token_count": 120,
+    }
+
+
+def test_redaction_does_not_trust_string_or_boolean_token_metrics():
+    safe = redact({
+        "input_tokens": "opaque-pagination-secret",
+        "output_tokens": True,
+        "prompt_tokens": float("inf"),
+        "access_token": "credential-secret",
+    })
+    encoded = json.dumps(safe, allow_nan=False)
+    assert "opaque-pagination-secret" not in encoded
+    assert "credential-secret" not in encoded
+    assert safe["input_tokens"] == "[REDACTED]"
+    assert safe["output_tokens"] == "[REDACTED]"
+    assert safe["prompt_tokens"] == "[REDACTED]"
