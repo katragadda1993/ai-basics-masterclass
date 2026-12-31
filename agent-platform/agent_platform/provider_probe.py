@@ -19,13 +19,14 @@ Probe = Callable[[], Awaitable[bool]]
 
 
 class CapabilityProbeRunner:
-    """Run explicitly supplied feature probes with a per-probe deadline."""
+    """Run adapter probes concurrently under per-probe and total deadlines."""
 
     def __init__(
         self,
         *,
         timeout_seconds: float = 8.0,
         total_timeout_seconds: float = 30.0,
+        max_concurrency: int = 4,
     ) -> None:
         if (
             isinstance(timeout_seconds, bool)
@@ -39,8 +40,15 @@ class CapabilityProbeRunner:
             or not 0 < total_timeout_seconds <= 300
         ):
             raise ValueError("total_timeout_seconds must be in (0, 300]")
+        if (
+            isinstance(max_concurrency, bool)
+            or not isinstance(max_concurrency, int)
+            or not 1 <= max_concurrency <= 16
+        ):
+            raise ValueError("max_concurrency must be an integer in [1, 16]")
         self.timeout_seconds = float(timeout_seconds)
         self.total_timeout_seconds = float(total_timeout_seconds)
+        self.max_concurrency = max_concurrency
 
     async def run(
         self,
@@ -60,7 +68,7 @@ class CapabilityProbeRunner:
         if not isinstance(probes, Mapping):
             raise ValueError("probes must be a feature-to-callable mapping")
 
-        # Preflight every entry before any adapter can perform network activity.
+        # Validate the complete request before any adapter can perform I/O.
         CapabilityProfile(
             provider_id=provider_id,
             model_id=model_id,
@@ -77,30 +85,64 @@ class CapabilityProbeRunner:
             ):
                 raise ValueError("probe entries require supported feature names and callables")
 
-        evidence: dict[str, object] = {}
-        failures: dict[str, str] = {}
+        semaphore = asyncio.Semaphore(self.max_concurrency)
         deadline = asyncio.get_running_loop().time() + self.total_timeout_seconds
-        for feature, probe in probes.items():
-            remaining = deadline - asyncio.get_running_loop().time()
-            if remaining <= 0:
-                failures[feature] = "budget_exhausted"
-                continue
+
+        async def execute(feature: str, probe: Probe) -> tuple[str, object | None, str | None]:
             try:
-                result = await asyncio.wait_for(
-                    probe(), timeout=min(self.timeout_seconds, remaining)
-                )
+                async with semaphore:
+                    remaining = deadline - asyncio.get_running_loop().time()
+                    if remaining <= 0:
+                        return feature, None, "budget_exhausted"
+                    result = await asyncio.wait_for(
+                        probe(), timeout=min(self.timeout_seconds, remaining)
+                    )
             except asyncio.CancelledError:
                 raise
             except TimeoutError:
-                failures[feature] = "timeout"
-                continue
+                return feature, None, "timeout"
             except Exception:
-                failures[feature] = "probe_error"
-                continue
+                return feature, None, "probe_error"
             if result is True or result is False:
-                evidence[feature] = result
+                return feature, result, None
+            return feature, None, "invalid_probe_result"
+
+        tasks = [
+            asyncio.create_task(execute(feature, probe))
+            for feature, probe in probes.items()
+        ]
+        try:
+            results = await asyncio.wait_for(
+                asyncio.gather(*tasks), timeout=self.total_timeout_seconds
+            )
+        except asyncio.CancelledError:
+            for task in tasks:
+                task.cancel()
+            await asyncio.gather(*tasks, return_exceptions=True)
+            raise
+        except TimeoutError:
+            for task in tasks:
+                if not task.done():
+                    task.cancel()
+            await asyncio.gather(*tasks, return_exceptions=True)
+            results = [
+                task.result() for task in tasks
+                if task.done() and not task.cancelled() and task.exception() is None
+            ]
+            completed = {feature for feature, _, _ in results}
+            results.extend(
+                (feature, None, "budget_exhausted")
+                for feature in probes if feature not in completed
+            )
+
+        evidence: dict[str, object] = {}
+        failures: dict[str, str] = {}
+        for feature, result, failure in results:
+            if failure is not None:
+                failures[feature] = failure
             else:
-                failures[feature] = "invalid_probe_result"
+                evidence[feature] = result
+
         return (
             profile_from_probe(
                 provider_id=provider_id,
