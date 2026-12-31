@@ -369,7 +369,7 @@ class StatelessMCPHTTPConnection:
 
         async def process_line(raw_line: bytes) -> dict[str, Any] | None:
             nonlocal event_bytes
-            if raw_line.endswith(b"\\r"):
+            if raw_line.endswith(b"\r"):
                 raw_line = raw_line[:-1]
             if len(raw_line) > max_event_bytes:
                 raise ValueError("MCP SSE line exceeded the size limit")
@@ -397,7 +397,7 @@ class StatelessMCPHTTPConnection:
                 raise ValueError("MCP SSE stream exceeded the size limit")
             pending.extend(chunk)
             while True:
-                newline = pending.find(b"\\n")
+                newline = pending.find(b"\n")
                 if newline < 0:
                     if len(pending) > max_event_bytes:
                         raise ValueError("MCP SSE line exceeded the size limit")
