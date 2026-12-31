@@ -150,3 +150,54 @@ async def test_stateless_sse_accepts_crlf_events_and_delivers_correlated_progres
 
 async def _record_progress(events, event):
     events.append(event)
+
+
+@pytest.mark.asyncio
+async def test_stateless_sse_handles_crlf_split_across_transport_chunks():
+    progress_events = []
+
+    class FragmentedStream(httpx.AsyncByteStream):
+        async def __aiter__(self):
+            progress = {
+                "jsonrpc": "2.0",
+                "method": "notifications/progress",
+                "params": {
+                    "progressToken": "fixture:1",
+                    "progress": 1,
+                    "total": 1,
+                },
+            }
+            final = {
+                "jsonrpc": "2.0",
+                "id": 1,
+                "result": {"resultType": "complete", "tools": []},
+            }
+            payload = (
+                f"data: {json.dumps(progress)}\\r\\n\\r\\n"
+                f"data: {json.dumps(final)}\\r\\n\\r\\n"
+            ).encode("utf-8")
+            # Split on CR/LF and in the middle of the JSON body to exercise
+            # the incremental parser rather than a single buffered response.
+            split = payload.index(b"\\r\\n") + 1
+            yield payload[:split]
+            yield payload[split:split + 7]
+            yield payload[split + 7:]
+
+    async def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            headers={"content-type": "text/event-stream"},
+            stream=FragmentedStream(),
+        )
+
+    connection = StatelessMCPHTTPConnection(
+        _config(), transport=httpx.MockTransport(handler)
+    )
+    async with connection:
+        result = await connection.request(
+            "tools/list",
+            progress_handler=lambda event: _record_progress(progress_events, event),
+        )
+
+    assert result == {"resultType": "complete", "tools": []}
+    assert progress_events == [{"progress": 1, "total": 1}]
