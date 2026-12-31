@@ -93,3 +93,26 @@ pagination across multiple pages, OAuth, or remote GitHub access.
 ## Bounded catalog pagination
 
 The read-only probe now drains paginated tool, resource and prompt catalogs instead of silently inspecting only page one. It passes opaque cursors back unchanged, accumulates the final page before stopping, rejects malformed cursors/collections and repeated cursors, and enforces a default maximum of 100 pages and 10,000 items per catalog. The existing overall probe timeout bounds the complete operation. Unit regressions cover cursor preservation, repeated cursors, page/item exhaustion and malformed responses. Runtime execution remains pending until the isolated environment is available.
+
+
+## Real stdio subprocess transport contract
+
+The v2 suite now includes `test_stdio_transport.py`. Unlike the in-memory
+fixtures above, these tests launch an actual Python child process using the
+SDK's `StdioServerParameters` and exercise JSON-RPC over the child's stdin
+and stdout. They cover tool discovery and schema shape, a read-only echo call,
+cancellation propagation for a long-running tool, and clean relaunch after
+context-manager exit.
+
+Run from this directory:
+
+```bash
+uv sync --extra dev
+uv run pytest -q test_probe.py test_inmemory_servers.py test_stdio_transport.py
+```
+
+The subprocess fixture is local and credential-free. The cancellation test
+proves that cancellation reaches the SDK client/stdio request boundary; it
+does not prove every third-party server stops its underlying external work.
+Production remains on MCP SDK v1.30.1 until real transport, OAuth, approval,
+and compatibility gates are satisfied.
