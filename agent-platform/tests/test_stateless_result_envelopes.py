@@ -86,8 +86,8 @@ async def test_stateless_http_rejects_duplicate_json_object_keys(raw):
 @pytest.mark.parametrize(
     "raw",
     [
-        b'data: {"jsonrpc":"2.0","jsonrpc":"1.0","id":1,"result":{"resultType":"complete"}}\\n\\n',
-        b'data: {"jsonrpc":"2.0","id":1,"result":{"resultType":"complete","resultType":"input_required"}}\\n\\n',
+        b'data: {"jsonrpc":"2.0","jsonrpc":"1.0","id":1,"result":{"resultType":"complete"}}\n\n',
+        b'data: {"jsonrpc":"2.0","id":1,"result":{"resultType":"complete","resultType":"input_required"}}\n\n',
     ],
 )
 async def test_stateless_sse_rejects_duplicate_json_object_keys(raw):
