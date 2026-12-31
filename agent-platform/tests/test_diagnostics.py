@@ -179,3 +179,8 @@ def test_redaction_does_not_trust_string_or_boolean_token_metrics():
     assert safe["input_tokens"] == "[REDACTED]"
     assert safe["output_tokens"] == "[REDACTED]"
     assert safe["prompt_tokens"] == "[REDACTED]"
+
+
+def test_redaction_accepts_arbitrarily_large_integer_counter_without_float_coercion():
+    count = 10 ** 1000
+    assert redact({"total_tokens": count})["total_tokens"] == count
