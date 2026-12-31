@@ -104,3 +104,49 @@ async def test_stateless_sse_rejects_duplicate_json_object_keys(raw):
     async with connection:
         with pytest.raises(ValueError, match="duplicate key"):
             await connection.request("tools/list")
+
+
+@pytest.mark.asyncio
+async def test_stateless_sse_accepts_crlf_events_and_delivers_correlated_progress():
+    progress_events = []
+
+    async def handler(request: httpx.Request) -> httpx.Response:
+        progress = {
+            "jsonrpc": "2.0",
+            "method": "notifications/progress",
+            "params": {
+                "progressToken": "fixture:1",
+                "progress": 1,
+                "total": 2,
+            },
+        }
+        final = {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "result": {"resultType": "complete", "tools": []},
+        }
+        payload = (
+            f"data: {json.dumps(progress)}\r\n\r\n"
+            f"data: {json.dumps(final)}\r\n\r\n"
+        ).encode("utf-8")
+        return httpx.Response(
+            200,
+            headers={"content-type": "text/event-stream"},
+            content=payload,
+        )
+
+    connection = StatelessMCPHTTPConnection(
+        _config(), transport=httpx.MockTransport(handler)
+    )
+    async with connection:
+        result = await connection.request(
+            "tools/list",
+            progress_handler=lambda event: _record_progress(progress_events, event),
+        )
+
+    assert result == {"resultType": "complete", "tools": []}
+    assert progress_events == [{"progress": 1, "total": 2}]
+
+
+async def _record_progress(events, event):
+    events.append(event)
