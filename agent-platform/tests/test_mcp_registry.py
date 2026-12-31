@@ -319,7 +319,7 @@ async def test_registry_closes_stateless_transport_when_negotiation_fails():
 
 
 @pytest.mark.asyncio
-async def test_registry_rejects_registration_after_shutdown_begins():
+async def test_registry_rejects_registration_after_shutdown():
     registry = MCPServerRegistry(
         CatalogCache(), connection_factory=lambda _: FakeConnection()
     )
