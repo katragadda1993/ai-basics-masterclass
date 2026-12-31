@@ -316,3 +316,35 @@ async def test_registry_closes_stateless_transport_when_negotiation_fails():
 
     assert connection.closed
     assert (await registry.status("incompatible")) is ServerState.FAILED
+
+
+@pytest.mark.asyncio
+async def test_registry_rejects_registration_after_shutdown_begins():
+    registry = MCPServerRegistry(
+        CatalogCache(), connection_factory=lambda _: FakeConnection()
+    )
+    await registry.register(config())
+    await registry.close()
+
+    with pytest.raises(RuntimeError, match="shutting down"):
+        await registry.register(config("late-server"))
+
+    assert await registry.status("local") is ServerState.DISCONNECTED
+    with pytest.raises(KeyError, match="late-server"):
+        await registry.status("late-server")
+
+
+@pytest.mark.asyncio
+async def test_registry_close_is_idempotent_after_successful_shutdown():
+    connection = FakeConnection()
+    registry = MCPServerRegistry(
+        CatalogCache(), connection_factory=lambda _: connection
+    )
+    await registry.register(config())
+    await registry.connect("local")
+
+    await registry.close()
+    await registry.close()
+
+    assert connection.closed
+    assert await registry.status("local") is ServerState.DISCONNECTED
