@@ -6,6 +6,7 @@ can import the package without installing SDK v2.
 """
 from __future__ import annotations
 
+import asyncio
 import json
 import math
 from collections.abc import Mapping
@@ -149,6 +150,10 @@ class MCPV2ClientConnection:
         if not isinstance(name, str) or not name.strip():
             raise ValueError("tool name must be a non-empty string")
         payload = self._validate_arguments(arguments)
-        return await self._client.call_tool(
-            name, payload, read_timeout_seconds=self._timeout
-        )
+        # Enforce the deadline in the host as well as passing it to the SDK.
+        # A custom/fake transport may ignore read_timeout_seconds; the host must
+        # still bound execution and propagate cancellation to the transport.
+        async with asyncio.timeout(self._timeout):
+            return await self._client.call_tool(
+                name, payload, read_timeout_seconds=self._timeout
+            )
