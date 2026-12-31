@@ -173,15 +173,17 @@ async def test_stateless_sse_handles_crlf_split_across_transport_chunks():
                 "result": {"resultType": "complete", "tools": []},
             }
             payload = (
-                f"data: {json.dumps(progress)}\\r\\n\\r\\n"
-                f"data: {json.dumps(final)}\\r\\n\\r\\n"
+                f"data: {json.dumps(progress)}\r\n\r\n"
+                f"data: {json.dumps(final)}\r\n\r\n"
             ).encode("utf-8")
-            # Split on CR/LF and in the middle of the JSON body to exercise
-            # the incremental parser rather than a single buffered response.
-            split = payload.index(b"\\r\\n") + 1
-            yield payload[:split]
-            yield payload[split:split + 7]
-            yield payload[split + 7:]
+            # Split inside CRLF and in the middle of the JSON body.
+            delimiter = payload.index(b"\r\n")
+            cuts = (delimiter + 1, delimiter + 2, delimiter + 8)
+            previous = 0
+            for cut in cuts:
+                yield payload[previous:cut]
+                previous = cut
+            yield payload[previous:]
 
     async def handler(request: httpx.Request) -> httpx.Response:
         return httpx.Response(
