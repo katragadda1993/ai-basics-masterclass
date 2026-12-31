@@ -520,6 +520,7 @@ class StatelessMCPHTTPConnection:
         cursor: str | None = None
         tools: list[dict[str, Any]] = []
         seen_cursors: set[str] = set()
+        seen_tool_names: set[str] = set()
         total_bytes = 0
         pages = 0
         while True:
@@ -545,9 +546,14 @@ class StatelessMCPHTTPConnection:
             if len(batch) > page_size:
                 raise ValueError("MCP tools/list page exceeded the configured page-size limit")
             for tool in batch:
+                name = tool.get("name")
+                if not isinstance(name, str) or not name.strip():
+                    raise ValueError("MCP tool name must be a non-empty string")
+                if name in seen_tool_names:
+                    raise ValueError("MCP tool catalog contains a duplicate tool name")
                 schema = tool.get("inputSchema", {})
                 if not isinstance(schema, dict):
-                    continue
+                    raise ValueError("MCP tool inputSchema must be an object")
                 try:
                     header_annotations(schema)
                 except ValueError:
@@ -563,6 +569,7 @@ class StatelessMCPHTTPConnection:
                     raise ValueError("MCP tool definition is not valid JSON data") from exc
                 if len(encoded) > max_tool_bytes:
                     raise ValueError("MCP tool exceeded the per-tool size limit")
+                seen_tool_names.add(name)
                 if len(tools) >= max_tools:
                     raise ValueError("MCP tool catalog exceeded the tool-count limit")
                 total_bytes += len(encoded)
