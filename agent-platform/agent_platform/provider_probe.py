@@ -112,28 +112,14 @@ class CapabilityProbeRunner:
             for feature, probe in probes.items()
         ]
         try:
-            results = await asyncio.wait_for(
-                asyncio.gather(*tasks), timeout=self.total_timeout_seconds
-            )
+            # Compute remaining budget after semaphore acquisition. This bounds
+            # queued work without racing an outer timeout against probe timeouts.
+            results = await asyncio.gather(*tasks)
         except asyncio.CancelledError:
             for task in tasks:
                 task.cancel()
             await asyncio.gather(*tasks, return_exceptions=True)
             raise
-        except TimeoutError:
-            for task in tasks:
-                if not task.done():
-                    task.cancel()
-            await asyncio.gather(*tasks, return_exceptions=True)
-            results = [
-                task.result() for task in tasks
-                if task.done() and not task.cancelled() and task.exception() is None
-            ]
-            completed = {feature for feature, _, _ in results}
-            results.extend(
-                (feature, None, "budget_exhausted")
-                for feature in probes if feature not in completed
-            )
 
         evidence: dict[str, object] = {}
         failures: dict[str, str] = {}
