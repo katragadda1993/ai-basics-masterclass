@@ -20,15 +20,20 @@ from agent_platform.provider_capabilities import CapabilityProfile, profile_from
 _MAX_RESPONSE_BYTES = 256 * 1024
 
 
-def profile_from_ollama_show(*, model_id: str, response: Any) -> CapabilityProfile:
-    """Build a tri-state profile from one validated Ollama /api/show response.
+def _validate_model_id(model_id: str) -> None:
+    if (
+        not isinstance(model_id, str)
+        or not model_id
+        or len(model_id) > 256
+        or model_id != model_id.strip()
+        or any(ord(char) < 32 or ord(char) == 127 for char in model_id)
+    ):
+        raise ValueError("model_id must be a canonical, non-empty exact model identifier")
 
-    Ollama's capabilities list is model metadata, not proof that a particular
-    client/provider tool loop works. The host must still run its tool-call
-    contract tests before enabling autonomous dispatch.
-    """
-    if not isinstance(model_id, str) or not model_id.strip() or len(model_id) > 256:
-        raise ValueError("model_id must be a non-empty exact model identifier")
+
+def profile_from_ollama_show(*, model_id: str, response: Any) -> CapabilityProfile:
+    """Build a tri-state profile from one validated Ollama /api/show response."""
+    _validate_model_id(model_id)
     if not isinstance(response, Mapping):
         raise ValueError("Ollama show response must be an object")
 
@@ -72,8 +77,6 @@ def profile_from_ollama_show(*, model_id: str, response: Any) -> CapabilityProfi
         ):
             raise ValueError("Ollama thinking values must be a non-empty list")
         if values is not None:
-            # Ollama documents [false] as an explicit no-thinking capability.
-            # A list containing a named level or True advertises a real control.
             evidence["reasoning_controls"] = any(value is not False for value in values)
 
     return profile_from_probe(
@@ -122,11 +125,7 @@ async def fetch_ollama_capability_profile(
     timeout_seconds: float = 5.0,
     transport: httpx.AsyncBaseTransport | None = None,
 ) -> CapabilityProfile:
-    """Fetch /api/show from a literal loopback endpoint and normalize its metadata.
-
-    The optional transport exists for deterministic contract tests. Credentials,
-    prompts, repository paths and tool results are never accepted or transmitted.
-    """
+    """Fetch /api/show from a literal loopback endpoint and normalize its metadata."""
     if (
         isinstance(timeout_seconds, bool)
         or not isinstance(timeout_seconds, (int, float))
@@ -135,8 +134,7 @@ async def fetch_ollama_capability_profile(
     ):
         raise ValueError("timeout_seconds must be finite and within [0.1, 15]")
     origin = _validated_loopback_url(base_url)
-    if not isinstance(model_id, str) or not model_id.strip() or len(model_id) > 256:
-        raise ValueError("model_id must be a non-empty exact model identifier")
+    _validate_model_id(model_id)
 
     timeout = httpx.Timeout(timeout_seconds)
     async with httpx.AsyncClient(
@@ -161,7 +159,6 @@ async def fetch_ollama_capability_profile(
         except httpx.TimeoutException as exc:
             raise ValueError("Ollama /api/show request timed out") from exc
         except httpx.HTTPError as exc:
-            # Avoid surfacing request URLs, headers or proxy details.
             raise ValueError("Ollama /api/show request failed") from exc
 
     try:
