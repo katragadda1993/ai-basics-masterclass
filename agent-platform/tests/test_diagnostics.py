@@ -123,3 +123,21 @@ def test_redaction_bounds_mapping_cardinality_and_key_length():
     huge_key = "ordinary-" + ("x" * 1000)
     bounded = redact({huge_key: "value"})
     assert len(next(iter(bounded))) <= 256
+
+def test_trace_redaction_preserves_token_metrics_but_hides_token_credentials():
+    trace = DiagnosticTrace.create(
+        stage="provider.complete", outcome="success",
+        input_tokens=1200, output_tokens=240, cache_hits=3,
+        metadata={
+            "input_tokens": 1200, "output_tokens": 240,
+            "next_token": "opaque-pagination-secret",
+            "access_token": "bearer-secret-value",
+        },
+    )
+    safe = trace.to_dict()
+    assert safe["input_tokens"] == 1200
+    assert safe["output_tokens"] == 240
+    assert safe["metadata"]["input_tokens"] == 1200
+    assert safe["metadata"]["output_tokens"] == 240
+    assert "opaque-pagination-secret" not in json.dumps(safe)
+    assert "bearer-secret-value" not in json.dumps(safe)
