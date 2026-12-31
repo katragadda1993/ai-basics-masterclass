@@ -109,3 +109,22 @@ async def test_abrupt_child_exit_is_observed_and_fresh_client_recovers():
         result = await recovered.call_tool("echo", {"value": "recovered"})
         assert result.is_error is not True
         assert result.structured_content == {"result": "recovered"}
+
+
+@pytest.mark.asyncio
+async def test_cancelled_request_does_not_block_fresh_client_recovery():
+    # Cancellation is local to the interrupted client. A new client must be
+    # able to start and complete an independent request without replaying it.
+    async with Client(_target(), read_timeout_seconds=5) as client:
+        task = asyncio.create_task(
+            client.call_tool("wait_forever", {}, read_timeout_seconds=5)
+        )
+        await asyncio.sleep(0.1)
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+
+    async with Client(_target(), read_timeout_seconds=5) as recovered:
+        result = await recovered.call_tool("echo", {"value": "after-cancel"})
+        assert result.is_error is not True
+        assert result.structured_content == {"result": "after-cancel"}
