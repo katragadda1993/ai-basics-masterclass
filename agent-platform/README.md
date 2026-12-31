@@ -393,3 +393,20 @@ pytest -q tests/test_eval_manifest_validator.py
 The additional negative cases are committed but have not been executed in the
 GitHub connector environment. This is manifest input hardening only; it does not
 execute benchmark tasks or establish model performance.
+
+
+## MCP catalog identity validation (2026-12-31)
+
+The experimental stateless HTTP transport now rejects tool catalogs containing
+blank/non-string names, non-object input schemas, or duplicate tool names across
+any page. Duplicate names are ambiguous because downstream catalogs and approval
+fingerprints identify tools by server plus tool name; silently accepting a
+collision could bind a model proposal to the wrong schema. Invalid
+`x-mcp-header` annotations continue to invalidate only their individual tool
+definition, as required by the transport's current handling.
+
+Regression coverage is in
+`tests/test_stateless_catalog_integrity.py` (same-page duplicates,
+cross-page duplicates, and malformed names). Runtime execution remains pending
+because the connected GitHub environment does not provide the repository's
+Python test runtime.
