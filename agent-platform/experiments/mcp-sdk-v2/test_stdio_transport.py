@@ -9,6 +9,7 @@ services or use credentials.
 from __future__ import annotations
 
 import asyncio
+import os
 import sys
 
 import pytest
@@ -18,6 +19,7 @@ from mcp import Client, StdioServerParameters
 
 SERVER_SOURCE = r'''
 import asyncio
+import os
 from mcp.server import MCPServer
 
 mcp = MCPServer("agent-platform-stdio-fixture")
@@ -32,6 +34,11 @@ async def wait_forever() -> str:
     """Wait until the host cancels this request."""
     await asyncio.Event().wait()
     return "unexpected completion"
+
+@mcp.tool()
+def crash_process() -> str:
+    """Terminate the fixture process without an MCP response."""
+    os._exit(23)
 
 if __name__ == "__main__":
     mcp.run()
@@ -50,7 +57,7 @@ async def test_stdio_subprocess_discovers_schema_and_calls_tool():
     async with Client(_target(), read_timeout_seconds=5) as client:
         listing = await client.list_tools()
         tools = {tool.name: tool for tool in listing.tools}
-        assert set(tools) == {"echo", "wait_forever"}
+        assert set(tools) == {"echo", "wait_forever", "crash_process"}
         assert tools["echo"].input_schema["properties"]["value"]["type"] == "string"
 
         result = await client.call_tool(
@@ -79,3 +86,26 @@ async def test_stdio_subprocess_context_exit_is_repeatable():
         async with Client(_target(), read_timeout_seconds=5) as client:
             result = await client.call_tool("echo", {"value": "reopen"})
             assert result.structured_content == {"result": "reopen"}
+
+
+@pytest.mark.asyncio
+async def test_abrupt_child_exit_is_observed_and_fresh_client_recovers():
+    # The fixture exits without sending a result or performing MCP shutdown.
+    # The host must observe failure within a deadline, never a success.
+    async with Client(_target(), read_timeout_seconds=2) as client:
+        try:
+            result = await asyncio.wait_for(
+                client.call_tool("crash_process", {}, read_timeout_seconds=2),
+                timeout=3,
+            )
+        except Exception:
+            # EOF/transport errors are valid SDK representations of peer death.
+            pass
+        else:
+            assert result.is_error is True
+
+    # Recovery is a fresh subprocess. The interrupted request is not replayed.
+    async with Client(_target(), read_timeout_seconds=5) as recovered:
+        result = await recovered.call_tool("echo", {"value": "recovered"})
+        assert result.is_error is not True
+        assert result.structured_content == {"result": "recovered"}
