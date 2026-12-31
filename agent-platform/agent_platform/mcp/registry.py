@@ -53,6 +53,7 @@ class MCPServerRegistry:
         self._factory = connection_factory
         self._entries: dict[str, _Entry] = {}
         self._registry_lock = asyncio.Lock()
+        self._closing = False
 
     async def register(
         self,
@@ -62,6 +63,8 @@ class MCPServerRegistry:
         risk_overrides: dict[str, str] | None = None,
     ) -> None:
         async with self._registry_lock:
+            if self._closing:
+                raise RuntimeError("MCP server registry is shutting down")
             if config.server_id in self._entries:
                 raise ValueError("MCP server ID is already registered")
             overrides = dict(risk_overrides or {})
@@ -167,8 +170,14 @@ class MCPServerRegistry:
         aggregated after all entries have been attempted so one broken MCP
         process cannot leave unrelated transports running.
         """
+        # Serialize shutdown with registration so no new entry can escape the
+        # snapshot and remain live after shutdown has begun.
+        async with self._registry_lock:
+            self._closing = True
+            server_ids = tuple(self._entries)
+
         errors: list[Exception] = []
-        for server_id in tuple(self._entries):
+        for server_id in server_ids:
             try:
                 await self.disconnect(server_id)
             except Exception as exc:
