@@ -64,7 +64,8 @@ async def test_total_deadline_cancels_queued_and_running_probes():
     assert started == 1
     assert cancelled == 1
     assert len(failures) == 3
-    assert all(value == "budget_exhausted" for value in failures.values())
+    assert list(failures.values()).count("timeout") == 1
+    assert list(failures.values()).count("budget_exhausted") == 2
     assert profile.features["tool_calling"] is Support.UNKNOWN
 
 
