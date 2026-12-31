@@ -80,3 +80,27 @@ async def test_stateless_http_rejects_duplicate_json_object_keys(raw):
     async with connection:
         with pytest.raises(ValueError, match="duplicate key"):
             await connection.request("tools/list")
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "raw",
+    [
+        b'data: {"jsonrpc":"2.0","jsonrpc":"1.0","id":1,"result":{"resultType":"complete"}}\\n\\n',
+        b'data: {"jsonrpc":"2.0","id":1,"result":{"resultType":"complete","resultType":"input_required"}}\\n\\n',
+    ],
+)
+async def test_stateless_sse_rejects_duplicate_json_object_keys(raw):
+    async def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            headers={"content-type": "text/event-stream"},
+            content=raw,
+        )
+
+    connection = StatelessMCPHTTPConnection(
+        _config(), transport=httpx.MockTransport(handler)
+    )
+    async with connection:
+        with pytest.raises(ValueError, match="duplicate key"):
+            await connection.request("tools/list")
