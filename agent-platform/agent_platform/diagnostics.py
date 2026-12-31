@@ -69,7 +69,14 @@ def redact(value: Any, *, depth: int = 0) -> Any:
         result: dict[str, Any] = {}
         for key, item in islice(value.items(), 100):
             raw_key = str(key)
-            secret_key = bool(_SECRET_KEY.search(raw_key))
+            # Token accounting fields are telemetry, not credentials. Keep exact
+            # numeric counters visible while redacting bearer and pagination tokens.
+            metric_key = raw_key.lower()
+            is_token_metric = metric_key in {
+                "input_tokens", "output_tokens", "cache_tokens",
+                "cached_input_tokens", "reasoning_tokens", "token_count",
+            }
+            secret_key = bool(_SECRET_KEY.search(raw_key)) and not is_token_metric
             safe_key = "[REDACTED]" if secret_key else _redact_string(raw_key)[:256]
             result[safe_key] = "[REDACTED]" if secret_key else redact(item, depth=depth + 1)
         if len(value) > 100:
