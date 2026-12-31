@@ -84,7 +84,7 @@ def redact(value: Any, *, depth: int = 0) -> Any:
                 is_token_metric
                 and isinstance(item, (int, float))
                 and not isinstance(item, bool)
-                and math.isfinite(item)
+                and (isinstance(item, int) or math.isfinite(item))
                 and item >= 0
             )
             secret_key = bool(_SECRET_KEY.search(raw_key)) and not valid_token_metric
