@@ -71,3 +71,27 @@ async def test_context_exit_closes_client_even_when_body_was_cancelled():
     finally:
         assert exited
     assert connection._client is None
+
+
+@pytest.mark.asyncio
+async def test_call_tool_enforces_host_deadline_for_uncooperative_transport():
+    started = asyncio.Event()
+    cancelled = asyncio.Event()
+
+    class Client:
+        async def call_tool(self, name, arguments, *, read_timeout_seconds):
+            started.set()
+            try:
+                await asyncio.Future()
+            except asyncio.CancelledError:
+                cancelled.set()
+                raise
+
+    connection = MCPV2ClientConnection(object(), timeout_seconds=0.02)
+    connection._client = Client()
+
+    with pytest.raises(TimeoutError):
+        await connection.call_tool("slow_read", {})
+
+    assert started.is_set()
+    assert cancelled.is_set()
