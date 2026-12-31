@@ -73,12 +73,27 @@ def redact(value: Any, *, depth: int = 0) -> Any:
             # numeric counters visible while redacting bearer and pagination tokens.
             metric_key = raw_key.lower()
             is_token_metric = metric_key in {
-                "input_tokens", "output_tokens", "cache_tokens",
-                "cached_input_tokens", "reasoning_tokens", "token_count",
+                "input_tokens", "output_tokens", "prompt_tokens", "completion_tokens",
+                "total_tokens", "cache_tokens", "cached_tokens", "cached_input_tokens",
+                "cache_read_input_tokens", "cache_creation_input_tokens",
+                "reasoning_tokens", "token_count", "input_token_count", "output_token_count",
             }
-            secret_key = bool(_SECRET_KEY.search(raw_key)) and not is_token_metric
+            # Preserve only finite, non-negative numeric counters. A string under a
+            # telemetry-looking key may still contain a credential or opaque cursor.
+            valid_token_metric = (
+                is_token_metric
+                and isinstance(item, (int, float))
+                and not isinstance(item, bool)
+                and math.isfinite(item)
+                and item >= 0
+            )
+            secret_key = bool(_SECRET_KEY.search(raw_key)) and not valid_token_metric
             safe_key = "[REDACTED]" if secret_key else _redact_string(raw_key)[:256]
-            result[safe_key] = "[REDACTED]" if secret_key else redact(item, depth=depth + 1)
+            result[safe_key] = (
+                item if valid_token_metric
+                else "[REDACTED]" if secret_key
+                else redact(item, depth=depth + 1)
+            )
         if len(value) > 100:
             result["[truncated]"] = f"{len(value) - 100} additional fields omitted"
         return result
