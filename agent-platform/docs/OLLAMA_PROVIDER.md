@@ -32,3 +32,8 @@ Runtime execution and a live Ollama smoke test remain pending.
 Official references:
 - https://docs.ollama.com/api/chat
 - https://docs.ollama.com/capabilities/streaming
+
+
+## Non-streaming completion validation
+
+The `/api/chat` adapter requests `stream=false` and accepts a response only when the JSON object contains `done: true`. Missing, false, or non-boolean completion markers are treated as incomplete protocol responses; partial assistant content is never normalized as a completed turn. Mocked regression cases are in `tests/test_ollama_provider.py`.
