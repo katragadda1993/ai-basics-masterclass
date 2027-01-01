@@ -135,3 +135,84 @@ def test_v2_stdio_only_passes_explicit_server_environment():
     connection, clients = build_connection(env={"FIXTURE_TOKEN": "test-only"})
     assert connection.extra_env == {"FIXTURE_TOKEN": "test-only"}
     assert clients == []
+
+
+
+class RepeatingCursorClient(FakeClient):
+    async def list_tools(self, *, cursor=None):
+        self.cursors.append(cursor)
+        return FakePage([], "same-cursor")
+
+
+class EndlessCursorClient(FakeClient):
+    async def list_tools(self, *, cursor=None):
+        self.cursors.append(cursor)
+        return FakePage([], f"cursor-{len(self.cursors)}")
+
+
+def build_custom_connection(client_type, **kwargs):
+    made = []
+
+    def client_factory(params, *, read_timeout_seconds):
+        client = client_type(params, read_timeout_seconds=read_timeout_seconds)
+        made.append(client)
+        return client
+
+    connection = MCPv2StdioConnection(
+        MCPServerConfig("fixture", "stdio", "/usr/bin/python3", ("fixture.py",)),
+        allowed_commands=frozenset({"/usr/bin/python3"}),
+        client_factory=client_factory,
+        params_factory=FakeParams,
+        **kwargs,
+    )
+    return connection, made
+
+
+@pytest.mark.asyncio
+async def test_v2_stdio_rejects_repeated_pagination_cursor():
+    connection, _ = build_custom_connection(RepeatingCursorClient)
+    async with connection:
+        with pytest.raises(RuntimeError, match="repeated pagination cursor"):
+            await connection.list_tools()
+
+
+@pytest.mark.asyncio
+async def test_v2_stdio_bounds_tool_discovery_page_count():
+    connection, clients = build_custom_connection(EndlessCursorClient, max_tool_pages=3)
+    async with connection:
+        with pytest.raises(RuntimeError, match="page limit"):
+            await connection.list_tools()
+    assert len(clients[0].cursors) == 3
+
+
+@pytest.mark.asyncio
+async def test_v2_stdio_bounds_total_tool_count():
+    connection, _ = build_connection()
+    connection.max_tools = 1
+    async with connection:
+        with pytest.raises(RuntimeError, match="catalog exceeds"):
+            await connection.list_tools()
+
+
+@pytest.mark.parametrize("timeout", [float("nan"), float("inf"), True, 0, -1])
+def test_v2_stdio_rejects_non_finite_or_invalid_timeouts(timeout):
+    with pytest.raises(ValueError, match="finite number"):
+        MCPv2StdioConnection(
+            MCPServerConfig("fixture", "stdio", "/usr/bin/python3"),
+            allowed_commands=frozenset({"/usr/bin/python3"}),
+            timeout_seconds=timeout,
+            client_factory=FakeClient,
+            params_factory=FakeParams,
+        )
+
+
+@pytest.mark.parametrize("limit", [0, -1, True, 1001])
+def test_v2_stdio_rejects_invalid_page_limits(limit):
+    with pytest.raises(ValueError, match="max_tool_pages"):
+        MCPv2StdioConnection(
+            MCPServerConfig("fixture", "stdio", "/usr/bin/python3"),
+            allowed_commands=frozenset({"/usr/bin/python3"}),
+            max_tool_pages=limit,
+            client_factory=FakeClient,
+            params_factory=FakeParams,
+        )
