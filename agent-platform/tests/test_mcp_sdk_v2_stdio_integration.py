@@ -26,12 +26,8 @@ async def test_sdk_v2_real_stdio_server_discovery_and_invocation(tmp_path: Path)
     fixture = Path(__file__).parent / "fixtures" / "mcp_v2_stdio_server.py"
     connection = MCPv2StdioConnection(
         MCPServerConfig(
-            "real-stdio-fixture",
-            "stdio",
-            sys.executable,
-            (str(fixture),),
-            str(tmp_path),
-            str(tmp_path),
+            "real-stdio-fixture", "stdio", sys.executable, (str(fixture),),
+            str(tmp_path), str(tmp_path),
         ),
         allowed_commands=frozenset({sys.executable}),
         timeout_seconds=10,
@@ -40,8 +36,6 @@ async def test_sdk_v2_real_stdio_server_discovery_and_invocation(tmp_path: Path)
     )
 
     async with connection:
-        # The SDK negotiates the current protocol automatically; assert the
-        # subprocess did not silently fall back to a legacy/mock transport.
         assert connection.protocol_version == "2026-07-28"
         assert connection.server_info.name == "agent-platform-stdio-fixture"
         assert connection.server_capabilities.tools is not None
@@ -49,5 +43,43 @@ async def test_sdk_v2_real_stdio_server_discovery_and_invocation(tmp_path: Path)
         add_tool = next(tool for tool in tools if tool["name"] == "add")
         assert add_tool["inputSchema"]["type"] == "object"
         result = await connection.call_tool("add", {"left": 19, "right": 23})
+        assert result.is_error is not True
+        assert any(getattr(block, "text", "") == "42" for block in result.content)
+
+
+@pytest.mark.asyncio
+async def test_sdk_v2_real_stdio_timeout_then_reconnect(tmp_path: Path):
+    """A timed-out request must not prevent a clean transport restart."""
+    try:
+        from mcp import Client, StdioServerParameters
+    except ImportError:
+        pytest.skip("install mcp==2.4.1 in an isolated environment to run SDK v2 integration")
+
+    import mcp
+
+    version = getattr(mcp, "__version__", None)
+    if version is not None and not str(version).startswith("2."):
+        pytest.skip("this integration test requires MCP Python SDK v2")
+
+    fixture = Path(__file__).parent / "fixtures" / "mcp_v2_stdio_server.py"
+    connection = MCPv2StdioConnection(
+        MCPServerConfig(
+            "real-stdio-timeout-fixture", "stdio", sys.executable, (str(fixture),),
+            str(tmp_path), str(tmp_path),
+        ),
+        allowed_commands=frozenset({sys.executable}),
+        timeout_seconds=5,
+        client_factory=Client,
+        params_factory=StdioServerParameters,
+    )
+
+    async with connection:
+        connection.timeout_seconds = 0.05
+        with pytest.raises(TimeoutError):
+            await connection.call_tool("wait_a_bit", {"delay_seconds": 0.5})
+
+    connection.timeout_seconds = 5
+    async with connection:
+        result = await connection.call_tool("add", {"left": 20, "right": 22})
         assert result.is_error is not True
         assert any(getattr(block, "text", "") == "42" for block in result.content)
