@@ -93,3 +93,22 @@ async def test_http_error_is_sanitized():
     finally:
         await client.aclose()
     assert "secret" not in str(error.value)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("done", [None, False, "true", 0])
+async def test_chat_rejects_missing_or_invalid_completion_marker(done):
+    payload = {"message": {"role": "assistant", "content": "partial"}}
+    if done is not None:
+        payload["done"] = done
+    client = httpx.AsyncClient(transport=httpx.MockTransport(
+        lambda request: httpx.Response(200, json=payload)
+    ))
+    provider = OllamaChatProvider(client=client)
+    try:
+        with pytest.raises(ProviderProtocolError, match="incomplete"):
+            await provider.chat(
+                model="m", messages=[{"role": "user", "content": "x"}]
+            )
+    finally:
+        await client.aclose()
