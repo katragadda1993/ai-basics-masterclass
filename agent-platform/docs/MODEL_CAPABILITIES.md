@@ -8,7 +8,9 @@ The initial capability set covers Chat Completions, Responses API, tool and para
 
 ## Probing
 
-`probe_capabilities` accepts caller-owned asynchronous contract probes. Use synthetic requests and bounded responses only. Do not pass prompts, source files, tool arguments/results, or credentials to probes. Probe exceptions and timeouts produce `unknown`; cancellation propagates. A successful probe means only that the tested contract passed under that probe's exact configuration. It is not a claim of general provider compatibility.
+`probe_capabilities` accepts caller-owned asynchronous contract probes. Use synthetic requests and bounded responses only. Do not pass prompts, source files, tool arguments/results, or credentials to probes. Probe exceptions and timeouts produce `unknown`; cancellation propagates. Unexpected exceptions are isolated per capability, and exception messages are not persisted. Timeouts must be finite positive numbers.
+
+A successful probe means only that the tested contract passed under that probe's exact configuration. It is not a claim of general provider compatibility.
 
 Example:
 
