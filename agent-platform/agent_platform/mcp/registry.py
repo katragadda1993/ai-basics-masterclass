@@ -147,8 +147,12 @@ class MCPServerRegistry:
         Callers may add SDK-specific transport exception types explicitly.
         Tool invocations are never replayed; cancellation propagates immediately.
         """
-        if isinstance(max_attempts, bool) or not isinstance(max_attempts, int) or max_attempts < 1:
-            raise ValueError("max_attempts must be an integer of at least one")
+        if (
+            isinstance(max_attempts, bool)
+            or not isinstance(max_attempts, int)
+            or not 1 <= max_attempts <= 10
+        ):
+            raise ValueError("max_attempts must be an integer between 1 and 10")
         if (
             isinstance(base_delay, bool) or not isinstance(base_delay, (int, float))
             or isinstance(max_delay, bool) or not isinstance(max_delay, (int, float))
