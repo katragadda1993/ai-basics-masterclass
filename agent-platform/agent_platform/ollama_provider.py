@@ -73,6 +73,8 @@ class OllamaChatProvider:
     ) -> NormalizedAssistantTurn:
         if not isinstance(model, str) or not model.strip() or len(model) > 256:
             raise ValueError("model must be a non-empty exact model identifier")
+        if model.strip().lower().endswith(":cloud"):
+            raise ValueError("Ollama cloud models are not permitted by the local-only provider")
         if not isinstance(messages, list) or not messages:
             raise ValueError("messages must be a non-empty list")
         payload: dict[str, Any] = {
