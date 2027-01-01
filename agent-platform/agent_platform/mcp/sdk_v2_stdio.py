@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import json
 import math
+import re
 from contextlib import AsyncExitStack
 from pathlib import Path
 from typing import Any, Callable
@@ -51,12 +52,22 @@ class MCPv2StdioConnection:
         if (isinstance(max_tools, bool) or not isinstance(max_tools, int)
                 or max_tools < 1 or max_tools > 100000):
             raise ValueError("max_tools must be an integer in [1, 100000]")
-        if extra_env is not None and any(
-            not isinstance(k, str) or not isinstance(v, str)
-            or not k or "\x00" in k or "\x00" in v
-            for k, v in extra_env.items()
-        ):
-            raise ValueError("invalid explicit MCP environment")
+        if extra_env is not None:
+            if not isinstance(extra_env, dict) or len(extra_env) > 64:
+                raise ValueError("explicit MCP environment must contain at most 64 entries")
+            total_env_bytes = 0
+            for key, value in extra_env.items():
+                if (
+                    not isinstance(key, str)
+                    or not isinstance(value, str)
+                    or not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]{0,127}", key)
+                    or "\\x00" in value
+                    or len(value.encode("utf-8")) > 8192
+                ):
+                    raise ValueError("invalid explicit MCP environment entry")
+                total_env_bytes += len(key.encode("utf-8")) + len(value.encode("utf-8"))
+            if total_env_bytes > 65536:
+                raise ValueError("explicit MCP environment exceeds the 64 KiB limit")
         self.config = config
         self.timeout_seconds = timeout_seconds
         self.max_tool_pages = max_tool_pages
