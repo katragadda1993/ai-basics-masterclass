@@ -100,3 +100,21 @@ async def test_disabling_server_removes_cached_tools():
 
     assert connection.closed is True
     assert catalog.get("local") == []
+
+
+@pytest.mark.asyncio
+async def test_failed_initial_discovery_clears_preexisting_catalog_snapshot():
+    catalog = CatalogCache()
+    catalog.update("local", [TOOL], risk_overrides={"read_items": "read"})
+    connection = FakeConnection(fail_discovery=True)
+    registry = MCPServerRegistry(
+        catalog, connection_factory=lambda _config: connection
+    )
+    await registry.register(config(), risk_overrides={"read_items": "read"})
+
+    with pytest.raises(ConnectionError, match="temporary discovery disconnect"):
+        await registry.connect("local")
+
+    assert connection.closed is True
+    assert catalog.get("local") == []
+    assert catalog.find("local", "read_items") is None
