@@ -598,3 +598,10 @@ The earlier inbox implementation used script-src unsafe-inline despite a nonce p
 | Capability | Status | Evidence / limitation |
 |---|---|---|
 | SDK v2 real stdio timeout and reconnect integration | implemented; runtime pending | Extended the real subprocess fixture with a bounded async wait tool and added an integration regression that forces a client-side timeout, closes the subprocess, reconnects, and verifies a subsequent tool call. Requires isolated `mcp==2.4.1`; no runtime execution in connector environment. |
+
+
+## 2027-01-02 — bounded MCP reconnect backoff
+
+| Capability | Status | Evidence / limitation |
+|---|---|---|
+| MCP reconnect backoff upper bound | implemented; runtime pending | Registry rejects max_delay above 30 seconds before disconnecting an existing healthy connection. Regression: tests/test_mcp_registry_retry_policy.py. Each sleep is bounded; an overall reconnect deadline is still delegated to transport deadlines and remains a future supervisor requirement. |
