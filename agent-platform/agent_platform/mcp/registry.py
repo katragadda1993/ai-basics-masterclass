@@ -112,6 +112,16 @@ class MCPServerRegistry:
                         original.add_note(
                             f"MCP transport cleanup also failed: {cleanup_error!r}"
                         )
+                # A failed discovery must not leave the prior tool catalog
+                # available to task selection or approval preparation. Empty
+                # replacement advances the catalog generation and invalidates
+                # every ticket issued against the old capabilities.
+                try:
+                    self.catalog.update(server_id, [])
+                except Exception as invalidation_error:
+                    original.add_note(
+                        f"MCP catalog invalidation also failed: {invalidation_error!r}"
+                    )
                 entry.connection = None
                 entry.state = ServerState.FAILED
                 raise
@@ -196,8 +206,12 @@ class MCPServerRegistry:
                     await manager.__aexit__(None, None, None)
                 finally:
                     entry.state = ServerState.DISCONNECTED if entry.enabled else ServerState.DISABLED
+                    # A disconnected server's cached tools are not callable
+                    # capabilities. Remove them and advance the policy epoch.
+                    self.catalog.update(server_id, [])
             else:
                 entry.state = ServerState.DISCONNECTED if entry.enabled else ServerState.DISABLED
+                self.catalog.update(server_id, [])
 
     async def set_enabled(self, server_id: str, enabled: bool) -> None:
         entry = self._entry(server_id)
