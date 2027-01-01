@@ -37,3 +37,8 @@ Official references:
 ## Non-streaming completion validation
 
 The `/api/chat` adapter requests `stream=false` and accepts a response only when the JSON object contains `done: true`. Missing, false, or non-boolean completion markers are treated as incomplete protocol responses; partial assistant content is never normalized as a completed turn. Mocked regression cases are in `tests/test_ollama_provider.py`.
+
+
+## Local-only cloud routing guard
+
+Ollama can route a `:cloud` model through the local Ollama API while performing inference remotely. Therefore, a loopback endpoint alone does not prove local inference. This adapter rejects model identifiers ending in `:cloud` before making a request. Use a separately configured hybrid/cloud provider with explicit outbound-data disclosure when remote inference is intended. See the [Ollama API introduction](https://github.com/ollama/ollama/blob/main/docs/api/introduction.mdx) and [authentication documentation](https://github.com/ollama/ollama/blob/main/docs/api/authentication.mdx).
