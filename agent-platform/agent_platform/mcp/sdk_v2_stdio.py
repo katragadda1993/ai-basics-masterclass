@@ -1,0 +1,135 @@
+from __future__ import annotations
+
+import asyncio
+from contextlib import AsyncExitStack
+from pathlib import Path
+from typing import Any, Callable
+
+from .sdk_client import MCPServerConfig
+
+
+class MCPv2StdioConnection:
+    """Official MCP Python SDK v2 stdio adapter.
+
+    The SDK owns protocol negotiation and subprocess cleanup. This adapter keeps
+    the platform's existing transport-neutral interface and never inherits the
+    host environment: only explicitly supplied per-server variables are passed.
+    Authorization, schema validation and approval remain in MCPInvocationGate.
+    """
+
+    def __init__(
+        self,
+        config: MCPServerConfig,
+        *,
+        allowed_commands: frozenset[str],
+        timeout_seconds: float = 15,
+        extra_env: dict[str, str] | None = None,
+        client_factory: Callable[..., Any] | None = None,
+        params_factory: Callable[..., Any] | None = None,
+    ) -> None:
+        if config.transport != "stdio":
+            raise ValueError("only stdio is supported by this adapter")
+        if not config.server_id or len(config.server_id) > 128:
+            raise ValueError("invalid MCP server ID")
+        if config.command not in allowed_commands:
+            raise ValueError("MCP command is not allowlisted")
+        if not isinstance(config.args, tuple) or len(config.args) > 128:
+            raise ValueError("args must be a tuple of at most 128 items")
+        if any(not isinstance(arg, str) or "\x00" in arg or len(arg) > 4096 for arg in config.args):
+            raise ValueError("invalid MCP process argument")
+        if timeout_seconds <= 0 or timeout_seconds > 300:
+            raise ValueError("timeout must be in (0, 300]")
+        if extra_env is not None and any(
+            not isinstance(k, str) or not isinstance(v, str)
+            or not k or "\x00" in k or "\x00" in v
+            for k, v in extra_env.items()
+        ):
+            raise ValueError("invalid explicit MCP environment")
+        self.config = config
+        self.timeout_seconds = timeout_seconds
+        self.extra_env = dict(extra_env or {})
+        self._client_factory = client_factory
+        self._params_factory = params_factory
+        self._stack: AsyncExitStack | None = None
+        self._client: Any = None
+
+    def _working_directory(self) -> str | None:
+        root = Path(self.config.workspace_root).resolve() if self.config.workspace_root else None
+        cwd = Path(self.config.cwd).resolve() if self.config.cwd else root
+        if root is not None and cwd is not None:
+            try:
+                cwd.relative_to(root)
+            except ValueError as exc:
+                raise ValueError("MCP working directory escapes configured workspace") from exc
+        return str(cwd) if cwd is not None else None
+
+    async def __aenter__(self) -> MCPv2StdioConnection:
+        if self._client is not None:
+            raise RuntimeError("MCP connection is already open")
+        if self._client_factory is None or self._params_factory is None:
+            try:
+                from mcp import Client, StdioServerParameters
+            except ImportError as exc:
+                raise RuntimeError(
+                    "MCP SDK v2 is required for MCPv2StdioConnection; install mcp==2.4.1"
+                ) from exc
+            client_factory = Client
+            params_factory = StdioServerParameters
+        else:
+            client_factory = self._client_factory
+            params_factory = self._params_factory
+
+        params = params_factory(
+            command=self.config.command,
+            args=list(self.config.args),
+            cwd=self._working_directory(),
+            env=self.extra_env or None,
+            encoding_error_handler="strict",
+        )
+        stack = AsyncExitStack()
+        await stack.__aenter__()
+        try:
+            client = client_factory(params, read_timeout_seconds=self.timeout_seconds)
+            self._client = await asyncio.wait_for(
+                stack.enter_async_context(client), timeout=self.timeout_seconds
+            )
+        except BaseException:
+            await stack.__aexit__(None, None, None)
+            raise
+        self._stack = stack
+        return self
+
+    async def __aexit__(self, *exc: Any) -> None:
+        stack, self._stack = self._stack, None
+        self._client = None
+        if stack is not None:
+            await stack.__aexit__(*exc)
+
+    async def list_tools(self) -> list[dict[str, Any]]:
+        if self._client is None:
+            raise RuntimeError("MCP connection is not open")
+        tools: list[dict[str, Any]] = []
+        cursor: str | None = None
+        while True:
+            result = await asyncio.wait_for(
+                self._client.list_tools(cursor=cursor),
+                timeout=self.timeout_seconds,
+            )
+            for tool in result.tools:
+                tools.append({
+                    "name": tool.name,
+                    "description": tool.description or "",
+                    "inputSchema": tool.input_schema,
+                    **({"outputSchema": tool.output_schema} if tool.output_schema else {}),
+                })
+            cursor = result.next_cursor
+            if cursor is None:
+                return tools
+
+    async def call_tool(self, name: str, arguments: dict[str, Any]) -> Any:
+        if self._client is None:
+            raise RuntimeError("MCP connection is not open")
+        return await asyncio.wait_for(
+            self._client.call_tool(name, arguments),
+            timeout=self.timeout_seconds,
+        )
