@@ -109,6 +109,8 @@ class OllamaChatProvider:
 
         if not isinstance(data, Mapping):
             raise ProviderProtocolError("Ollama response must be an object")
+        if data.get("done") is not True:
+            raise ProviderProtocolError("Ollama non-streaming response is incomplete")
         message = data.get("message")
         if not isinstance(message, Mapping) or message.get("role") != "assistant":
             raise ProviderProtocolError("Ollama assistant message is missing")
