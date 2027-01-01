@@ -157,9 +157,9 @@ class MCPServerRegistry:
             isinstance(base_delay, bool) or not isinstance(base_delay, (int, float))
             or isinstance(max_delay, bool) or not isinstance(max_delay, (int, float))
             or not math.isfinite(base_delay) or not math.isfinite(max_delay)
-            or base_delay < 0 or max_delay < 0 or max_delay < base_delay
+            or base_delay < 0 or max_delay < base_delay or max_delay > 30
         ):
-            raise ValueError("reconnect delays must be non-negative and max_delay >= base_delay")
+            raise ValueError("reconnect delays must be non-negative, max_delay >= base_delay, and max_delay <= 30 seconds")
         if (
             not isinstance(retryable_errors, tuple)
             or not retryable_errors
