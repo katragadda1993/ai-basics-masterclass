@@ -1,4 +1,4 @@
-""""Unified permission and approval gate for native and MCP tool dispatch."""
+"""Unified permission and approval gate for native and MCP tool dispatch."""
 from __future__ import annotations
 
 import asyncio
