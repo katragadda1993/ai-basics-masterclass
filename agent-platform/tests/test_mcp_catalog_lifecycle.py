@@ -84,3 +84,19 @@ async def test_failed_reconnect_does_not_leave_old_tools_available():
     assert catalog.find("local", "read_items") is None
     assert connections[0].closed is True
     assert connections[1].closed is True
+
+
+@pytest.mark.asyncio
+async def test_disabling_server_removes_cached_tools():
+    catalog = CatalogCache()
+    connection = FakeConnection()
+    registry = MCPServerRegistry(
+        catalog, connection_factory=lambda _config: connection
+    )
+    await registry.register(config(), risk_overrides={"read_items": "read"})
+    await registry.connect("local")
+
+    await registry.set_enabled("local", False)
+
+    assert connection.closed is True
+    assert catalog.get("local") == []
