@@ -7,6 +7,7 @@ caller-supplied so this module never sends repository data or credentials itself
 from __future__ import annotations
 
 import asyncio
+import math
 from dataclasses import asdict, dataclass
 from enum import StrEnum
 from typing import Awaitable, Callable, Mapping
@@ -100,17 +101,19 @@ async def probe_capabilities(
 
     The probe must use synthetic payloads and must not receive prompts, files,
     credentials, or tool data. Cancellation is propagated rather than hidden.
+    Each probe is isolated: an unexpected adapter exception cannot suppress
+    evidence from other probes. Exception text is never persisted.
     """
     if (isinstance(timeout_seconds, bool) or not isinstance(timeout_seconds, (int, float))
-            or timeout_seconds <= 0):
-        raise ValueError("timeout_seconds must be positive")
+            or not math.isfinite(timeout_seconds) or timeout_seconds <= 0):
+        raise ValueError("timeout_seconds must be a finite positive number")
 
     async def run_one(capability: Capability, probe: Probe) -> tuple[Capability, CapabilityEvidence]:
         try:
             result = await asyncio.wait_for(probe(), timeout=timeout_seconds)
         except asyncio.CancelledError:
             raise
-        except (TimeoutError, OSError, ValueError, TypeError):
+        except Exception:
             return capability, CapabilityEvidence(Support.UNKNOWN, "contract_probe", "probe failed")
         if not isinstance(result, bool):
             return capability, CapabilityEvidence(Support.UNKNOWN, "contract_probe",
