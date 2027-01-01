@@ -8,8 +8,8 @@ This folder contains the standalone product implementation. The current delivera
 - MCP stdio subprocess adapter using the official Python SDK v1.
 - MCP Streamable HTTP adapter using the maintained SDK v1 client transport (legacy session protocol).
 - Experimental isolated MCP 2026-07-28 stateless HTTP adapter; see transport limitations below.
-- New isolated MCP SDK v2 stdio adapter in `agent_platform.mcp.sdk_v2_stdio`. It uses the v2 `Client(StdioServerParameters(...))` API, bounded tool-list pagination, strict UTF-8 handling and an explicit per-server environment allowlist. It is **not enabled by the default registry** and the project dependency remains pinned to v1 until the migration gates pass.
-- New fake-client contract tests in `tests/test_mcp_sdk_v2_stdio.py` cover pagination, schema preservation, tool invocation, lifecycle cleanup, closed-connection rejection, command allowlisting, workspace scope and explicit environment handling.
+- New isolated MCP SDK v2 stdio adapter in `agent_platform.mcp.sdk_v2_stdio`. It uses the v2 `Client(StdioServerParameters(...))` API, bounded tool-list pagination (page and item caps, repeated-cursor rejection), finite timeout validation and strict UTF-8 handling and an explicit per-server environment allowlist. It is **not enabled by the default registry** and the project dependency remains pinned to v1 until the migration gates pass.
+- New fake-client contract tests in `tests/test_mcp_sdk_v2_stdio.py` cover pagination bounds and repeated-cursor rejection, timeout validation, schema preservation, tool invocation, lifecycle cleanup, closed-connection rejection, command allowlisting, workspace scope and explicit environment handling.
 - Transport-neutral connection/lifecycle protocols and a policy-enforcing application-owned factory boundary.
 - Deterministic tool catalog with operator-owned risk labels.
 - Durable, operator- and argument-bound approvals with catalog fingerprint invalidation.
@@ -71,3 +71,8 @@ No hosted CI configuration is added.
 ## Next release gate
 
 Run `pytest -q tests/test_mcp_sdk_v2_stdio.py` in an isolated environment with `mcp==2.4.1`, then add a real local stdio fixture and test tool discovery/call/timeout/cancellation. Only after those pass should the v2 adapter be wired into the registry. Keep all tool authorization, approval and audit checks in the host-owned invocation gate.
+
+
+### SDK v2 catalog resource limits
+
+The isolated v2 stdio adapter caps discovery at 100 pages and 5,000 tools by default. Repeated or malformed cursors fail closed, and callers may configure tighter limits. Timeout values must be finite, positive numbers (booleans, NaN and infinity are rejected). These limits prevent a faulty or malicious MCP server from causing unbounded catalog discovery. The default registry remains on SDK v1 until real v2 transport and approval-boundary integration tests pass.
