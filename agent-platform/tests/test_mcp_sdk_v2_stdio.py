@@ -244,3 +244,58 @@ async def test_v2_stdio_rejects_oversized_tool_arguments_before_transport():
             await connection.call_tool("read_one", {"payload": "x" * (1_048_577)})
     assert clients[0].cursors == []
 
+
+
+class BlockingClient(FakeClient):
+    def __init__(self, params, *, read_timeout_seconds):
+        super().__init__(params, read_timeout_seconds=read_timeout_seconds)
+        self.started = __import__("asyncio").Event()
+        self.cancelled = False
+
+    async def call_tool(self, name, arguments):
+        self.started.set()
+        try:
+            await __import__("asyncio").Event().wait()
+        except __import__("asyncio").CancelledError:
+            self.cancelled = True
+            raise
+
+
+@pytest.mark.asyncio
+async def test_v2_stdio_timeout_cancels_inflight_tool_call():
+    import asyncio
+
+    connection, clients = build_custom_connection(
+        BlockingClient, timeout_seconds=0.02
+    )
+    async with connection:
+        with pytest.raises(asyncio.TimeoutError):
+            await connection.call_tool("slow_tool", {})
+    assert clients[0].started.is_set()
+    assert clients[0].cancelled
+
+
+@pytest.mark.asyncio
+async def test_v2_stdio_caller_cancellation_reaches_sdk_call():
+    import asyncio
+
+    connection, clients = build_custom_connection(BlockingClient, timeout_seconds=5)
+    async with connection:
+        task = asyncio.create_task(connection.call_tool("slow_tool", {}))
+        await asyncio.wait_for(clients[0].started.wait(), timeout=1)
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+    assert clients[0].cancelled
+
+
+@pytest.mark.parametrize("timeout", [300.001, float("-inf")])
+def test_v2_stdio_rejects_timeouts_above_documented_bound(timeout):
+    with pytest.raises(ValueError, match="finite number"):
+        MCPv2StdioConnection(
+            MCPServerConfig("fixture", "stdio", "/usr/bin/python3"),
+            allowed_commands=frozenset({"/usr/bin/python3"}),
+            timeout_seconds=timeout,
+            client_factory=FakeClient,
+            params_factory=FakeParams,
+        )
