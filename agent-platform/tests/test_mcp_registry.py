@@ -348,3 +348,85 @@ async def test_registry_close_is_idempotent_after_successful_shutdown():
 
     assert connection.closed
     assert await registry.status("local") is ServerState.DISCONNECTED
+
+
+
+@pytest.mark.asyncio
+async def test_registry_reconnect_retries_discovery_and_refreshes_catalog():
+    created = []
+
+    def factory(_):
+        connection = FakeConnection(fail=not created)
+        created.append(connection)
+        return connection
+
+    registry = MCPServerRegistry(CatalogCache(), connection_factory=factory)
+    await registry.register(config())
+
+    tools = await registry.reconnect(
+        "local", max_attempts=2, base_delay=0, max_delay=0
+    )
+
+    assert len(created) == 2
+    assert created[0].closed
+    assert created[1].closed is False
+    assert tools[0]["name"] == "list_items"
+    assert await registry.status("local") is ServerState.CONNECTED
+
+
+@pytest.mark.asyncio
+async def test_registry_reconnect_stops_after_bounded_attempts():
+    attempts = []
+
+    def factory(_):
+        attempts.append(True)
+        return FakeConnection(fail=True)
+
+    registry = MCPServerRegistry(CatalogCache(), connection_factory=factory)
+    await registry.register(config())
+
+    with pytest.raises(RuntimeError, match="discovery failed"):
+        await registry.reconnect(
+            "local", max_attempts=3, base_delay=0, max_delay=0
+        )
+
+    assert len(attempts) == 3
+    assert await registry.status("local") is ServerState.FAILED
+
+
+@pytest.mark.asyncio
+async def test_registry_reconnect_rejects_invalid_retry_policy():
+    registry = MCPServerRegistry(CatalogCache(), connection_factory=lambda _: FakeConnection())
+    await registry.register(config())
+
+    with pytest.raises(ValueError, match="max_attempts"):
+        await registry.reconnect("local", max_attempts=0)
+    with pytest.raises(ValueError, match="max_delay"):
+        await registry.reconnect("local", base_delay=2, max_delay=1)
+
+
+@pytest.mark.asyncio
+async def test_registry_reconnect_propagates_cancellation_during_backoff(monkeypatch):
+    import asyncio
+
+    entered_backoff = asyncio.Event()
+
+    async def blocked_sleep(_delay):
+        entered_backoff.set()
+        await asyncio.Future()
+
+    monkeypatch.setattr("agent_platform.mcp.registry.asyncio.sleep", blocked_sleep)
+    registry = MCPServerRegistry(
+        CatalogCache(), connection_factory=lambda _: FakeConnection(fail=True)
+    )
+    await registry.register(config())
+
+    task = asyncio.create_task(
+        registry.reconnect("local", max_attempts=2, base_delay=0.1, max_delay=0.1)
+    )
+    await entered_backoff.wait()
+    task.cancel()
+
+    with pytest.raises(asyncio.CancelledError):
+        await task
+    assert await registry.status("local") is ServerState.FAILED
