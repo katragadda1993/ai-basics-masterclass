@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import math
 from contextlib import AsyncExitStack
 from pathlib import Path
@@ -152,6 +153,18 @@ class MCPv2StdioConnection:
     async def call_tool(self, name: str, arguments: dict[str, Any]) -> Any:
         if self._client is None:
             raise RuntimeError("MCP connection is not open")
+        if not isinstance(name, str) or not name.strip() or len(name) > 256:
+            raise ValueError("MCP tool name must be a non-empty string of at most 256 characters")
+        if not isinstance(arguments, dict):
+            raise ValueError("MCP tool arguments must be a JSON object")
+        try:
+            encoded = json.dumps(
+                arguments, ensure_ascii=False, separators=(",", ":"), allow_nan=False
+            ).encode("utf-8")
+        except (TypeError, ValueError, RecursionError) as exc:
+            raise ValueError("MCP tool arguments must be finite, acyclic JSON data") from exc
+        if len(encoded) > 1_048_576:
+            raise ValueError("MCP tool arguments exceed the 1 MiB request limit")
         return await asyncio.wait_for(
             self._client.call_tool(name, arguments),
             timeout=self.timeout_seconds,
