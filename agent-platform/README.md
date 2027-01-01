@@ -410,3 +410,29 @@ Regression coverage is in
 cross-page duplicates, and malformed names). Runtime execution remains pending
 because the connected GitHub environment does not provide the repository's
 Python test runtime.
+
+
+## Bounded MCP reconnect behavior
+
+`MCPServerRegistry.reconnect(server_id, max_attempts=3, base_delay=0.25, max_delay=2.0)`
+performs a fresh transport connection and capability discovery using bounded
+exponential backoff. It retries only connection/discovery; it never replays a
+tool invocation. Cancellation propagates immediately. Invalid retry policies
+are rejected before disconnecting the current transport. A transport cleanup
+failure aborts reconnect because the old process/session lifecycle is uncertain.
+
+The registry does not run a background reconnect loop. The application or
+operator decides when to call `reconnect`, which avoids surprise network
+activity and makes reconnects auditable. Reconnection refreshes the catalog via
+the normal `connect` path, so capability fingerprints and outstanding approval
+tickets are recalculated/invalidated by the existing catalog and approval
+mechanisms.
+
+Regression coverage is in `tests/test_mcp_registry.py`:
+- transient discovery failure followed by successful fresh connection;
+- bounded attempts on persistent failure;
+- invalid policy rejection;
+- cancellation during backoff.
+
+Run `pytest -q tests/test_mcp_registry.py` locally. Execution remains pending
+in the GitHub-only environment.
