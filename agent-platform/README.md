@@ -80,3 +80,8 @@ The isolated v2 stdio adapter caps discovery at 100 pages and 5,000 tools by def
 ### SDK v2 tool invocation input bounds
 
 The experimental stdio adapter now validates tool names and requires arguments to be finite, acyclic JSON objects. It rejects malformed values and requests larger than 1 MiB before sending them to an MCP subprocess. This is a transport-level resource limit; the host-owned invocation gate must still validate each argument object against the discovered tool schema and enforce operator grants and approvals.
+
+
+### SDK v2 server environment bounds
+
+The isolated v2 stdio adapter accepts only explicitly supplied per-server environment variables. It now validates environment names, rejects NUL-containing values, caps each value at 8 KiB, caps the number of entries at 64, and caps the combined UTF-8 key/value payload at 64 KiB. This is a resource-control boundary, not a secret vault: callers must still source values from an approved secret reference and must never place them in prompts, audit payloads, or logs.
