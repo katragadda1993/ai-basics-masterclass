@@ -91,15 +91,9 @@ class MCPServerRegistry:
             manager: MCPConnectionManagerProtocol | None = None
             entered = False
             try:
-                # Factory construction is part of the guarded lifecycle: a policy
-                # factory failure must not strand the entry in CONNECTING.
                 manager = self._factory(entry.config)
                 connection: MCPConnectionProtocol = await manager.__aenter__()
                 entered = True
-                # Stateless transports must complete explicit protocol discovery
-                # and version selection before the first capability-dependent call.
-                # Legacy SDK connections intentionally have no such hook and retain
-                # their initialize/initialized handshake inside the SDK manager.
                 negotiate = getattr(connection, "negotiate_protocol", None)
                 if callable(negotiate):
                     selected_version = await negotiate()
@@ -132,31 +126,60 @@ class MCPServerRegistry:
         max_attempts: int = 3,
         base_delay: float = 0.25,
         max_delay: float = 2.0,
+        retryable_errors: tuple[type[Exception], ...] = (
+            ConnectionError, TimeoutError, OSError,
+        ),
     ) -> list[Any]:
-        """Reconnect with bounded exponential backoff and fresh discovery.
+        """Reconnect with bounded backoff for transient transport failures only.
 
-        Only connection establishment and capability discovery are retried; tool
-        invocations are never replayed. Cancellation propagates immediately.
+        Protocol/schema/policy errors are not transient and fail immediately.
+        Callers may add SDK-specific transport exception types explicitly.
+        Tool invocations are never replayed; cancellation propagates immediately.
         """
-        if max_attempts < 1:
-            raise ValueError("max_attempts must be at least one")
-        if base_delay < 0 or max_delay < 0 or max_delay < base_delay:
+        if isinstance(max_attempts, bool) or not isinstance(max_attempts, int) or max_attempts < 1:
+            raise ValueError("max_attempts must be an integer of at least one")
+        if (
+            isinstance(base_delay, bool) or not isinstance(base_delay, (int, float))
+            or isinstance(max_delay, bool) or not isinstance(max_delay, (int, float))
+            or base_delay < 0 or max_delay < 0 or max_delay < base_delay
+        ):
             raise ValueError("reconnect delays must be non-negative and max_delay >= base_delay")
+        if (
+            not isinstance(retryable_errors, tuple)
+            or not retryable_errors
+            or any(not isinstance(error, type) or not issubclass(error, Exception)
+                   for error in retryable_errors)
+        ):
+            raise ValueError("retryable_errors must be a non-empty tuple of Exception types")
+
+        entry = self._entry(server_id)
+        if self._closing:
+            raise RuntimeError("MCP server registry is shutting down")
+        if not entry.enabled:
+            raise RuntimeError("MCP server is disabled")
 
         # Do not replace a transport whose cleanup failed: its lifecycle is
         # uncertain, so the caller must resolve that failure explicitly.
         await self.disconnect(server_id)
         last_error: Exception | None = None
         for attempt in range(max_attempts):
+            if self._closing:
+                raise RuntimeError("MCP server registry is shutting down")
+            if not entry.enabled:
+                raise RuntimeError("MCP server is disabled")
             try:
                 return await self.connect(server_id)
             except asyncio.CancelledError:
                 raise
-            except Exception as exc:
+            except retryable_errors as exc:
                 last_error = exc
                 if attempt + 1 < max_attempts:
                     delay = min(base_delay * (2**attempt), max_delay)
                     await asyncio.sleep(delay)
+            except Exception:
+                # Invalid schemas, denied configuration and protocol mismatches
+                # cannot be repaired by reopening the same server repeatedly.
+                raise
 
         assert last_error is not None
         raise last_error
@@ -177,12 +200,8 @@ class MCPServerRegistry:
     async def set_enabled(self, server_id: str, enabled: bool) -> None:
         entry = self._entry(server_id)
         async with entry.lock:
-            # Treat repeated settings updates as idempotent. In particular, an
-            # "enabled=true" refresh must not mark a live connection disconnected
-            # or cause the next connect() to create a second transport.
             if enabled == entry.enabled:
                 return
-
             if not enabled and entry.connection is not None:
                 manager = entry.connection
                 entry.connection = None
@@ -192,7 +211,6 @@ class MCPServerRegistry:
                     entry.enabled = False
                     entry.state = ServerState.DISABLED
                 return
-
             entry.enabled = enabled
             entry.state = ServerState.DISCONNECTED if enabled else ServerState.DISABLED
 
@@ -202,14 +220,7 @@ class MCPServerRegistry:
             return entry.state
 
     async def close(self) -> None:
-        """Close every registered transport, even when one cleanup fails.
-
-        Shutdown is best-effort across independent servers. Failures are
-        aggregated after all entries have been attempted so one broken MCP
-        process cannot leave unrelated transports running.
-        """
-        # Serialize shutdown with registration so no new entry can escape the
-        # snapshot and remain live after shutdown has begun.
+        """Close every registered transport, even when one cleanup fails."""
         async with self._registry_lock:
             self._closing = True
             server_ids = tuple(self._entries)
