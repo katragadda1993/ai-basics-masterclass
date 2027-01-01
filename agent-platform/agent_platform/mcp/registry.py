@@ -80,6 +80,8 @@ class MCPServerRegistry:
     async def connect(self, server_id: str) -> list[Any]:
         entry = self._entry(server_id)
         async with entry.lock:
+            if self._closing:
+                raise RuntimeError("MCP server registry is shutting down")
             if not entry.enabled:
                 raise RuntimeError("MCP server is disabled")
             if entry.state is ServerState.CONNECTED:
