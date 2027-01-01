@@ -61,7 +61,7 @@ class MCPv2StdioConnection:
                     not isinstance(key, str)
                     or not isinstance(value, str)
                     or not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]{0,127}", key)
-                    or "\\x00" in value
+                    or "\x00" in value
                     or len(value.encode("utf-8")) > 8192
                 ):
                     raise ValueError("invalid explicit MCP environment entry")
