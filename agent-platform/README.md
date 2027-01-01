@@ -76,3 +76,7 @@ Run `pytest -q tests/test_mcp_sdk_v2_stdio.py` in an isolated environment with `
 ### SDK v2 catalog resource limits
 
 The isolated v2 stdio adapter caps discovery at 100 pages and 5,000 tools by default. Repeated or malformed cursors fail closed, and callers may configure tighter limits. Timeout values must be finite, positive numbers (booleans, NaN and infinity are rejected). These limits prevent a faulty or malicious MCP server from causing unbounded catalog discovery. The default registry remains on SDK v1 until real v2 transport and approval-boundary integration tests pass.
+
+### SDK v2 tool invocation input bounds
+
+The experimental stdio adapter now validates tool names and requires arguments to be finite, acyclic JSON objects. It rejects malformed values and requests larger than 1 MiB before sending them to an MCP subprocess. This is a transport-level resource limit; the host-owned invocation gate must still validate each argument object against the discovered tool schema and enforce operator grants and approvals.
