@@ -1,4 +1,5 @@
 import asyncio
+import math
 
 import pytest
 
@@ -71,3 +72,28 @@ async def test_probe_rejects_non_boolean_results_and_invalid_timeout():
         await probe_capabilities({}, timeout_seconds=0)
     result = await probe_capabilities({Capability.STRUCTURED_OUTPUTS: invalid})
     assert result[Capability.STRUCTURED_OUTPUTS].support is Support.UNKNOWN
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("timeout", [math.nan, math.inf, -math.inf, True])
+async def test_probe_rejects_non_finite_or_boolean_timeouts(timeout):
+    with pytest.raises(ValueError):
+        await probe_capabilities({}, timeout_seconds=timeout)
+
+
+@pytest.mark.asyncio
+async def test_unexpected_probe_exception_is_isolated_and_redacted():
+    async def broken():
+        raise RuntimeError("secret=do-not-record")
+
+    async def healthy():
+        return True
+
+    result = await probe_capabilities({
+        Capability.TOOL_CALLING: broken,
+        Capability.STREAMING: healthy,
+    })
+    assert result[Capability.TOOL_CALLING].support is Support.UNKNOWN
+    assert result[Capability.TOOL_CALLING].detail == "probe failed"
+    assert result[Capability.STREAMING].support is Support.SUPPORTED
+    assert "do-not-record" not in str(result)
