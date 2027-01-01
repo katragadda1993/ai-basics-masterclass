@@ -226,6 +226,7 @@ class MCPServerRegistry:
                 finally:
                     entry.enabled = False
                     entry.state = ServerState.DISABLED
+                    self.catalog.update(server_id, [])
                 return
             entry.enabled = enabled
             entry.state = ServerState.DISCONNECTED if enabled else ServerState.DISABLED
