@@ -307,7 +307,7 @@ def test_v2_stdio_rejects_timeouts_above_documented_bound(timeout):
         {"TOKEN": "x" * 8193},
         {f"KEY_{index}": "value" for index in range(65)},
         {"TOKEN": "x" * 65540},
-        {"TOKEN": "bad\\x00value"},
+        {"TOKEN": "bad\x00value"},
     ],
 )
 def test_v2_stdio_rejects_oversized_or_invalid_server_environment(environment):
