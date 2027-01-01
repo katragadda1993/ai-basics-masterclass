@@ -216,3 +216,31 @@ def test_v2_stdio_rejects_invalid_page_limits(limit):
             client_factory=FakeClient,
             params_factory=FakeParams,
         )
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "name, arguments",
+    [
+        ("", {}),
+        ("x" * 257, {}),
+        ("read_one", []),
+        ("read_one", {"value": float("nan")}),
+        ("read_one", {"value": object()}),
+    ],
+)
+async def test_v2_stdio_rejects_invalid_tool_invocation_inputs(name, arguments):
+    connection, clients = build_connection()
+    async with connection:
+        with pytest.raises(ValueError):
+            await connection.call_tool(name, arguments)
+    assert clients[0].cursors == []
+
+
+@pytest.mark.asyncio
+async def test_v2_stdio_rejects_oversized_tool_arguments_before_transport():
+    connection, clients = build_connection()
+    async with connection:
+        with pytest.raises(ValueError, match="1 MiB"):
+            await connection.call_tool("read_one", {"payload": "x" * (1_048_577)})
+    assert clients[0].cursors == []
+
