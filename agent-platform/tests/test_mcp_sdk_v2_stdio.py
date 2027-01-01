@@ -276,8 +276,6 @@ async def test_v2_stdio_timeout_cancels_inflight_tool_call():
 
 @pytest.mark.asyncio
 async def test_v2_stdio_caller_cancellation_reaches_sdk_call():
-    import asyncio
-
     connection, clients = build_custom_connection(BlockingClient, timeout_seconds=5)
     async with connection:
         task = asyncio.create_task(connection.call_tool("slow_tool", {}))
