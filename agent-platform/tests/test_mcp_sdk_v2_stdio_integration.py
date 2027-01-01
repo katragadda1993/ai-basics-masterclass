@@ -40,6 +40,11 @@ async def test_sdk_v2_real_stdio_server_discovery_and_invocation(tmp_path: Path)
     )
 
     async with connection:
+        # The SDK negotiates the current protocol automatically; assert the
+        # subprocess did not silently fall back to a legacy/mock transport.
+        assert connection._client.protocol_version == "2026-07-28"
+        assert connection._client.server_info.name == "agent-platform-stdio-fixture"
+        assert connection._client.server_capabilities.tools is not None
         tools = await connection.list_tools()
         add_tool = next(tool for tool in tools if tool["name"] == "add")
         assert add_tool["inputSchema"]["type"] == "object"
