@@ -430,3 +430,17 @@ async def test_registry_reconnect_propagates_cancellation_during_backoff(monkeyp
     with pytest.raises(asyncio.CancelledError):
         await task
     assert await registry.status("local") is ServerState.FAILED
+
+
+@pytest.mark.asyncio
+async def test_registry_cannot_reconnect_existing_server_after_shutdown():
+    registry = MCPServerRegistry(
+        CatalogCache(), connection_factory=lambda _: FakeConnection()
+    )
+    await registry.register(config())
+    await registry.close()
+
+    with pytest.raises(RuntimeError, match="shutting down"):
+        await registry.connect("local")
+    with pytest.raises(RuntimeError, match="shutting down"):
+        await registry.reconnect("local", max_attempts=1)
