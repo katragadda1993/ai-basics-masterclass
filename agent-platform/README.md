@@ -68,6 +68,27 @@ The stdio adapters use explicit executable allowlists and workspace scoping. The
 
 No hosted CI configuration is added.
 
+### Real SDK v2 stdio subprocess integration test
+
+A real subprocess fixture now complements the fake-client contract tests:
+
+- Fixture: `tests/fixtures/mcp_v2_stdio_server.py`
+- Test: `tests/test_mcp_sdk_v2_stdio_integration.py`
+- Exercises SDK v2 client startup, real stdio protocol discovery, generated input schema, tool invocation and subprocess cleanup through the adapter.
+- The test skips when the installed SDK does not expose the v2 `Client` and `StdioServerParameters` API; it does not silently treat an SDK v1 run as v2 coverage.
+
+Run it in an isolated environment (do not replace the project's v1 dependency):
+
+```bash
+python -m venv .venv-mcp-v2
+. .venv-mcp-v2/bin/activate
+python -m pip install -e '.[dev]'
+python -m pip install 'mcp==2.4.1'
+pytest -q tests/test_mcp_sdk_v2_stdio.py tests/test_mcp_sdk_v2_stdio_integration.py
+```
+
+On Windows, activate with `.venv-mcp-v2\\Scripts\\activate`. This environment deliberately installs SDK v2 after the editable package so the adapter imports the v2 API while the repository manifest remains unchanged. The integration test has been added but has not yet been executed in this repository connector session.
+
 ## Next release gate
 
 Run `pytest -q tests/test_mcp_sdk_v2_stdio.py` in an isolated environment with `mcp==2.4.1`, then add a real local stdio fixture and test tool discovery/call/timeout/cancellation. Only after those pass should the v2 adapter be wired into the registry. Keep all tool authorization, approval and audit checks in the host-owned invocation gate.
