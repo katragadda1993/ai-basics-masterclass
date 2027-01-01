@@ -13,9 +13,8 @@ uv lock
 uv sync --extra dev
 ```
 
-The direct SDK pin is `mcp==2.4.1`. Install the isolated test extra with `uv sync --extra dev`. SDK v2 uses `httpx2`, not the v1 `httpx` transport types. Do not pass an `httpx.AsyncClient` into this SDK.
-
-Run the offline contract tests with `uv run pytest -q`. They cover finite timeout bounds, deterministic catalog identity, duplicate-name rejection, output-schema-sensitive fingerprints, malformed output-schema rejection, and valid input/output schema pairs; they do not require a live MCP server.
+The direct SDK pin is `mcp==2.4.1`. SDK v2 uses `httpx2`, not the v1
+`httpx` transport types. Do not pass an `httpx.AsyncClient` into this SDK.
 
 ## Run
 
@@ -31,17 +30,10 @@ Read-only stdio discovery:
 uv run python probe.py --command uv --arg run --arg mcp-server-everything
 ```
 
-The probe negotiates through the SDK's `Client`, lists tools and the
-resources/prompts advertised by the server, validates every advertised tool
-input schema and (when present) output schema as JSON Schema Draft 2020-12,
-and prints a deterministic schema fingerprint. Fingerprinting fails closed on
-non-finite numbers, non-string object keys, empty tool names and duplicate tool
-names rather than silently coercing ambiguous values into cache identity.
-Invalid-schema diagnostics
-identify the tool and schema direction but never echo schema contents.
-It never invokes a tool. Tool descriptions and endpoint credentials are never
-printed. Exception messages are suppressed because they can contain sensitive
-endpoint details.
+The probe negotiates through the SDK's `Client`, lists tools/resources/prompts,
+validates advertised input and output schemas as JSON Schema Draft 2020-12,
+and prints a deterministic schema fingerprint. It never invokes a tool.
+Descriptions, credentials and exception messages are not printed.
 
 Exit codes: 0 success, 1 connection/protocol failure, 2 invalid CLI input,
 3 timeout, 4 one or more invalid tool schemas.
@@ -51,68 +43,63 @@ Exit codes: 0 success, 1 connection/protocol failure, 2 invalid CLI input,
 - Run only against a server you intentionally trust.
 - Stdio launches a subprocess with the SDK's environment allow-list; add no
   secrets to command arguments.
-- Remote endpoints still require an enforced egress policy. A hostname
-  allowlist alone is not DNS-rebinding protection.
-- This probe does not implement OAuth, write grants, approval tickets,
-  cancellation of individual tool calls, or production reconnect policy.
+- Remote endpoints require enforced egress policy. A hostname allowlist alone
+  is not DNS-rebinding protection.
+- This probe does not implement OAuth, write grants, approval tickets or a
+  production reconnect policy.
 
-## Acceptance criteria for the experiment
+## In-memory integration contracts
 
-- Negotiates the server protocol and records the negotiated version.
-- Lists tool/resource/prompt catalogs without invoking tools.
-- Rejects invalid JSON Schemas with a non-zero exit code.
-- Produces a stable fingerprint for the same normalized tool catalog.
-- Fails closed on timeout or transport errors without printing exception text.
+`test_inmemory_servers.py` exercises two in-process MCPServer instances: a
+generic local fixture and a GitHub-shaped read-only fixture. It checks
+discovery, generated argument schemas, successful read calls, wrong-type
+arguments and unknown-tool rejection. It makes no network requests and uses
+no GitHub credentials. The GitHub-shaped fixture is not the official GitHub
+MCP server.
 
-This experiment is not evidence that the production host has migrated or that
-any configured GitHub server is connected.
+A low-level Server fixture returns three pages from `tools/list` with opaque
+cursors. The collector verifies cursor preservation, ordering, repeated
+cursor rejection, malformed responses, and configured page/item bounds.
 
-## In-memory integration contract tests
+## Real stdio subprocess contracts
 
-The separate `test_inmemory_servers.py` module uses the SDK v2 `Client`
-against two in-process `MCPServer` instances: a generic local fixture and a
-GitHub-shaped read-only fixture. It checks discovery, generated argument
-schemas, successful read calls, wrong-type arguments and unknown-tool
-rejection. It makes no network requests and uses no GitHub credentials.
-The GitHub-shaped fixture is not the official GitHub MCP server.
+`test_stdio_transport.py` launches a real Python child process using the
+SDK's `StdioServerParameters`. It exercises:
 
-The integration suite also includes a low-level `Server` fixture that returns three pages from `tools/list` with opaque cursors. It verifies that the v2 `Client` receives each cursor unchanged and that the collector returns all tools in order. The fixture deliberately uses the low-level server because `MCPServer` returns all registered tools in a single page.
+- Tool discovery, input schema shape and a read-only echo invocation.
+- Cancellation propagation for a long-running request.
+- Clean client-context exit and subsequent subprocess relaunch.
+- Abrupt child-process termination without an MCP response, followed by a
+  fresh-client recovery call.
+- Recovery after a cancelled request, without replaying the interrupted call.
 
+The crash test accepts either a transport exception or an MCP error result,
+but never accepts a successful result from the process that exited. Recovery
+uses a new client and a new child process. It deliberately does not retry the
+interrupted tool call: retrying an operation after an ambiguous transport
+failure could duplicate an external side effect.
 
-Run from this directory after `uv sync --extra dev`:
-
-```bash
-uv run pytest -q test_probe.py test_inmemory_servers.py
-```
-
-These tests cover the SDK's in-memory protocol boundary only. They do not
-verify the product's host-side grants, approval tickets, transport reconnect,
-pagination across multiple pages, OAuth, or remote GitHub access.
-
-
-## Bounded catalog pagination
-
-The read-only probe now drains paginated tool, resource and prompt catalogs instead of silently inspecting only page one. It passes opaque cursors back unchanged, accumulates the final page before stopping, rejects malformed cursors/collections and repeated cursors, and enforces a default maximum of 100 pages and 10,000 items per catalog. The existing overall probe timeout bounds the complete operation. Unit regressions cover cursor preservation, repeated cursors, page/item exhaustion and malformed responses. Runtime execution remains pending until the isolated environment is available.
-
-
-## Real stdio subprocess transport contract
-
-The v2 suite now includes `test_stdio_transport.py`. Unlike the in-memory
-fixtures above, these tests launch an actual Python child process using the
-SDK's `StdioServerParameters` and exercise JSON-RPC over the child's stdin
-and stdout. They cover tool discovery and schema shape, a read-only echo call,
-cancellation propagation for a long-running tool, and clean relaunch after
-context-manager exit.
-
-Run from this directory:
+Run all offline and subprocess contracts from this directory:
 
 ```bash
 uv sync --extra dev
 uv run pytest -q test_probe.py test_inmemory_servers.py test_stdio_transport.py
 ```
 
-The subprocess fixture is local and credential-free. The cancellation test
-proves that cancellation reaches the SDK client/stdio request boundary; it
-does not prove every third-party server stops its underlying external work.
-Production remains on MCP SDK v1.30.1 until real transport, OAuth, approval,
-and compatibility gates are satisfied.
+The cancellation test proves propagation to the SDK client/stdio boundary; it
+does not prove that every third-party server stops external work already
+started. The crash/relaunch tests exercise a new subprocess, not a durable
+production reconnect manager.
+
+## Compatibility and release status
+
+The official Python SDK v2 line is stable and supports protocol revision
+`2026-07-28`; the v2 line is a breaking change from v1. The product's
+production dependency remains pinned to MCP SDK v1.30.1. This isolated probe
+is not evidence that the production host has migrated, that host-side grants
+or approval tickets are enforced, or that any GitHub server is connected.
+
+Before production migration, require the full product approval boundary,
+OAuth/credential handling, remote transport policy, provider compatibility,
+and runtime quality gates. Runtime execution of this isolated suite remains
+unverified in the connector-only repository workflow.
