@@ -230,6 +230,10 @@ class MCPServerRegistry:
                 return
             entry.enabled = enabled
             entry.state = ServerState.DISCONNECTED if enabled else ServerState.DISABLED
+            if not enabled:
+                # Disabling an already-disconnected/failed server must also
+                # revoke its cached tools and advance the catalog policy epoch.
+                self.catalog.update(server_id, [])
 
     async def status(self, server_id: str) -> ServerState:
         entry = self._entry(server_id)
