@@ -112,3 +112,25 @@ async def test_chat_rejects_missing_or_invalid_completion_marker(done):
             )
     finally:
         await client.aclose()
+
+
+@pytest.mark.asyncio
+async def test_local_only_provider_rejects_ollama_cloud_model_before_network():
+    calls = 0
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal calls
+        calls += 1
+        return httpx.Response(200, json={"done": True, "message": {"role": "assistant"}})
+
+    client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+    provider = OllamaChatProvider(client=client)
+    try:
+        with pytest.raises(ValueError, match="cloud models"):
+            await provider.chat(
+                model="gemma4:cloud",
+                messages=[{"role": "user", "content": "private prompt"}],
+            )
+    finally:
+        await client.aclose()
+    assert calls == 0
