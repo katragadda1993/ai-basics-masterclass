@@ -53,7 +53,7 @@ Do not mark a tool read-only unless its behavior has been independently reviewed
 - No web UI, task engine, model gateway, Docker deployment, VS Code extension or native execution sandbox yet.
 - The registry invokes `negotiate_protocol()` on stateless connections before discovery; legacy SDK connections retain their SDK handshake. The application owns registry shutdown through FastAPI lifespan. A safe connection factory remains application-supplied; the default deliberately fails closed.
 - The separate `stateless_http.py` adapter remains an experimental partial implementation of MCP `2026-07-28`; it is reachable through the shared invocation gate's optional `call_tool_with_schema` hook, which supplies the exact schema from the active catalog after authorization and approval checks. It now supports explicit fail-closed protocol selection within the stateless adapter (currently only 2026-07-28). The registry now accepts `StatelessHTTPConfig` and passes it through the application-owned connection factory; an application factory that constructs the stateless lifecycle manager is still required, and no default production factory is shipped; MRTR, subscriptions, resources/prompts, OAuth and registry lifecycle integration also remain outstanding. HTTP stream cancellation is propagated by closing the request-scoped response stream. See [transport notes](docs/MCP_STATELESS_HTTP.md) and the [official specification](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/docs/specification/2026-07-28/basic/transports/streamable-http.mdx).
-- OAuth authorization lifecycle, resource/prompt APIs, pagination, progress subscriptions and reconnect supervisor are not implemented.
+- OAuth authorization lifecycle, resource/prompt APIs and progress subscriptions are not implemented. The registry exposes bounded explicit reconnect; automatic background supervision is not implemented.
 - No secure OS keychain integration or authenticated approval operator UI.
 - Direct dependency versions (including HTTPX for the stateless adapter) are pinned, but a generated transitive lockfile has not yet been produced.
 - Tests for the HTTP adapter, custom-header extraction, timeout, cancellation and incremental SSE parsing are authored but not executed; no live local HTTP MCP server smoke test has run.
@@ -437,3 +437,14 @@ Regression coverage is in `tests/test_mcp_registry.py`:
 
 Run `pytest -q tests/test_mcp_registry.py` locally. Execution remains pending
 in the GitHub-only environment.
+
+
+## MCP reconnect retry policy (2027-01-01)
+
+The registry's explicit `reconnect()` retries only transient transport failures by default: `ConnectionError`, `TimeoutError`, and `OSError`. Invalid tool schemas, protocol negotiation failures, disabled-server errors, and policy/configuration errors fail immediately rather than reopening the same server repeatedly. SDK-specific transport exceptions may be added explicitly with the `retryable_errors` argument. Retry attempts are bounded, backoff is exponential, cancellation propagates, and tool invocations are never replayed. Capability discovery runs again on every successful connection, so the catalog fingerprint changes when tool schemas, descriptions, annotations, or operator risk labels change.
+
+Run `pytest -q tests/test_mcp_registry.py tests/test_mcp_reconnect_policy.py` from `agent-platform/` to verify the reconnect behavior. The GitHub connector used for repository maintenance is separate from the product's MCP integration; no user GitHub MCP credentials are configured by these commits.
+
+## MCP SDK compatibility note (2027-01-01)
+
+The official Python SDK now identifies v2.4.1 (released 2026-12-21) as its latest release. The v2 line implements the 2026-07-28 protocol revision and is a breaking change from v1; v1 is in maintenance mode. This product remains pinned to `mcp==1.30.1` for now because its stdio and Streamable HTTP adapters use v1 APIs and depend on the current redirect behavior. A migration must include protocol negotiation, same-origin redirect/credential-leak regressions, stdio environment isolation, cancellation, timeout, and local/remote transport contract tests before changing the pin. See the [official SDK release notes](https://github.com/modelcontextprotocol/python-sdk/releases) and [v2 migration documentation](https://py.sdk.modelcontextprotocol.io/whats-new/).
