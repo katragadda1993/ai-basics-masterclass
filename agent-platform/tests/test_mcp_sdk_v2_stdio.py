@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 from dataclasses import dataclass
 
 import pytest
@@ -249,22 +250,20 @@ async def test_v2_stdio_rejects_oversized_tool_arguments_before_transport():
 class BlockingClient(FakeClient):
     def __init__(self, params, *, read_timeout_seconds):
         super().__init__(params, read_timeout_seconds=read_timeout_seconds)
-        self.started = __import__("asyncio").Event()
+        self.started = asyncio.Event()
         self.cancelled = False
 
     async def call_tool(self, name, arguments):
         self.started.set()
         try:
-            await __import__("asyncio").Event().wait()
-        except __import__("asyncio").CancelledError:
+            await asyncio.Event().wait()
+        except asyncio.CancelledError:
             self.cancelled = True
             raise
 
 
 @pytest.mark.asyncio
 async def test_v2_stdio_timeout_cancels_inflight_tool_call():
-    import asyncio
-
     connection, clients = build_custom_connection(
         BlockingClient, timeout_seconds=0.02
     )
