@@ -589,3 +589,5 @@ The earlier inbox implementation used script-src unsafe-inline despite a nonce p
 | Capability | Status | Evidence / limitation |
 |---|---|---|
 | Provider/model-scoped capability evidence IDs | implemented; runtime pending | Evidence digest now includes provider ID, exact model ID, protocol and declared context/output limits as well as normalized feature evidence. This prevents identical feature booleans from producing a shared evidence identifier across different models/providers. Regression: `tests/test_provider_capabilities.py::test_evidence_id_is_scoped_to_provider_model_and_limits`. Source commit `896e695644ef9c898e2641c90d0b3eeb4229b3d7`; test commit `6b65b10059bc2acbcff5bd335a7479a55d327604`. No runtime test execution claimed. |
+
+| MCP catalog invalidation on disable without live transport | implemented; runtime pending | Disabling a disconnected/failed server now clears cached tools and advances the catalog fingerprint; regression in `tests/test_mcp_registry.py`. Runtime execution pending. |
