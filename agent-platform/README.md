@@ -106,3 +106,35 @@ The experimental stdio adapter now validates tool names and requires arguments t
 ### SDK v2 server environment bounds
 
 The isolated v2 stdio adapter accepts only explicitly supplied per-server environment variables. It now validates environment names, rejects NUL-containing values, caps each value at 8 KiB, caps the number of entries at 64, and caps the combined UTF-8 key/value payload at 64 KiB. This is a resource-control boundary, not a secret vault: callers must still source values from an approved secret reference and must never place them in prompts, audit payloads, or logs.
+
+
+### MCP reconnect total deadline
+
+The default registry reconnect policy now bounds the complete recovery operation with
+`total_timeout_seconds` (default 60 seconds; accepted range is greater than 0 and
+at most 300 seconds). The deadline covers connection startup, protocol negotiation,
+tool discovery, retry delays, and retries. It is separate from the per-transport
+request timeout and the maximum individual backoff delay.
+
+Example:
+
+```python
+await registry.reconnect(
+    "workspace-tools",
+    max_attempts=4,
+    base_delay=0.25,
+    max_delay=2.0,
+    total_timeout_seconds=20.0,
+)
+```
+
+If the overall deadline expires during connection startup or discovery, cancellation
+propagates into the connection manager and the registry marks that connection failed;
+the stale tool catalog is invalidated. Tool calls are never replayed. This is an
+application-level recovery bound, not proof that every third-party subprocess or
+remote server terminates immediately after cancellation.
+
+Regression coverage has been added for deadline expiry during startup and for
+rejecting an invalid deadline before disconnecting an already healthy connection.
+These tests are committed but have not been executed in the GitHub connector
+environment; run `pytest -q tests/test_mcp_registry_retry_policy.py` locally.
