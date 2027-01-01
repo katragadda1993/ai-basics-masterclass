@@ -458,3 +458,26 @@ async def test_registry_cannot_reconnect_existing_server_after_shutdown():
         await registry.connect("local")
     with pytest.raises(RuntimeError, match="shutting down"):
         await registry.reconnect("local", max_attempts=1)
+
+
+@pytest.mark.asyncio
+async def test_disabling_disconnected_server_clears_stale_catalog_and_invalidates_epoch():
+    catalog = CatalogCache()
+    registry = MCPServerRegistry(catalog, connection_factory=lambda _: FakeConnection())
+    await registry.register(config("local"))
+
+    catalog.update("local", [{
+        "name": "stale_write",
+        "description": "Write through an old server catalog",
+        "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False},
+    }], risk_overrides={"stale_write": "write"})
+    old_fingerprint = catalog.fingerprint("local")
+
+    # Simulate a previously cached catalog whose transport is already absent.
+    await registry.set_enabled("local", False)
+
+    assert (await registry.status("local")) is ServerState.DISABLED
+    assert catalog.get("local") == []
+    assert catalog.fingerprint("local") != old_fingerprint
+    with pytest.raises(ValueError, match="unknown MCP tool"):
+        catalog.validate_arguments("local", "stale_write", {})
