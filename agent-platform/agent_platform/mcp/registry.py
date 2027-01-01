@@ -123,6 +123,42 @@ class MCPServerRegistry:
             entry.state = ServerState.CONNECTED
             return tools
 
+    async def reconnect(
+        self,
+        server_id: str,
+        *,
+        max_attempts: int = 3,
+        base_delay: float = 0.25,
+        max_delay: float = 2.0,
+    ) -> list[Any]:
+        """Reconnect with bounded exponential backoff and fresh discovery.
+
+        Only connection establishment and capability discovery are retried; tool
+        invocations are never replayed. Cancellation propagates immediately.
+        """
+        if max_attempts < 1:
+            raise ValueError("max_attempts must be at least one")
+        if base_delay < 0 or max_delay < 0 or max_delay < base_delay:
+            raise ValueError("reconnect delays must be non-negative and max_delay >= base_delay")
+
+        # Do not replace a transport whose cleanup failed: its lifecycle is
+        # uncertain, so the caller must resolve that failure explicitly.
+        await self.disconnect(server_id)
+        last_error: Exception | None = None
+        for attempt in range(max_attempts):
+            try:
+                return await self.connect(server_id)
+            except asyncio.CancelledError:
+                raise
+            except Exception as exc:
+                last_error = exc
+                if attempt + 1 < max_attempts:
+                    delay = min(base_delay * (2**attempt), max_delay)
+                    await asyncio.sleep(delay)
+
+        assert last_error is not None
+        raise last_error
+
     async def disconnect(self, server_id: str) -> None:
         entry = self._entry(server_id)
         async with entry.lock:
