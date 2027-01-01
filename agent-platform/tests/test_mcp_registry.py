@@ -481,3 +481,19 @@ async def test_disabling_disconnected_server_clears_stale_catalog_and_invalidate
     assert catalog.fingerprint("local") != old_fingerprint
     with pytest.raises(ValueError, match="unknown MCP tool"):
         catalog.validate_arguments("local", "stale_write", {})
+
+
+@pytest.mark.asyncio
+async def test_reconnect_rejects_unbounded_attempt_count_before_disconnect():
+    connection = FakeConnection()
+    registry = MCPServerRegistry(
+        CatalogCache(), connection_factory=lambda _: connection
+    )
+    await registry.register(config())
+    await registry.connect("local")
+
+    with pytest.raises(ValueError, match="between 1 and 10"):
+        await registry.reconnect("local", max_attempts=10**9)
+
+    assert connection.closed is False
+    assert (await registry.status("local")) is ServerState.CONNECTED
