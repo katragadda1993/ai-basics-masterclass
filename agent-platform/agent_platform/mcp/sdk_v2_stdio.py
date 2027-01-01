@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import math
 from contextlib import AsyncExitStack
 from pathlib import Path
 from typing import Any, Callable
@@ -23,6 +24,8 @@ class MCPv2StdioConnection:
         *,
         allowed_commands: frozenset[str],
         timeout_seconds: float = 15,
+        max_tool_pages: int = 100,
+        max_tools: int = 5000,
         extra_env: dict[str, str] | None = None,
         client_factory: Callable[..., Any] | None = None,
         params_factory: Callable[..., Any] | None = None,
@@ -37,8 +40,16 @@ class MCPv2StdioConnection:
             raise ValueError("args must be a tuple of at most 128 items")
         if any(not isinstance(arg, str) or "\x00" in arg or len(arg) > 4096 for arg in config.args):
             raise ValueError("invalid MCP process argument")
-        if timeout_seconds <= 0 or timeout_seconds > 300:
-            raise ValueError("timeout must be in (0, 300]")
+        if (isinstance(timeout_seconds, bool) or not isinstance(timeout_seconds, (int, float))
+                or not math.isfinite(timeout_seconds) or timeout_seconds <= 0
+                or timeout_seconds > 300):
+            raise ValueError("timeout must be a finite number in (0, 300]")
+        if (isinstance(max_tool_pages, bool) or not isinstance(max_tool_pages, int)
+                or max_tool_pages < 1 or max_tool_pages > 1000):
+            raise ValueError("max_tool_pages must be an integer in [1, 1000]")
+        if (isinstance(max_tools, bool) or not isinstance(max_tools, int)
+                or max_tools < 1 or max_tools > 100000):
+            raise ValueError("max_tools must be an integer in [1, 100000]")
         if extra_env is not None and any(
             not isinstance(k, str) or not isinstance(v, str)
             or not k or "\x00" in k or "\x00" in v
@@ -47,6 +58,8 @@ class MCPv2StdioConnection:
             raise ValueError("invalid explicit MCP environment")
         self.config = config
         self.timeout_seconds = timeout_seconds
+        self.max_tool_pages = max_tool_pages
+        self.max_tools = max_tools
         self.extra_env = dict(extra_env or {})
         self._client_factory = client_factory
         self._params_factory = params_factory
@@ -110,21 +123,31 @@ class MCPv2StdioConnection:
             raise RuntimeError("MCP connection is not open")
         tools: list[dict[str, Any]] = []
         cursor: str | None = None
-        while True:
+        seen_cursors: set[str] = set()
+        for _page_number in range(self.max_tool_pages):
             result = await asyncio.wait_for(
                 self._client.list_tools(cursor=cursor),
                 timeout=self.timeout_seconds,
             )
             for tool in result.tools:
+                if len(tools) >= self.max_tools:
+                    raise RuntimeError("MCP tool catalog exceeds configured maximum")
                 tools.append({
                     "name": tool.name,
                     "description": tool.description or "",
                     "inputSchema": tool.input_schema,
                     **({"outputSchema": tool.output_schema} if tool.output_schema else {}),
                 })
-            cursor = result.next_cursor
-            if cursor is None:
+            next_cursor = result.next_cursor
+            if next_cursor is None:
                 return tools
+            if not isinstance(next_cursor, str) or not next_cursor:
+                raise RuntimeError("MCP server returned an invalid pagination cursor")
+            if next_cursor in seen_cursors or next_cursor == cursor:
+                raise RuntimeError("MCP server returned a repeated pagination cursor")
+            seen_cursors.add(next_cursor)
+            cursor = next_cursor
+        raise RuntimeError("MCP tool discovery exceeded configured page limit")
 
     async def call_tool(self, name: str, arguments: dict[str, Any]) -> Any:
         if self._client is None:
