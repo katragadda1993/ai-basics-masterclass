@@ -74,3 +74,15 @@ async def test_reconnect_can_add_provider_specific_transient_exception():
     assert len(attempts) == 2
     assert tools[0]["name"] == "read_status"
     assert await registry.status("server") is ServerState.CONNECTED
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("delay", [float("nan"), float("inf")])
+async def test_reconnect_rejects_non_finite_backoff_delays(delay):
+    registry = MCPServerRegistry(
+        CatalogCache(), connection_factory=lambda _: (_ for _ in ()).throw(AssertionError("factory must not run"))
+    )
+    await registry.register(MCPServerConfig("server", "stdio", "python3"))
+
+    with pytest.raises(ValueError, match="reconnect delays"):
+        await registry.reconnect("server", base_delay=delay, max_delay=delay)
