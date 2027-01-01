@@ -1,4 +1,4 @@
-"""Unified permission and approval gate for native and MCP tool dispatch."""
+""""Unified permission and approval gate for native and MCP tool dispatch."""
 from __future__ import annotations
 
 import asyncio
@@ -45,6 +45,11 @@ async def secure_dispatch(
     """
     if not all(isinstance(value, str) and value.strip() for value in
                (operator_id, server_id, tool_name)):
+        raise DispatchDenied("dispatch denied")
+    # This function is a security boundary and may be called independently of
+    # the catalog adapter. Never let an untrusted string or arbitrary object
+    # choose the risk branch (or fail later while formatting an audit event).
+    if not isinstance(risk, ToolRisk):
         raise DispatchDenied("dispatch denied")
 
     def record(outcome: str) -> None:
@@ -100,6 +105,7 @@ async def secure_dispatch(
     except Exception:
         record_best_effort("failed")
         raise
+
 
 async def dispatch_catalog_tool(
     *,
