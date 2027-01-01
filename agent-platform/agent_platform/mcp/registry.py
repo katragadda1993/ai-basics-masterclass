@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import math
 from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Any
@@ -141,6 +142,7 @@ class MCPServerRegistry:
         if (
             isinstance(base_delay, bool) or not isinstance(base_delay, (int, float))
             or isinstance(max_delay, bool) or not isinstance(max_delay, (int, float))
+            or not math.isfinite(base_delay) or not math.isfinite(max_delay)
             or base_delay < 0 or max_delay < 0 or max_delay < base_delay
         ):
             raise ValueError("reconnect delays must be non-negative and max_delay >= base_delay")
