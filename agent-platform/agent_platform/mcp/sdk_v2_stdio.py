@@ -130,6 +130,27 @@ class MCPv2StdioConnection:
         if stack is not None:
             await stack.__aexit__(*exc)
 
+    @property
+    def protocol_version(self) -> str:
+        """Negotiated MCP protocol version (SDK-owned public metadata)."""
+        if self._client is None:
+            raise RuntimeError("MCP connection is not open")
+        return self._client.protocol_version
+
+    @property
+    def server_info(self) -> Any:
+        """Server identity when supplied by the remote MCP server."""
+        if self._client is None:
+            raise RuntimeError("MCP connection is not open")
+        return self._client.server_info
+
+    @property
+    def server_capabilities(self) -> Any:
+        """Capabilities negotiated for this connection."""
+        if self._client is None:
+            raise RuntimeError("MCP connection is not open")
+        return self._client.server_capabilities
+
     async def list_tools(self) -> list[dict[str, Any]]:
         if self._client is None:
             raise RuntimeError("MCP connection is not open")
