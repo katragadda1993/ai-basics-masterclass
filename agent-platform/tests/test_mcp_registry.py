@@ -352,11 +352,17 @@ async def test_registry_close_is_idempotent_after_successful_shutdown():
 
 
 @pytest.mark.asyncio
-async def test_registry_reconnect_retries_discovery_and_refreshes_catalog():
+async def test_registry_reconnect_retries_transient_discovery_and_refreshes_catalog():
     created = []
 
+    class TransientFailure(FakeConnection):
+        async def list_tools(self):
+            if self.fail:
+                raise ConnectionError("temporary transport disconnect")
+            return await super().list_tools()
+
     def factory(_):
-        connection = FakeConnection(fail=not created)
+        connection = TransientFailure(fail=not created)
         created.append(connection)
         return connection
 
@@ -378,14 +384,18 @@ async def test_registry_reconnect_retries_discovery_and_refreshes_catalog():
 async def test_registry_reconnect_stops_after_bounded_attempts():
     attempts = []
 
+    class TransientFailure(FakeConnection):
+        async def list_tools(self):
+            raise ConnectionError("temporary transport disconnect")
+
     def factory(_):
         attempts.append(True)
-        return FakeConnection(fail=True)
+        return TransientFailure()
 
     registry = MCPServerRegistry(CatalogCache(), connection_factory=factory)
     await registry.register(config())
 
-    with pytest.raises(RuntimeError, match="discovery failed"):
+    with pytest.raises(ConnectionError, match="temporary transport disconnect"):
         await registry.reconnect(
             "local", max_attempts=3, base_delay=0, max_delay=0
         )
@@ -416,8 +426,12 @@ async def test_registry_reconnect_propagates_cancellation_during_backoff(monkeyp
         await asyncio.Future()
 
     monkeypatch.setattr("agent_platform.mcp.registry.asyncio.sleep", blocked_sleep)
+    class TransientFailure(FakeConnection):
+        async def list_tools(self):
+            raise ConnectionError("temporary transport disconnect")
+
     registry = MCPServerRegistry(
-        CatalogCache(), connection_factory=lambda _: FakeConnection(fail=True)
+        CatalogCache(), connection_factory=lambda _: TransientFailure()
     )
     await registry.register(config())
 
