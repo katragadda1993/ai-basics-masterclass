@@ -296,3 +296,25 @@ def test_v2_stdio_rejects_timeouts_above_documented_bound(timeout):
             client_factory=FakeClient,
             params_factory=FakeParams,
         )
+
+
+@pytest.mark.parametrize(
+    "environment",
+    [
+        {"BAD=NAME": "value"},
+        {"BAD-NAME": "value"},
+        {"": "value"},
+        {"TOKEN": "x" * 8193},
+        {f"KEY_{index}": "value" for index in range(65)},
+        {"TOKEN": "x" * 65530},
+    ],
+)
+def test_v2_stdio_rejects_oversized_or_invalid_server_environment(environment):
+    with pytest.raises(ValueError, match="environment"):
+        MCPv2StdioConnection(
+            MCPServerConfig("fixture", "stdio", "/usr/bin/python3"),
+            allowed_commands=frozenset({"/usr/bin/python3"}),
+            extra_env=environment,
+            client_factory=FakeClient,
+            params_factory=FakeParams,
+        )
