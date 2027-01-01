@@ -137,6 +137,7 @@ class MCPServerRegistry:
         max_attempts: int = 3,
         base_delay: float = 0.25,
         max_delay: float = 2.0,
+        total_timeout_seconds: float = 60.0,
         retryable_errors: tuple[type[Exception], ...] = (
             ConnectionError, TimeoutError, OSError,
         ),
@@ -161,6 +162,13 @@ class MCPServerRegistry:
         ):
             raise ValueError("reconnect delays must be non-negative, max_delay >= base_delay, and max_delay <= 30 seconds")
         if (
+            isinstance(total_timeout_seconds, bool)
+            or not isinstance(total_timeout_seconds, (int, float))
+            or not math.isfinite(total_timeout_seconds)
+            or not 0 < total_timeout_seconds <= 300
+        ):
+            raise ValueError("total_timeout_seconds must be finite and in (0, 300] seconds")
+        if (
             not isinstance(retryable_errors, tuple)
             or not retryable_errors
             or any(not isinstance(error, type) or not issubclass(error, Exception)
@@ -178,24 +186,27 @@ class MCPServerRegistry:
         # uncertain, so the caller must resolve that failure explicitly.
         await self.disconnect(server_id)
         last_error: Exception | None = None
-        for attempt in range(max_attempts):
-            if self._closing:
-                raise RuntimeError("MCP server registry is shutting down")
-            if not entry.enabled:
-                raise RuntimeError("MCP server is disabled")
-            try:
-                return await self.connect(server_id)
-            except asyncio.CancelledError:
-                raise
-            except retryable_errors as exc:
-                last_error = exc
-                if attempt + 1 < max_attempts:
-                    delay = min(base_delay * (2**attempt), max_delay)
-                    await asyncio.sleep(delay)
-            except Exception:
-                # Invalid schemas, denied configuration and protocol mismatches
-                # cannot be repaired by reopening the same server repeatedly.
-                raise
+        # Bound the complete recovery operation, not just each backoff sleep.
+        # The timeout also covers subprocess startup and capability discovery.
+        async with asyncio.timeout(total_timeout_seconds):
+            for attempt in range(max_attempts):
+                if self._closing:
+                    raise RuntimeError("MCP server registry is shutting down")
+                if not entry.enabled:
+                    raise RuntimeError("MCP server is disabled")
+                try:
+                    return await self.connect(server_id)
+                except asyncio.CancelledError:
+                    raise
+                except retryable_errors as exc:
+                    last_error = exc
+                    if attempt + 1 < max_attempts:
+                        delay = min(base_delay * (2**attempt), max_delay)
+                        await asyncio.sleep(delay)
+                except Exception:
+                    # Invalid schemas, denied configuration and protocol mismatches
+                    # cannot be repaired by reopening the same server repeatedly.
+                    raise
 
         assert last_error is not None
         raise last_error
