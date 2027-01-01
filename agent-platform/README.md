@@ -423,7 +423,8 @@ failure aborts reconnect because the old process/session lifecycle is uncertain.
 
 The registry does not run a background reconnect loop. The application or
 operator decides when to call `reconnect`, which avoids surprise network
-activity and makes reconnects auditable. Reconnection refreshes the catalog via
+activity and makes reconnects auditable. A registry that has begun shutdown rejects both new registrations and
+new connection attempts, including reconnects of previously registered servers. Reconnection refreshes the catalog via
 the normal `connect` path, so capability fingerprints and outstanding approval
 tickets are recalculated/invalidated by the existing catalog and approval
 mechanisms.
