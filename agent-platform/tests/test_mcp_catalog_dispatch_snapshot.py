@@ -61,7 +61,7 @@ async def test_catalog_dispatch_rejects_invalid_arguments_before_invocation(tmp_
     }], risk_overrides={"lookup": "read"})
     invoked = []
 
-    with pytest.raises(Exception):
+    with pytest.raises(ValueError):
         await dispatch_catalog_tool(
             approvals=AuthenticatedApprovalStore(tmp_path / "approvals.sqlite"),
             catalog=catalog,
