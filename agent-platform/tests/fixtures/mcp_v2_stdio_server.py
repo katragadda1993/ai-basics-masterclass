@@ -1,4 +1,5 @@
 import asyncio
+from pathlib import Path
 
 from mcp.server import MCPServer
 
@@ -12,8 +13,10 @@ def add(left: int, right: int) -> int:
 
 
 @mcp.tool()
-async def wait_a_bit(delay_seconds: float) -> str:
-    """Wait briefly so the host can exercise request timeout behavior."""
+async def wait_a_bit(delay_seconds: float, started_marker: str | None = None) -> str:
+    """Wait briefly; optionally write a marker once the request is executing."""
+    if started_marker is not None:
+        Path(started_marker).write_text("started", encoding="utf-8")
     await asyncio.sleep(delay_seconds)
     return "finished"
 
