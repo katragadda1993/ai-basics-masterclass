@@ -8,6 +8,7 @@ from typing import Any, Protocol
 
 from .approval_store import SQLiteApprovalStore
 from .catalog import CatalogCache
+from .result_validation import validate_tool_result
 
 
 class ToolConnection(Protocol):
@@ -204,7 +205,14 @@ class MCPInvocationGate:
                     )
                 else:
                     call = connection.call_tool(tool_name, validated)
-                return await call
+                raw_result = await call
+                # SDK result objects are converted through their JSON-mode dump;
+                # aliases preserve MCP wire names such as structuredContent.
+                if hasattr(raw_result, "model_dump") and callable(raw_result.model_dump):
+                    raw_result = raw_result.model_dump(
+                        mode="json", by_alias=True, exclude_none=True
+                    )
+                return validate_tool_result(raw_result)
 
             result = await asyncio.wait_for(
                 dispatch_if_still_granted(),
