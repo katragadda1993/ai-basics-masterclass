@@ -83,3 +83,46 @@ async def test_sdk_v2_real_stdio_timeout_then_reconnect(tmp_path: Path):
         result = await connection.call_tool("add", {"left": 20, "right": 22})
         assert result.is_error is not True
         assert any(getattr(block, "text", "") == "42" for block in result.content)
+
+
+@pytest.mark.asyncio
+async def test_sdk_v2_real_stdio_caller_cancellation_then_reconnect(tmp_path: Path):
+    """Caller cancellation must propagate and a fresh connection must remain usable."""
+    try:
+        from mcp import Client, StdioServerParameters
+    except ImportError:
+        pytest.skip("install mcp==2.4.1 in an isolated environment to run SDK v2 integration")
+
+    import mcp
+
+    version = getattr(mcp, "__version__", None)
+    if version is not None and not str(version).startswith("2."):
+        pytest.skip("this integration test requires MCP Python SDK v2")
+
+    fixture = Path(__file__).parent / "fixtures" / "mcp_v2_stdio_server.py"
+    connection = MCPv2StdioConnection(
+        MCPServerConfig(
+            "real-stdio-cancel-fixture", "stdio", sys.executable, (str(fixture),),
+            str(tmp_path), str(tmp_path),
+        ),
+        allowed_commands=frozenset({sys.executable}),
+        timeout_seconds=5,
+        client_factory=Client,
+        params_factory=StdioServerParameters,
+    )
+
+    async with connection:
+        request = asyncio.create_task(
+            connection.call_tool("wait_a_bit", {"delay_seconds": 2.0})
+        )
+        await asyncio.sleep(0.05)
+        request.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await request
+
+    # Do not replay the interrupted request. Start a fresh session and issue
+    # an independent read-like calculation to prove lifecycle recovery.
+    async with connection:
+        result = await connection.call_tool("add", {"left": 18, "right": 24})
+        assert result.is_error is not True
+        assert any(getattr(block, "text", "") == "42" for block in result.content)
