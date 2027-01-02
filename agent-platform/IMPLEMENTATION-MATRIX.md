@@ -605,3 +605,5 @@ The earlier inbox implementation used script-src unsafe-inline despite a nonce p
 | Capability | Status | Evidence / limitation |
 |---|---|---|
 | MCP reconnect backoff upper bound | implemented; runtime pending | Registry rejects max_delay above 30 seconds before disconnecting an existing healthy connection. Regression: tests/test_mcp_registry_retry_policy.py. Each sleep is bounded; an overall reconnect deadline is still delegated to transport deadlines and remains a future supervisor requirement. |
+
+| Bounded MCP tool-result envelope validation | implemented; runtime pending | `agent_platform/mcp/result_validation.py` validates the result envelope, supported content block shapes, structured content, JSON serializability and a configurable byte ceiling; detached output is explicitly tagged as untrusted. Negative and oversized-output tests in `tests/test_mcp_result_validation.py`. Not yet wired into the live SDK invocation path; runtime tests not run. |
