@@ -2,7 +2,7 @@ import pytest
 
 from agent_platform.mcp.authenticated_approval import AuthenticatedApprovalStore
 from agent_platform.mcp.catalog import CatalogCache
-from agent_platform.mcp.secure_dispatch import dispatch_catalog_tool
+from agent_platform.mcp.secure_dispatch import DispatchDenied, dispatch_catalog_tool
 
 
 @pytest.mark.asyncio
@@ -61,7 +61,7 @@ async def test_catalog_dispatch_rejects_invalid_arguments_before_invocation(tmp_
     }], risk_overrides={"lookup": "read"})
     invoked = []
 
-    with pytest.raises(ValueError):
+    with pytest.raises(DispatchDenied):
         await dispatch_catalog_tool(
             approvals=AuthenticatedApprovalStore(tmp_path / "approvals.sqlite"),
             catalog=catalog,
