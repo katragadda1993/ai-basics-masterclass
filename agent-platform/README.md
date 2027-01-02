@@ -149,3 +149,25 @@ The fixture writes a start marker from inside the tool before the test cancels i
 this avoids a timing-only false positive where cancellation could happen before
 server-side execution begins. The interrupted request is not replayed. This test
 is authored but has not yet been executed in a local SDK v2 environment.
+
+
+### MCP SDK v2 Streamable HTTP adapter (isolated)
+
+An opt-in adapter is available at `agent_platform.mcp.sdk_v2_http.MCPv2HTTPConnection`.
+It uses the official SDK v2 `Client(endpoint)` Streamable HTTP path, bounds
+connection/discovery/invocation deadlines and catalog pagination, rejects malformed
+or oversized arguments, and requires an explicit endpoint hostname allowlist.
+It does not bypass the application-owned schema, grant, approval or audit gate.
+
+Focused fake-client tests:
+
+```bash
+pytest -q tests/test_mcp_sdk_v2_http.py
+```
+
+The adapter is not wired into the default registry. Fake-client tests do not prove
+wire compatibility, remote OAuth, server disconnect/reconnect, or approval-boundary
+behavior. Those remain integration gates. Private/local endpoints must be explicitly
+allowlisted; deployments should additionally enforce outbound network policy at the
+process/container boundary to defend against DNS rebinding and changes after
+configuration validation.
