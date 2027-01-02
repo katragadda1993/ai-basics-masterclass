@@ -212,7 +212,7 @@ class MCPInvocationGate:
                     raw_result = raw_result.model_dump(
                         mode="json", by_alias=True, exclude_none=True
                     )
-                return validate_tool_result(raw_result)
+                return validate_tool_result(raw_result, output_schema=tool.get("outputSchema"))
 
             result = await asyncio.wait_for(
                 dispatch_if_still_granted(),
