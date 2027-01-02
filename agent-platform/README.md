@@ -138,3 +138,12 @@ Regression coverage has been added for deadline expiry during startup and for
 rejecting an invalid deadline before disconnecting an already healthy connection.
 These tests are committed but have not been executed in the GitHub connector
 environment; run `pytest -q tests/test_mcp_registry_retry_policy.py` locally.
+
+
+### Caller cancellation and recovery regression
+
+The real SDK v2 stdio integration suite also covers caller-initiated cancellation:
+it cancels an in-flight fixture request, verifies cancellation propagates, closes
+the connection, then opens a fresh connection and performs a separate tool call.
+The interrupted request is not replayed. This test is authored but has not yet
+been executed in a local SDK v2 environment.
