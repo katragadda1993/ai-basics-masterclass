@@ -8,6 +8,8 @@ from __future__ import annotations
 import json
 from typing import Any, Mapping
 
+from jsonschema import Draft202012Validator
+
 
 class ToolResultRejected(ValueError):
     """An MCP tool result is malformed or exceeds the configured budget."""
@@ -21,7 +23,8 @@ _BLOCK_TYPES = {
 
 
 def validate_tool_result(
-    result: Any, *, max_bytes: int = _DEFAULT_MAX_BYTES
+    result: Any, *, max_bytes: int = _DEFAULT_MAX_BYTES,
+    output_schema: Mapping[str, Any] | None = None
 ) -> dict[str, Any]:
     """Return a detached JSON-safe result or reject it.
 
@@ -72,6 +75,27 @@ def validate_tool_result(
         raise ToolResultRejected("tool result is not valid JSON data") from exc
     if len(encoded.encode("utf-8")) > max_bytes:
         raise ToolResultRejected("tool result exceeds configured size limit")
+
+    if output_schema is not None:
+        if not isinstance(output_schema, Mapping):
+            raise ToolResultRejected("tool outputSchema must be an object")
+        schema = dict(output_schema)
+        try:
+            Draft202012Validator.check_schema(schema)
+        except Exception as exc:
+            raise ToolResultRejected("tool outputSchema is invalid") from exc
+        structured = result.get("structuredContent")
+        if not isinstance(structured, Mapping):
+            raise ToolResultRejected(
+                "tool declares outputSchema but result has no structuredContent object"
+            )
+        errors = list(Draft202012Validator(schema).iter_errors(structured))
+        if errors:
+            first = errors[0]
+            location = ".".join(str(part) for part in first.absolute_path) or "$"
+            raise ToolResultRejected(
+                f"structuredContent violates outputSchema at {location}"
+            )
 
     # Detach from server-owned mutable objects before returning to orchestration.
     return json.loads(encoded)
