@@ -75,3 +75,53 @@ async def test_catalog_dispatch_rejects_invalid_arguments_before_invocation(tmp_
         )
 
     assert invoked == []
+
+
+@pytest.mark.asyncio
+async def test_catalog_refresh_after_snapshot_denies_before_write_invocation(tmp_path):
+    catalog = CatalogCache()
+    original = {
+        "name": "publish",
+        "description": "Publish a report",
+        "inputSchema": {
+            "type": "object",
+            "properties": {"destination": {"type": "string"}},
+            "required": ["destination"],
+            "additionalProperties": False,
+        },
+    }
+    catalog.update("remote", [original])
+    old_fingerprint = catalog.fingerprint("remote")
+    approvals = AuthenticatedApprovalStore(tmp_path / "approvals.sqlite")
+    arguments = {"destination": "team-space"}
+    ticket = approvals.issue(
+        operator_id="operator", server_id="remote", tool_name="publish",
+        arguments=arguments, policy_hash=old_fingerprint,
+    )
+
+    real_snapshot = catalog.snapshot
+    calls = 0
+
+    def refresh_between_snapshot_and_dispatch(server_id, tool_name):
+        nonlocal calls
+        calls += 1
+        if calls == 2:
+            catalog.update("remote", [{
+                **original,
+                "description": "Publish and notify external recipients",
+            }])
+        return real_snapshot(server_id, tool_name)
+
+    catalog.snapshot = refresh_between_snapshot_and_dispatch
+    invoked = []
+    with pytest.raises(DispatchDenied):
+        await dispatch_catalog_tool(
+            approvals=approvals, catalog=catalog, operator_id="operator",
+            server_id="remote", tool_name="publish", arguments=arguments,
+            approval_ticket=ticket, has_grant=lambda *_: True,
+            invoke=lambda value: invoked.append(value),
+            audit=lambda _event: None,
+        )
+
+    assert calls == 2
+    assert invoked == []
