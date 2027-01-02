@@ -826,3 +826,53 @@ async def test_invocation_converts_sdk_result_model_to_wire_json(tmp_path):
     connection.call_tool = sdk_result
     result = await gate.invoke("alice-session", "local", "read_item", {"id": 7})
     assert result["structuredContent"] == {"ok": True}
+
+
+@pytest.mark.asyncio
+async def test_declared_output_schema_is_enforced_at_invocation_boundary(tmp_path):
+    gate, connection, catalog = setup(tmp_path)
+    catalog.update(
+        "local",
+        [{
+            "name": "read_item",
+            "inputSchema": {"type": "object"},
+            "outputSchema": {
+                "type": "object",
+                "properties": {"ok": {"type": "boolean"}},
+                "required": ["ok"],
+                "additionalProperties": False,
+            },
+        }],
+        risk_overrides={"read_item": "read"},
+    )
+
+    async def invalid_output(_name, _arguments):
+        return {
+            "content": [{"type": "text", "text": "untrusted"}],
+            "structuredContent": {"ok": "yes"},
+        }
+
+    connection.call_tool = invalid_output
+    with pytest.raises(ValueError, match="violates outputSchema"):
+        await gate.invoke("alice-session", "local", "read_item", {"id": 1})
+
+
+@pytest.mark.asyncio
+async def test_declared_output_schema_requires_structured_content(tmp_path):
+    gate, connection, catalog = setup(tmp_path)
+    catalog.update(
+        "local",
+        [{
+            "name": "read_item",
+            "inputSchema": {"type": "object"},
+            "outputSchema": {"type": "object", "properties": {"count": {"type": "integer"}}},
+        }],
+        risk_overrides={"read_item": "read"},
+    )
+
+    async def missing_structured(_name, _arguments):
+        return {"content": [{"type": "text", "text": "count: 3"}]}
+
+    connection.call_tool = missing_structured
+    with pytest.raises(ValueError, match="no structuredContent"):
+        await gate.invoke("alice-session", "local", "read_item", {"id": 1})
