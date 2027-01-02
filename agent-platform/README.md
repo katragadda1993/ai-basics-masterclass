@@ -93,11 +93,11 @@ On Windows, activate with `.venv-mcp-v2\\Scripts\\activate`. This environment de
 
 The MCP invocation gate now normalizes SDK result models with JSON-mode, alias-preserving serialization and validates every returned result with the bounded structural validator before returning it to orchestration. Malformed output is treated as a failed invocation and enters the existing failure audit path. The validator does not execute or follow instructions contained in tool output.
 
-Regression tests cover malformed content envelopes and SDK model normalization. These changes have been pushed but have **not** been executed in a local Python environment in this connector session. Output-schema validation against a tool-declared outputSchema remains a separate follow-up; the current check enforces the MCP result envelope and JSON/size bounds.
+Regression tests cover malformed content envelopes and SDK model normalization. These changes have been pushed but have **not** been executed in a local Python environment in this connector session. Tool-declared outputSchema is now enforced against structuredContent at the invocation boundary. A declared schema requires structured content, invalid output is rejected and audited, and external $ref/$dynamicRef targets are rejected to prevent schema-driven network resolution. Local fragment references remain available. Regression tests cover schema mismatch, missing structured content and external-reference rejection; execution is still pending.
 
 ## Next release gate
 
-Run `pytest -q tests/test_mcp_sdk_v2_stdio.py` in an isolated environment with `mcp==2.4.1`, then add a real local stdio fixture and test tool discovery/call/timeout/cancellation. Only after those pass should the v2 adapter be wired into the registry. Keep all tool authorization, approval and audit checks in the host-owned invocation gate.
+The real local SDK v2 stdio fixture and contract tests are now present, but have not been executed in this connector environment. Run `pytest -q tests/test_mcp_sdk_v2_stdio.py tests/test_mcp_sdk_v2_stdio_integration.py` in an isolated environment with `mcp==2.4.1`. Then complete real-server timeout/cancellation and full MCP security acceptance coverage before wiring the v2 adapter into the default registry. Keep all tool authorization, approval and audit checks in the host-owned invocation gate.
 
 
 ### SDK v2 catalog resource limits
@@ -144,3 +144,15 @@ Regression coverage has been added for deadline expiry during startup and for
 rejecting an invalid deadline before disconnecting an already healthy connection.
 These tests are committed but have not been executed in the GitHub connector
 environment; run `pytest -q tests/test_mcp_registry_retry_policy.py` locally.
+
+
+### Declared MCP output-schema enforcement (2027-01-02)
+
+The invocation gate now validates structuredContent against each discovered tool's declared outputSchema before returning results to orchestration. When a tool declares an output schema, a structured result is mandatory. Invalid schemas, missing structured content and schema mismatches fail closed and follow the existing invocation failure-audit path. External $ref and $dynamicRef targets are rejected so untrusted schemas cannot trigger remote resolution. The schema is checked and applied with JSON Schema Draft 2020-12.
+
+Added regression cases:
+- structured output violating a declared schema;
+- missing structured output when a schema is declared;
+- external schema reference rejection before tool dispatch.
+
+These tests were added through the GitHub connector and have not been run.
