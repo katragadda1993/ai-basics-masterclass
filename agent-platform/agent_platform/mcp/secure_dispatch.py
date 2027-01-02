@@ -121,9 +121,14 @@ async def dispatch_catalog_tool(
     arguments are validated against its current schema.
     """
     try:
-        tool = catalog.find(server_id, tool_name)
-        if tool is None:
+        # Capture the policy fingerprint and tool definition under one
+        # catalog lock. Separate find()/validate()/fingerprint() calls permit
+        # a concurrent refresh to pair an old risk/schema with a new approval
+        # fingerprint (a confused-deputy / TOCTOU authorization gap).
+        snapshot = catalog.snapshot(server_id, tool_name)
+        if snapshot is None:
             raise DispatchDenied("dispatch denied")
+        current_policy_hash, tool = snapshot
         risk_by_label = {
             "read": ToolRisk.READ_ONLY,
             "write": ToolRisk.WRITE,
@@ -132,10 +137,9 @@ async def dispatch_catalog_tool(
         risk = risk_by_label.get(tool.get("_risk"))
         if risk is None:
             raise DispatchDenied("dispatch denied")
-        validated_arguments = catalog.validate_arguments(
-            server_id, tool_name, arguments
+        validated_arguments = catalog.validate_tool_arguments(
+            tool, tool_name, arguments
         )
-        current_policy_hash = catalog.fingerprint(server_id)
     except (KeyError, TypeError, ValueError):
         raise DispatchDenied("dispatch denied") from None
 
