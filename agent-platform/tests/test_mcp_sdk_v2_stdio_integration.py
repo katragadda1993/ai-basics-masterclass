@@ -127,6 +127,7 @@ async def test_sdk_v2_real_stdio_caller_cancellation_then_reconnect(tmp_path: Pa
             if marker.exists():
                 break
             await asyncio.sleep(0.01)
+        assert marker.exists(), "fixture never entered the tool handler"
         assert marker.read_text(encoding="utf-8") == "started"
         request.cancel()
         with pytest.raises(asyncio.CancelledError):
