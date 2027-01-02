@@ -89,6 +89,12 @@ pytest -q tests/test_mcp_sdk_v2_stdio.py tests/test_mcp_sdk_v2_stdio_integration
 
 On Windows, activate with `.venv-mcp-v2\\Scripts\\activate`. This environment deliberately installs SDK v2 after the editable package so the adapter imports the v2 API while the repository manifest remains unchanged. The integration test has been added but has not yet been executed in this repository connector session.
 
+### Invocation-boundary result validation
+
+The MCP invocation gate now normalizes SDK result models with JSON-mode, alias-preserving serialization and validates every returned result with the bounded structural validator before returning it to orchestration. Malformed output is treated as a failed invocation and enters the existing failure audit path. The validator does not execute or follow instructions contained in tool output.
+
+Regression tests cover malformed content envelopes and SDK model normalization. These changes have been pushed but have **not** been executed in a local Python environment in this connector session. Output-schema validation against a tool-declared outputSchema remains a separate follow-up; the current check enforces the MCP result envelope and JSON/size bounds.
+
 ## Next release gate
 
 Run `pytest -q tests/test_mcp_sdk_v2_stdio.py` in an isolated environment with `mcp==2.4.1`, then add a real local stdio fixture and test tool discovery/call/timeout/cancellation. Only after those pass should the v2 adapter be wired into the registry. Keep all tool authorization, approval and audit checks in the host-owned invocation gate.
