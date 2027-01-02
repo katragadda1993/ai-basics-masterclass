@@ -809,8 +809,6 @@ async def test_invocation_rejects_malformed_mcp_result_and_audits_failure(tmp_pa
 
 @pytest.mark.asyncio
 async def test_invocation_converts_sdk_result_model_to_wire_json(tmp_path):
-    from types import SimpleNamespace
-
     gate, connection, _ = setup(tmp_path)
 
     class SDKResult:
