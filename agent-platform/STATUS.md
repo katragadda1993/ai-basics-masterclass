@@ -1292,3 +1292,16 @@
 - Remaining risks: timeout/reconnect test is authored but unexecuted; cancellation, malformed output and full v2 registry/approval integration remain to be exercised against a real SDK install. No GitHub MCP credentials/server are configured or claimed.
 - Next milestone: run the isolated SDK v2 stdio tests in Python 3.11+, then add cancellation and malformed-result tests through the same real server while preserving host-owned grants, approvals and audit. Continue model provider contract suite and benchmark baseline without claiming measurements.
 - No hosted CI added; curriculum and `workflow-platform/` prototype untouched; product remains experimental, not production-ready.
+
+
+## 2027-01-02 — bounded MCP tool-result validation
+
+- Added `agent_platform/mcp/result_validation.py`: validates MCP result envelope type, content array, supported content block shape, `isError`, `structuredContent`, `_meta`, JSON-safe serialization and configurable UTF-8 byte budget. Returns detached data and exposes an explicit untrusted-context wrapper; tool text is never interpreted as instructions.
+- Added `tests/test_mcp_result_validation.py`: valid detached result, prompt-injection-as-data label, malformed envelopes/blocks, invalid flags, non-JSON values, oversized output and invalid budgets.
+- Design alternatives: (1) rely only on provider SDK/Pydantic parsing (does not establish host-side output-size policy); (2) validate every MCP result at the shared native/MCP dispatcher (would incorrectly impose MCP shape on native tools); (3) add an MCP-specific result boundary and validate before model-context assembly (selected). The utility is currently standalone: wiring into the live SDK client result path is the next milestone, so do not treat end-to-end output enforcement as complete.
+- Commits: implementation `7eaa55f1435ce6d7e899eb93de33a3e666a306d7`; tests `ee6a13d7e85d453634030854f2d3e0d7a70b023b`; matrix update `ebf73106601ecc16e53d8292d23c32aaced5b6f7`.
+- Verification: GitHub writes accepted and source/test/matrix files were fetched for read-back. No local Python runtime is exposed by this connector session; pytest, Ruff, mypy, dependency/security scans and smoke tests were not run. No pass count claimed.
+- Public protocol check (2027-01-02): official MCP revision `2026-07-28` remains current; it defines cacheable/paginated list results and the stateless request model. Official Python SDK v2.4.1 is current (released 2026-12-21), and v2 is the stable SDK line for that protocol; v1 is maintenance-only. Production remains pinned to v1.30.1 pending full migration gates.
+- Benchmark impact: no coding or Linux kernel benchmark executed; no task-success, token, latency or cost uplift claimed.
+- Remaining risk: standalone validator is not yet invoked by the live transport adapter; unknown content-block extensions are rejected by the current accepted block-type set; output limits must be enforced before model prompt assembly.
+- Next milestone: adapt SDK v1/v2 result objects into this envelope at the MCP connection boundary, enforce output-schema validation where advertised, and add two-server (local + GitHub-shaped mock) end-to-end tests for malformed output, cancellation, timeout and reconnect.
