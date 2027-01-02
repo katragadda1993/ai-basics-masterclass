@@ -80,6 +80,23 @@ def validate_tool_result(
         if not isinstance(output_schema, Mapping):
             raise ToolResultRejected("tool outputSchema must be an object")
         schema = dict(output_schema)
+        pending = [schema]
+        visited = 0
+        while pending:
+            node = pending.pop()
+            visited += 1
+            if visited > 20_000:
+                raise ToolResultRejected("tool outputSchema exceeds the node limit")
+            if isinstance(node, Mapping):
+                for key in ("$ref", "$dynamicRef"):
+                    reference = node.get(key)
+                    if reference is not None and (
+                        not isinstance(reference, str) or not reference.startswith("#")
+                    ):
+                        raise ToolResultRejected("external outputSchema references are forbidden")
+                pending.extend(node.values())
+            elif isinstance(node, list):
+                pending.extend(node)
         try:
             Draft202012Validator.check_schema(schema)
         except Exception as exc:
