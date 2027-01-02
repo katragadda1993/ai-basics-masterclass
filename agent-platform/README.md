@@ -145,5 +145,7 @@ environment; run `pytest -q tests/test_mcp_registry_retry_policy.py` locally.
 The real SDK v2 stdio integration suite also covers caller-initiated cancellation:
 it cancels an in-flight fixture request, verifies cancellation propagates, closes
 the connection, then opens a fresh connection and performs a separate tool call.
-The interrupted request is not replayed. This test is authored but has not yet
-been executed in a local SDK v2 environment.
+The fixture writes a start marker from inside the tool before the test cancels it;
+this avoids a timing-only false positive where cancellation could happen before
+server-side execution begins. The interrupted request is not replayed. This test
+is authored but has not yet been executed in a local SDK v2 environment.
