@@ -112,11 +112,22 @@ async def test_sdk_v2_real_stdio_caller_cancellation_then_reconnect(tmp_path: Pa
         params_factory=StdioServerParameters,
     )
 
+    marker = tmp_path / "request-started"
     async with connection:
         request = asyncio.create_task(
-            connection.call_tool("wait_a_bit", {"delay_seconds": 2.0})
+            connection.call_tool(
+                "wait_a_bit",
+                {"delay_seconds": 2.0, "started_marker": str(marker)},
+            )
         )
-        await asyncio.sleep(0.05)
+        # Synchronize on evidence from inside the server tool. A fixed sleep
+        # can cancel before the request reaches the server and produce a
+        # false-positive cancellation test.
+        for _ in range(200):
+            if marker.exists():
+                break
+            await asyncio.sleep(0.01)
+        assert marker.read_text(encoding="utf-8") == "started"
         request.cancel()
         with pytest.raises(asyncio.CancelledError):
             await request
