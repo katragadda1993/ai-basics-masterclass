@@ -13,7 +13,7 @@ class Connection:
 
     async def call_tool(self, name, arguments):
         self.calls.append((name, arguments))
-        return {"ok": True}
+        return {"content": [{"type": "text", "text": "ok"}], "structuredContent": {"ok": True}}
 
 
 async def _noop_audit(_event):
@@ -41,7 +41,7 @@ def setup(tmp_path, *, grant=True, audit=None):
 @pytest.mark.asyncio
 async def test_read_call_requires_exact_grant_and_valid_schema(tmp_path):
     gate, conn, _ = setup(tmp_path)
-    assert await gate.invoke("alice-session", "local", "read_item", {"id": 1}) == {"ok": True}
+    assert await gate.invoke("alice-session", "local", "read_item", {"id": 1}) == {"content": [{"type": "text", "text": "ok"}], "structuredContent": {"ok": True}}
     assert len(conn.calls) == 1
     with pytest.raises(ValueError, match="invalid arguments"):
         await gate.invoke("alice-session", "local", "read_item", {"id": "1"})
@@ -790,3 +790,41 @@ async def test_completed_write_result_survives_completion_audit_outage(tmp_path)
             approval_ticket=ticket,
         )
     assert connection.calls == [("write_item", {"value": "once"})]
+
+@pytest.mark.asyncio
+async def test_invocation_rejects_malformed_mcp_result_and_audits_failure(tmp_path):
+    events = []
+    gate, connection, _ = setup(tmp_path, audit=lambda event: _append_event(events, event))
+
+    async def malformed(_name, _arguments):
+        return {"content": "not-an-array"}
+
+    connection.call_tool = malformed
+    with pytest.raises(ValueError, match="content must be an array"):
+        await gate.invoke("alice-session", "local", "read_item", {"id": 1})
+
+    assert events[-1]["outcome"] == "failed"
+    assert events[-1]["risk"] == "read"
+
+
+@pytest.mark.asyncio
+async def test_invocation_converts_sdk_result_model_to_wire_json(tmp_path):
+    from types import SimpleNamespace
+
+    gate, connection, _ = setup(tmp_path)
+
+    class SDKResult:
+        def model_dump(self, *, mode, by_alias, exclude_none):
+            assert (mode, by_alias, exclude_none) == ("json", True, True)
+            return {
+                "content": [{"type": "text", "text": "ok"}],
+                "structuredContent": {"ok": True},
+                "isError": False,
+            }
+
+    async def sdk_result(_name, _arguments):
+        return SDKResult()
+
+    connection.call_tool = sdk_result
+    result = await gate.invoke("alice-session", "local", "read_item", {"id": 7})
+    assert result["structuredContent"] == {"ok": True}
