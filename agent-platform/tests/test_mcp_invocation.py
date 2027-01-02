@@ -876,3 +876,20 @@ async def test_declared_output_schema_requires_structured_content(tmp_path):
     connection.call_tool = missing_structured
     with pytest.raises(ValueError, match="no structuredContent"):
         await gate.invoke("alice-session", "local", "read_item", {"id": 1})
+
+
+@pytest.mark.asyncio
+async def test_declared_output_schema_cannot_reference_external_resources(tmp_path):
+    gate, connection, catalog = setup(tmp_path)
+    catalog.update(
+        "local",
+        [{
+            "name": "read_item",
+            "inputSchema": {"type": "object"},
+            "outputSchema": {"$ref": "https://untrusted.example/schema.json"},
+        }],
+        risk_overrides={"read_item": "read"},
+    )
+    with pytest.raises(ValueError, match="external outputSchema references are forbidden"):
+        await gate.invoke("alice-session", "local", "read_item", {"id": 1})
+    assert connection.calls == []
