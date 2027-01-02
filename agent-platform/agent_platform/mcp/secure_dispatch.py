@@ -36,6 +36,7 @@ async def secure_dispatch(
     has_grant: GrantChecker,
     invoke: Callable[[Any], Any | Awaitable[Any]],
     policy_hash: str | None = None,
+    policy_is_current: Callable[[], bool] | None = None,
     audit: AuditSink | None = None,
 ) -> Any:
     """Authorize a call; writes require an approval bound to the current policy.
@@ -83,6 +84,11 @@ async def secure_dispatch(
             # external side effect. The one-time ticket is already consumed:
             # if audit persistence fails, fail closed and never replay it.
             record_required("authorized")
+        # Re-check the catalog generation after consuming approval and directly
+        # before invocation. This rejects refreshes that land during validation
+        # or approval handling; remote calls are never replayed on a mismatch.
+        if policy_is_current is not None and not policy_is_current():
+            raise DispatchDenied("dispatch denied")
         result = invoke(arguments)
         if inspect.isawaitable(result):
             result = await result
@@ -143,6 +149,10 @@ async def dispatch_catalog_tool(
     except (KeyError, TypeError, ValueError):
         raise DispatchDenied("dispatch denied") from None
 
+    def policy_is_current() -> bool:
+        latest = catalog.snapshot(server_id, tool_name)
+        return latest is not None and latest[0] == current_policy_hash
+
     return await secure_dispatch(
         approvals=approvals,
         operator_id=operator_id,
@@ -154,5 +164,6 @@ async def dispatch_catalog_tool(
         has_grant=has_grant,
         invoke=invoke,
         policy_hash=current_policy_hash,
+        policy_is_current=policy_is_current,
         audit=audit,
     )
